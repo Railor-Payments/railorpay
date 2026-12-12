@@ -1,6 +1,6 @@
 .rp-auth {
   min-height:100svh;
-  background:linear-gradient(120deg,#1c101cd6,#33112022),url(/brand/hero-film.jpg) center/cover;
+  background:linear-gradient(120deg,#1c101cd6,#33112022),url(/brand/pay-flow.jpg) center/cover;
   color:var(--pay-ink);
   font-family:'Pay Inter',Inter,sans-serif;
   padding:28px max(18px,calc((100vw - 1200px)/2)) 55px;

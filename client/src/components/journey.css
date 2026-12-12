@@ -1,0 +1,76 @@
+.journey{background:#19161f;color:#fff7ef;padding:clamp(44px,6vw,94px) 0;margin-bottom:clamp(46px,6vw,90px);--run:running;--coral:#ff946e}
+.journey[data-paused=true]{--run:paused}
+.journey :is(.journey-problem,.journey-grid){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,58px)}
+.journey-problem{align-items:center;padding-bottom:60px;border-bottom:1px dashed #ffffff33}
+.journey p{font:550 13px monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--coral);margin-bottom:13px}
+.journey h2,.journey h3,.shop-grid h2,.shop-grid h3{font:590 clamp(25px,2.45vw,40px)/1.09 var(--pay-display);letter-spacing:-.045em}
+.journey :is(article,.journey-problem>div)>span:not(.journey-match span){display:block;font-size:clamp(15px,1.18vw,18px);line-height:1.6;color:#c9c1ca;margin-top:14px}
+.journey-match,.journey-art{container-type:inline-size;position:relative;aspect-ratio:1.55;display:grid;place-items:center;background:radial-gradient(#ffffff20 .85px,transparent 1px) center/13px 13px}
+.journey-match span,.journey-match strong{position:absolute;left:4%;display:flex;gap:1.5cqw;align-items:center;padding:2.3cqw 2.7cqw;background:#302b38;border:1px solid #ffffff24;border-radius:2cqw;font-size:3.3cqw;animation:join-order 5s ease-in-out infinite var(--run)}
+.journey-match span:first-child{top:12%;rotate:-6deg}
+.journey-match span:nth-child(2){left:0;animation-delay:.2s}
+.journey-match span:nth-child(3){bottom:12%;rotate:5deg;animation-delay:.4s}
+.journey-match strong{right:0;left:auto;background:#173e37;color:#9bffda;animation:order-ok 5s ease-in-out infinite var(--run)}
+.journey-match>svg{color:var(--coral);margin-right:8%}
+.journey-match span svg,.journey-match strong svg,.journey-ui svg{width:4.5cqw;height:4.5cqw}
+.journey-title{display:flex;align-items:center;justify-content:space-between;padding:60px 0 32px;scroll-margin-top:80px;gap:18px}
+.journey-title h2,.shop-grid h2{font-size:clamp(38px,5vw,76px);letter-spacing:-.055em}
+.journey-title button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffffff45;border-radius:50%;flex:none}
+.journey-art{background-color:#211e29;border:1px solid #ffffff24;border-radius:14px;overflow:hidden;margin-bottom:26px}
+.journey-art:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 100%,#f047272a,transparent 74%)}
+.journey-grid article:nth-child(2) .journey-art:before{background:radial-gradient(ellipse at 50% 100%,#6654fa4d,transparent 78%)}
+.journey-grid article:last-child .journey-art:before{background:radial-gradient(ellipse at 50% 100%,#25877454,transparent 78%)}
+.journey h3{font-size:clamp(24px,2vw,34px)}
+.journey-ui{position:relative;width:68%;background:#322e3c;border:1px solid #ffffff38;border-radius:3cqw;padding:3.6cqw;box-shadow:0 4cqw 9cqw #0004;font:500 3.5cqw 'Pay Inter',sans-serif}
+.journey-ui div,.journey-ui b,.journey-ui span,.journey-token,.journey-track{display:flex;align-items:center;gap:1.7cqw}
+.journey-ui small,.journey-ui div span{margin-left:auto;color:#d7cedc}
+.journey-amount{background:#211e29;border:1px solid #ffffff28;padding:2.6cqw;margin:3cqw 0;border-radius:1.3cqw;font-size:4cqw}
+.journey-amount img,.journey-token img{width:5cqw;margin-left:auto}
+.journey-ui b{justify-content:center;padding:2cqw;border-radius:1.5cqw;background:#ff956f;color:#311521}
+.journey-ui .journey-pointer{position:absolute;right:10%;bottom:5%;height:8cqw;width:8cqw;color:#171321;animation:click-link 5s ease-in-out infinite var(--run)}
+.journey-toast,.journey-token{position:absolute;padding:1.8cqw 3cqw;background:#fff4e8;color:#251722;border-radius:9cqw;font-weight:600;box-shadow:0 4px 16px #0003}
+.journey-toast{right:-14%;top:-10%;animation:copied 5s ease infinite var(--run)}
+.journey-track{width:84%;position:absolute;top:42%;justify-content:center}
+.journey-track i{height:1px;flex:1;background:repeating-linear-gradient(90deg,#b3a2fd 0 3px,transparent 3px 7px)}
+.journey-track img,.journey-track svg{width:13cqw;height:13cqw;border-radius:30%;box-shadow:0 0 0 1cqw #ffffff13}
+.journey-track svg{background:#413962;padding:3cqw}
+.journey-token{top:14%;font-size:3.4cqw;animation:pay-move 5s ease-in-out infinite var(--run)}
+.journey-caption{position:absolute;bottom:15%;font-size:3.5cqw;color:#d9d3e7}
+.journey-receipt{overflow:hidden}
+.journey-receipt small{display:flex;align-items:center;color:#80edbe}
+.journey-receipt strong{font:600 7cqw var(--pay-display);display:block;padding:3cqw 0;border-bottom:1px dashed #ffffff38}
+.journey-receipt div+div{margin-top:2.5cqw}
+.journey-receipt i{position:absolute;left:0;right:0;top:0;background:#8bfdd0;height:1px;box-shadow:0 0 10px #71f3b2;animation:rp-verify 5s ease-in-out infinite var(--run)}
+.journey .pay-width>a{display:inline-flex;align-items:center;gap:10px;margin-top:32px;padding-bottom:4px;color:var(--coral);border-bottom:1px solid}
+@keyframes join-order{30%,66%{translate:3cqw 0;rotate:0deg}}
+@keyframes order-ok{0%,30%,100%{scale:.95;opacity:.7}50%,80%{scale:1.04;opacity:1;box-shadow:0 0 28px #78ffb726}}
+@keyframes click-link{0%,75%,100%{translate:8cqw 6cqw}30%,42%{translate:-9cqw -1cqw}36%{scale:.72}}
+@keyframes copied{0%,35%,95%,100%{opacity:0;translate:0 3cqw}43%,83%{opacity:1;translate:0 0}}
+@keyframes pay-move{0%,10%{translate:-26cqw 6cqw}45%,55%{translate:0 -3cqw}90%,100%{translate:26cqw 6cqw}0%,100%{opacity:0}10%,90%{opacity:1}}
+@keyframes rp-verify{0%,15%{top:0;opacity:0}20%,62%{opacity:1}70%,100%{top:100%;opacity:0}}
+@media(prefers-reduced-motion:reduce){.journey *{animation:none!important}.journey-title button,.journey-pointer,.journey-receipt i{display:none}}
+.shop-grid{scroll-margin-top:110px;padding:clamp(54px,7vw,108px) 0;text-align:center;border-top:1px solid #e6ded9}
+.shop-grid h2{margin:16px 0 45px}
+.shop-grid>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;text-align:left}
+.shop-tile{display:flex;flex-direction:column;grid-column:span 2;border-radius:25px;overflow:hidden;color:#1e1a21;padding-top:clamp(24px,2.6vw,42px)}
+.shop-tile:nth-child(4n+1),.shop-tile:nth-child(4n){grid-column:span 3}
+.shop-tile h3,.shop-tile p{padding-inline:clamp(22px,2.6vw,42px)}
+.shop-tile h3{display:flex;justify-content:space-between;align-items:center;font-size:clamp(25px,2.1vw,36px)}
+.shop-tile p{margin:10px 0 15px;font-size:clamp(15px,1.2vw,18px);line-height:1.5;max-width:52ch}
+.shop-tile .pay-art{margin-top:auto;height:clamp(230px,20vw,310px)}
+.shop-tile:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.shop-checkout{background:radial-gradient(ellipse at 70% 100%,#49a6e8,transparent 67%),#bce7fb}
+.shop-qr{background:linear-gradient(150deg,#eff7f3 20%,#9be6cb)}
+.shop-invoice{background:linear-gradient(150deg,#ffdfec,#ffaebd)}
+.shop-link{background:linear-gradient(145deg,#dcff98,#b1ef77)}
+.shop-api{background:linear-gradient(145deg,#efe5ff,#b5b6fa)}
+.shop-events{background:linear-gradient(145deg,#fff4d3,#ffc58d)}
+@media(max-width:850px){
+ .journey :is(.journey-grid,.journey-problem),.shop-grid>div{grid-template-columns:1fr}
+ .journey-art,.journey-match{width:100%;max-width:440px;margin-inline:auto}
+ .journey-grid article+article{margin-top:16px}
+ .shop-grid .shop-tile{grid-column:1}
+ .shop-grid h2 br{display:none}
+ .shop-grid h2 br:after{content:" "}
+ .shop-tile .pay-art{height:clamp(225px,63vw,290px)}
+}

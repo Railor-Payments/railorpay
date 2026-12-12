@@ -1,81 +1,125 @@
 import "./rates.css";
-import { Fragment } from "react";
-import { useState } from "react";
-import { ArrowUpRight, Check } from "lucide-react";
+import { Fragment, useState } from "react";
+import { ArrowUpRight, Check, ChevronDown } from "lucide-react";
 import { PLATFORM_FEE_BPS } from "@shared/checkoutFee";
 
-type Provider = { name: string; logo?: string; bps: number | null; fixed?: number; rate: string; basis: string; pricing?: string; tools: string; docs?: string };
+type Provider = { name: string; logo: string; bps: number; fixed?: number; rate: string; basis: string; pricing?: string; tools: string; docs?: string };
 const providers: Provider[] = [
   { name: "Railor Pay", logo: "/brand/railor-pay-mark.svg", bps: PLATFORM_FEE_BPS, rate: (PLATFORM_FEE_BPS / 100) + "%", basis: "Flat platform fee", tools: "Branded checkout, payment links, invoices, QR and signed webhooks on Arc" },
   { name: "NOWPayments", logo: "/brand/gateways/nowpayments.ico", bps: 100, rate: "1%", basis: "Advertised service fee", pricing: "https://nowpayments.io/pricing", tools: "Invoices, API, subscriptions and commerce plugins", docs: "https://nowpayments.io/pricing" },
   { name: "BitPay", logo: "/brand/gateways/bitpay.png", bps: 200, fixed: 25, rate: "2% + $0.25", basis: "Under $500k per month", pricing: "https://www.bitpay.com/pricing", tools: "Email billing, retail tools, fiat settlement and merchant API", docs: "https://developer.bitpay.com/" },
   { name: "CoinGate", logo: "/brand/gateways/coingate.png", bps: 100, rate: "1%", basis: "Standard plan", pricing: "https://support.coingate.com/hc/en-us/articles/4402499595794-What-fees-do-I-have-to-pay-when-I-use-CoinGate-services", tools: "Hosted checkout, email invoicing, API and commerce plugins", docs: "https://coingate.com/pricing" },
-  { name: "CoinPayments", logo: "/brand/gateways/coinpayments.webp", bps: null, rate: "Ask for a quote", basis: "No public flat rate confirmed", pricing: "https://www.coinpayments.net/faq", tools: "Hosted invoice API and embedded Buy Now buttons", docs: "https://docs.coinpayments.net/api/invoices/" },
   { name: "Cryptomus", logo: "/brand/gateways/cryptomus.ico", bps: 200, rate: "2%", basis: "New accounts · from 0.4% by agreement", pricing: "https://cryptomus.com/fees/payment", tools: "Hosted invoices, static addresses, recurring payments and webhooks", docs: "https://doc.cryptomus.com/" },
   { name: "OxaPay", logo: "/brand/gateways/oxapay.png", bps: 150, rate: "1.5%", basis: "Invoice or link · from 0.4% by agreement", pricing: "https://oxapay.com/pricing", tools: "Payment links, merchant invoice API, static addresses and white-label checkout", docs: "https://oxapay.com/pricing" },
 ];
-const features = ["Invoices","Payment API","Webhooks","Branding"];
-// Evidence for the notification and branding columns. An empty link means unconfirmed.
+const features = ["Invoices","Payment API","Webhooks"];
+// Webhook documentation and optional branding source for each provider.
 const sources: Record<string, [string,string?]> = {
   "Railor Pay":["/docs","/#white-label"],
   NOWPayments:["https://nowpayments.io/help/what-is/what-is-ipn","https://nowpayments.io/blog/how-to-set-up-nowpayments-integrations"],
   BitPay:["https://developer.bitpay.com/docs/invoice-webhooks"],
   CoinGate:["https://developer.coingate.com/reference/api-callbacks","https://support.coingate.com/hc/en-us/sections/22845770540572-Creating-and-managing-invoices"],
-  CoinPayments:["https://docs.coinpayments.net/api/invoices/","https://docs.coinpayments.net/api/invoices/"],
   Cryptomus:["https://doc.cryptomus.com/merchant-api/payments/resend-webhook","https://cryptomus.com/white_label"],
   OxaPay:["https://docs.oxapay.com/webhook","https://oxapay.com/pricing"]
 };
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 3 });
+const usd = (amount: number) => money.format(amount);
+
+function quote(provider: Provider, ticket: number, count: number) {
+  const volume = ticket * count;
+  const bitpay = provider.name === "BitPay";
+  const bps = bitpay && volume >= 500_000 ? (volume >= 1_000_000 ? 100 : 150) : provider.bps;
+  const basis = bitpay && volume >= 500_000
+    ? (volume >= 1_000_000 ? "$1M+ per month" : "$500k to under $1M per month")
+    : provider.basis;
+  const fee = (ticket * bps + (provider.fixed ?? 0) * 100) / 10_000;
+  return { ...provider, basis, rate: bitpay ? bps / 100 + "% + $0.25" : provider.rate, fee, monthly: fee * count };
+}
 
 export function FeeComparison() {
-  const [amount, setAmount] = useState(100);
-  const [expanded,expand] = useState<string[]>([]);
-  const [tools,showTools]=useState(false);
-  const railor = Math.round(amount * PLATFORM_FEE_BPS / 100);
-  return <section id="fees" className="rate-sheet">
+  const [amount, setAmount] = useState("100");
+  const [orders, setOrders] = useState("100");
+  const [expanded, expand] = useState<string[]>([]);
+  const [tools, showTools] = useState(false);
+  const ticket = Number(amount);
+  const count = Number(orders);
+  const valid = Number.isInteger(ticket) && ticket >= 1 && ticket <= 10000 &&
+    Number.isInteger(count) && count >= 1 && count <= 1000;
+  const rows = providers.map(p => quote(p, ticket, count)).sort((a,b) => a.fee - b.fee);
+  const own = rows.find(p => p.name === "Railor Pay")!;
+  const volume = ticket * count;
+  const maxFee = Math.max(...rows.map(p => p.fee));
+
+  return <section id="fees" className="pay-width rate-sheet">
     <p className="pay-label">Gateway comparison</p>
-    <h2>What stays in your wallet?</h2>
+    <h2>How much do you keep?</h2>
     <div className="rate-panel">
-      <div className="rate-head">
-        <div>Payment amount<div role="group" aria-label="Example payment amount">{[100,1000,10000].map(value=>
-          <button key={value} aria-pressed={value===amount} onClick={()=>setAmount(value)}>{usd.format(value).replace(".00","")}</button>)}</div></div>
-        <div aria-live="polite">With Railor Pay you keep <strong key={amount}>{usd.format(amount-railor/100)}</strong></div>
+      <div className="rate-calc">
+        <div className="rate-inputs">
+          <label>Average payment<span>$<input type="number" inputMode="numeric" min="1" max="10000" value={amount}
+            onChange={e => setAmount(e.target.value)} aria-label="Average payment in USD" />USD</span></label>
+          <label>Payments per month<span><input type="number" inputMode="numeric" min="1" max="1000" value={orders}
+            onChange={e => setOrders(e.target.value)} /></span></label>
+        </div>
+        <div className="rate-total" aria-live="polite">
+          {valid ? <>Monthly payout with Railor Pay
+            <strong key={volume}>{usd(volume - own.monthly)}</strong>
+            <span>{usd(volume)} in sales · {usd(own.monthly)} in fees</span></>
+            : <span>Enter a whole dollar amount from $1 to $10,000 and 1 to 1,000 payments.</span>}
+        </div>
       </div>
-      <div className="included"><b>Railor Pay includes</b>{["Payment links","Invoices","QR codes","Branded checkout","API","Signed webhooks"].map(item=><span key={item}><Check size={15} aria-hidden="true"/>{item}</span>)}</div>
-      <div className="rate-meta"><div role="group" aria-label="Comparison type">
-        <button aria-pressed={!tools} onClick={()=>showTools(false)}>Fees</button>
-        <button aria-pressed={tools} onClick={()=>showTools(true)}>Features</button>
-      </div><button aria-expanded={expanded.length===providers.length} onClick={()=>expand(expanded.length===providers.length?[]:providers.map(p=>p.name))}>{expanded.length===providers.length?"Hide details −":"Show details +"}</button></div>
-      <table className={tools?"tool-view":""}>
-        <caption className="sr-only">{tools?"Documented checkout features":"Processing costs for "+usd.format(amount)}</caption>
-        <thead><tr>{(tools?["Provider",...features]:["Provider","Processing rate","Fee","You keep","Difference¹"]).map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
-        <tbody>{providers.map((p,i)=>{
-          const cost=p.bps===null?null:Math.round(amount*p.bps/100+(p.fixed??0));
+      <div className="rate-includes"><b>Included with Railor Pay</b>{["Payment links","Invoices","QR codes","Branded checkout","API","Signed webhooks"].map(f=>
+        <span key={f}><Check size={14} strokeWidth={3}/>{f}</span>)}</div>
+      <div className="rate-meta">
+        <div role="group" aria-label="Comparison view">
+          <button aria-pressed={!tools} onClick={()=>showTools(false)}>Fees</button>
+          <button aria-pressed={tools} onClick={()=>showTools(true)}>Features</button>
+        </div>
+        <button aria-expanded={expanded.length===providers.length} onClick={()=>expand(expanded.length===providers.length?[]:providers.map(p=>p.name))}>
+          {expanded.length===providers.length?"Hide details":"Show details"} <ChevronDown size={15}/>
+        </button>
+      </div>
+      {(tools || valid) && <table className={tools?"tool-view":""}>
+        <caption className="sr-only">{tools?"Documented checkout features":"Monthly processing costs for "+count+" payments of "+usd(ticket)}</caption>
+        <thead><tr>{(tools?["Provider",...features,"Checkout tools"]:["Provider","Rate","Fee per payment","Monthly fees","Monthly payout"]).map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+        <tbody>{rows.map(p=>{
           const open=expanded.includes(p.name);
+          const railor=p.name===own.name;
+          const branding=sources[p.name][1];
           return <Fragment key={p.name}>
-            <tr className={i===0?"rate-own":""}>
+            <tr className={railor?"rate-own":""}>
               <th scope="row"><button aria-expanded={open} onClick={()=>expand(open?expanded.filter(n=>n!==p.name):[...expanded,p.name])}>
-                <span>{open?"−":"+"}</span><img src={p.logo} width="24" height="24" alt=""/>{p.name}
+                <img src={p.logo} width="26" height="26" alt=""/>{p.name}<ChevronDown size={15}/>
               </button></th>
-              {tools ? features.map((feature,index)=>{
-                const url=[p.docs||"/docs",p.docs||"/docs",...sources[p.name]][index];
-                return <td key={feature} data-key={feature}>{url?
-                  <a className="rate-tick" href={url} target="_blank" rel="noreferrer" aria-label={p.name+" supports "+feature+". Open source"} title={"View "+feature+" source"}><Check size={16} strokeWidth={2.6}/></a>:
-                  <span title="Not confirmed" aria-label="Not confirmed">—</span>}</td>
-              }) : <>
-              <td data-key="Rate">{p.rate}<small className="rate-basis">{p.basis}</small></td>
-              <td data-key="Fee">{cost===null?"—":usd.format(cost/100)}</td>
-              <td data-key="You keep"><b>{cost===null?"—":usd.format(amount-cost/100)}</b></td>
-              <td data-key="Difference¹">{!i?<em>Reference</em>:cost===null?"—":(cost>railor?"+":"")+usd.format((cost-railor)/100)}</td></>}
+              {tools ? <>{features.map((feature,index)=>{
+                const url=index===2?sources[p.name][0]:p.docs||"/docs";
+                return <td key={feature} data-key={feature}>
+                  <a className="rate-tick" href={url} target="_blank" rel="noreferrer" aria-label={p.name+" supports "+feature+". Open source"}><Check size={16} strokeWidth={2.6}/></a>
+                </td>
+              })}<td className="rate-tools" data-key="Checkout tools">{p.tools}</td></> : <>
+                <td data-key="Rate">{p.rate}<small>{p.basis}</small></td>
+                <td data-key="Per payment">{usd(p.fee)}</td>
+                <td data-key="Monthly fees"><div className="rate-cost">{usd(p.monthly)}
+                  <div aria-hidden="true"><i style={{transform:"scaleX("+p.fee/maxFee+")"}} /></div>
+                </div></td>
+                <td data-key="Monthly payout"><b>{usd(volume-p.monthly)}</b>
+                  <small>{railor?"After processing":usd(p.monthly-own.monthly)+" less than Railor Pay"}</small>
+                </td>
+              </>}
             </tr>
             {open&&<tr className="rate-more"><td colSpan={5}><div>
-              <div><b>Pricing basis</b>{p.basis}</div><div><b>Checkout tools</b>{p.tools}</div>
-              <div><a href={p.pricing||"/pricing"}>Pricing <ArrowUpRight size={14}/></a><a href={p.docs||"/docs"}>Features <ArrowUpRight size={14}/></a></div>
+              <section><b>Pricing basis</b>{p.basis}{p.name==="BitPay" && ". High-risk industries may pay more."}</section>
+              {tools ? <section><b>Processing rate</b>{p.rate}</section> : <section><b>Checkout tools</b>{p.tools}</section>}
+              <section><a href={p.pricing||"/pricing"}>Pricing <ArrowUpRight size={14}/></a><a href={p.docs||"/docs"}>Features <ArrowUpRight size={14}/></a>
+              {branding && <a href={branding}>Branding <ArrowUpRight size={14}/></a>}</section>
             </div></td></tr>}
           </Fragment>;
         })}</tbody>
-      </table>
+      </table>}
     </div>
-    <p className="rate-note">{tools ? "✓ Documented feature. Select a checkmark to open the source. A dash means we couldn’t confirm availability. Branding can range from adding a logo to a separate white-label product. Webhooks include payment callbacks and IPNs." : "¹ Difference compares processing fees with Railor Pay. These USD examples exclude network, conversion and withdrawal costs. A dash means no comparable public rate was confirmed. Volume, account type and negotiated terms can change your rate. Expand a row for sources."}</p>
+    <p className="rate-note">{tools ? "Select a checkmark to open the provider’s documentation. Webhooks include callbacks and instant payment notifications. Expand a provider for pricing and documentation." :
+      "Estimates use the published rates shown for identical USD-equivalent payments. Network, conversion and withdrawal costs are excluded. Negotiated rates and rounding can change payouts. Select a provider for pricing sources."}</p>
   </section>;
 }

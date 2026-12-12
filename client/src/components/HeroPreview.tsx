@@ -1,10 +1,29 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import "./hero-stack.css";
 import { TokenLogo } from "@/components/TokenLogo";
 import { ArrowDownLeft, Check, Radio } from "lucide-react";
 
-export function HeroPreview() {
+import { checkoutAmounts } from "@shared/checkoutFee";
+
+const samples = [
+  { amount: "250.00", currency: "USDC" },
+  { amount: "120.00", currency: "EURC" },
+  { amount: "480.00", currency: "USDC" },
+].map(sample => ({ ...sample, ...checkoutAmounts(sample.amount) }));
+
+export function HeroPreview({ playing }: { playing: boolean }) {
+  const [index, setIndex] = useState(0);
+  const [visible, setVisible] = useState(true);
+  const stack = useRef<HTMLElement>(null);
+  const { amount, currency, fee, net } = samples[index];
+  useEffect(() => {
+    if (!stack.current || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(stack.current);
+    return () => observer.disconnect();
+  }, []);
+
   const [front,select]=useState("receipt");
   const dragging=useRef(false);
   const reduce=useReducedMotion();
@@ -25,7 +44,11 @@ export function HeroPreview() {
       style:{zIndex:active?2:1,touchAction:"none" as const}
     }
   }
-  return <figure className="rp-art" aria-label="Example receipt for a 250 USDC payment on Arc">
+  return <figure ref={stack} className="rp-art" data-running={playing && visible && !reduce}
+    aria-label="Sample payments on Arc">
+    {/* Keep the demo clock on the same timeline as the CSS effects, including pauses. */}
+    <span className="rp-receipt-clock" aria-hidden="true"
+      onAnimationIteration={() => setIndex(current => (current + 1) % samples.length)} />
     <motion.button type="button" className="rp-plate" {...layer("card",12)} aria-label="Drag the Railor Pay card or click to swap layers">
       <svg viewBox="0 0 440 290" preserveAspectRatio="none">
         {Array.from({length: 95}, (_, i) => <path key={i} d={`M-30 ${60+i*3} C160 ${420-i*5} 260 ${-180+i*5} 470 ${25+i*3}`} />)}
@@ -34,12 +57,12 @@ export function HeroPreview() {
       <span className="plate-detail">DEMO &nbsp; / &nbsp; ARC <b>•••• 5042</b></span>
     </motion.button>
     <motion.div className="rp-slip" {...layer("receipt",-5)} role="button" tabIndex={0}
-      aria-label="Sample receipt for 250 USDC. Drag or press Enter to swap layers"
+      aria-label={`Sample receipt for ${amount} ${currency}. Drag or press Enter to swap layers`}
       onKeyDown={e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();select(front==="receipt"?"card":"receipt")}}}>
-      <div><span><ArrowDownLeft size={19}/> Payment received</span><Check size={16}/></div>
-      <strong>250.00 <small><TokenLogo currency="USDC"/> USDC</small></strong>
-      <dl><dt>Network</dt><dd>Arc</dd><dt>Processing fee</dt><dd>1.25 USDC</dd>
-        <dt>You receive</dt><dd>248.75 USDC</dd></dl>
+      <div><span><ArrowDownLeft size={19}/> Payment received</span><Check className="rp-confirm" size={19} strokeWidth={2.5}/></div>
+      <strong>{amount} <small><TokenLogo currency={currency}/> {currency}</small></strong>
+      <dl><dt>Network</dt><dd>Arc</dd><dt>Processing fee</dt><dd>{Number(fee).toFixed(2)} {currency}</dd>
+        <dt>You receive</dt><dd>{Number(net).toFixed(2)} {currency}</dd></dl>
       <figcaption>Sample receipt <i /></figcaption>
     </motion.div>
     <button type="button" className="swap-hint" onClick={()=>select(front==="receipt"?"card":"receipt")}>↔ &nbsp; Drag or tap to swap</button>

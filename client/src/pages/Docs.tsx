@@ -1,6 +1,6 @@
 import { quickstart } from "@/lib/quickstart";
 import { useState, useEffect, useRef } from "react";
-import { Navbar } from "@/components/Navbar";
+import { DocsHeader, DocsHome } from "@/components/DocsHome";
 import { Footer } from "@/components/Footer";
 import { ArcAskBar } from "@/components/ArcAskBar";
 import { Badge } from "@/components/ui/badge";
@@ -1835,7 +1835,7 @@ const languages = [
 type Language = (typeof languages)[number]["id"];
 
 function readDocId() {
-  return typeof window === "undefined" ? "introduction" : window.location.hash.slice(1) || "introduction";
+  return typeof window === "undefined" ? "home" : window.location.hash.slice(1) || "home";
 }
 
 function groupForDoc(docId: string) {
@@ -1857,6 +1857,9 @@ export default function Docs() {
     const syncDoc = () => {
       const docId = readDocId();
       setActiveId(docId);
+      setNavigationOpen(false);
+      setSearchQuery("");
+      window.scrollTo({ top: 0, behavior: "instant" });
       const group = groupForDoc(docId);
       if (group) setExpandedGroups(previous => new Set([...previous, group.id]));
     };
@@ -1930,16 +1933,28 @@ export default function Docs() {
     );
   }
 
+  if (activeId === "home") {
+    const entries = [
+      ...generalDocs.map(doc => ({
+        id: doc.id, title: doc.title, keywords: doc.id === "introduction" ? "SDK JavaScript Python quickstart" : doc.id,
+      })),
+      ...apiGroups.flatMap(group => group.endpoints.map(endpoint => ({
+        id: endpoint.id, title: endpoint.title, keywords: [group.title, endpoint.description, endpoint.path].join(" "),
+      }))),
+    ];
+    return (
+      <div className="rp-docs" data-testid="page-docs">
+        <DocsHeader home />
+        <DocsHome entries={entries} copy={copyText} label={copyLabel} />
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     <div className="rp-docs" data-testid="page-docs">
-      <Navbar />
-      <div className="rp-docs-banner">
-        <div>
-          <p className="rp-docs-eyebrow">Railor Pay developers</p>
-          <h1>Developer documentation</h1>
-          <p>Create hosted checkouts and track payments from your application.</p>
-        </div>
-      </div>
+      <DocsHeader home={false} />
+      <div className="dev-guide-heading"><h1 className="dev-width">Developer documentation</h1></div>
       <div className={currentEndpoint ? "rp-docs-layout has-examples" : "rp-docs-layout"}>
         <div className="rp-docs-index">
           <button type="button" className="rp-docs-index-toggle" aria-expanded={navigationOpen} aria-controls="rp-docs-navigation" onClick={() => setNavigationOpen(!navigationOpen)}>
