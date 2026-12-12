@@ -6,7 +6,6 @@
  */
 
 import { BridgeKit } from '@circle-fin/bridge-kit';
-import { createCircleWalletsAdapter } from '@circle-fin/adapter-circle-wallets';
 import type { Address, Hash } from 'viem';
 import { AppError } from './appError.js';
 
@@ -66,6 +65,8 @@ export async function executeCircleWalletsBridge(
     const { fromChain, toChain, amount, currency, recipient, isTestnet = true } = request;
 
     // Create Circle Wallets adapter with type assertion for API compatibility
+    // Use the ESM entry point and keep the optional wallet SDK out of API startup.
+    const { createCircleWalletsAdapter } = await import('@circle-fin/adapter-circle-wallets');
     const adapter = createCircleWalletsAdapter({
       apiKey: process.env.CIRCLE_API_KEY!,
       entitySecret: process.env.CIRCLE_ENTITY_SECRET!,
@@ -121,6 +122,8 @@ export async function retryCircleWalletsBridge(
     const { isTestnet = true } = request;
 
     // Create Circle Wallets adapter with type assertion for API compatibility
+    // Use the ESM entry point and keep the optional wallet SDK out of API startup.
+    const { createCircleWalletsAdapter } = await import('@circle-fin/adapter-circle-wallets');
     const adapter = createCircleWalletsAdapter({
       apiKey: process.env.CIRCLE_API_KEY!,
       entitySecret: process.env.CIRCLE_ENTITY_SECRET!,
