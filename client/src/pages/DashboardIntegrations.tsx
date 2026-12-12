@@ -41,9 +41,6 @@ export default function DashboardIntegrations() {
     "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)",
   };
 
-  // Get webhook URL
-  const webhookUrl = "https://pay.railor.xyz/api/webhooks/arcpay";
-
   return (
     <SidebarProvider style={style as React.CSSProperties}>
       <div className="flex h-screen w-full">
@@ -374,24 +371,11 @@ CREATE TABLE arcpay_payments (
                   <CardHeader>
                     <CardTitle className="text-base font-semibold">Webhook Setup</CardTitle>
                     <CardDescription className="text-sm">
-                      Add this URL to your webhook subscriptions in the Webhooks page
+                      Register the HTTPS endpoint from your integration to receive payment events.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="flex items-center gap-2">
-                      <code className="bg-[#f8fafc] border border-[#e4e7ec] px-2.5 py-1.5 rounded text-xs flex-1 font-mono">{webhookUrl}</code>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8"
-                        onClick={() => copyToClipboard(webhookUrl, "webhook-url")}
-                      >
-                        {copied === "webhook-url" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      </Button>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Supported events: payment.intent.completed, invoice.paid, payout.completed
-                    </p>
+                    <a className="text-sm font-medium underline" href="/developers/webhooks">Manage webhook subscriptions</a>
                   </CardContent>
                 </Card>
               </div>

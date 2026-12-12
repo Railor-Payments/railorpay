@@ -2288,12 +2288,8 @@ export async function registerRoutes(
         db: "connected",
         version,
       });
-    } catch (error) {
-      res.status(500).json({
-        status: "error",
-        db: "disconnected",
-        error: error instanceof Error ? error.message : String(error),
-      });
+    } catch {
+      res.status(503).json({ status: "error", db: "disconnected" });
     }
   });
 
