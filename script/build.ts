@@ -69,8 +69,12 @@ async function buildAll() {
   ];
   const externals = allDeps.filter((dep) => !allowlist.includes(dep));
 
+  // The Vercel Express builder runs npm run build and serves dist/index.cjs.
+  // Only standalone deployments should start a listening server.
+  const serverless = process.env.VERCEL === "1";
   await esbuild({
-    entryPoints: ["server/index.ts"],
+    entryPoints: [serverless ? "server/vercel.ts" : "server/index.ts"],
+    footer: serverless ? { js: "module.exports = module.exports.default;" } : undefined,
     platform: "node",
     bundle: true,
     format: "cjs",
