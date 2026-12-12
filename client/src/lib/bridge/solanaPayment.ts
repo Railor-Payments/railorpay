@@ -1,7 +1,7 @@
 import { Buffer } from "buffer";
 import bs58 from "bs58";
 import { parseUnits } from "viem";
-import { memoProgram, solanaMint } from "@shared/settlement";
+import { assertSolanaCluster, memoProgram, solanaMint } from "@shared/settlement";
 import type { Transaction } from "@solana/web3.js";
 
 interface Wallet {
@@ -29,6 +29,7 @@ export async function signOrder(order:SolPayment,expected?:string) {
   const mint=new PublicKey(order.tokenAddress);
   const source=getAssociatedTokenAddressSync(mint,payer);
   const client=new Connection(rpc,"confirmed");
+  assertSolanaCluster(order.isTest, await client.getGenesisHash());
   const block=await client.getLatestBlockhash();
   const tx=new Transaction({...block,feePayer:payer});
   function transfer(recipient:string,value:string) {

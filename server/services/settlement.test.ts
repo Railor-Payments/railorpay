@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Keypair, PublicKey,type ParsedTransactionWithMeta} from "@solana/web3.js";
 import {getAssociatedTokenAddressSync,TOKEN_PROGRAM_ID} from "@solana/spl-token";
-import {destinations,settlementFields,acceptsSettlement,solanaMint,memoProgram} from "../../shared/settlement.js";
+import {assertSolanaCluster,destinations,settlementFields,acceptsSettlement,solanaMint,memoProgram} from "../../shared/settlement.js";
 import {matchesOrder} from "./solanaReceipt.js";
 
 test("settlement allowlist is isolated by chain, currency, mode and native token",()=>{
@@ -43,4 +43,13 @@ test("each merchant choice maps to a valid route and only Solana uses a separate
     assert.equal(route.solanaWallet,choice==="USDC_SOLANA"?"owner":undefined);
     assert.equal(route.paymentChainId,({USDC:mode?5042002:5042,EURC:mode?5042002:5042,USDC_BASE:mode?84532:8453,USDC_SOLANA:mode?103:101})[choice]);
   }
+});
+
+test("Solana RPC must match the checkout mode", () => {
+  const devnet = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
+  const mainnet = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+  assertSolanaCluster(true, devnet);
+  assertSolanaCluster(false, mainnet);
+  assert.throws(() => assertSolanaCluster(true, mainnet), /Devnet/);
+  assert.throws(() => assertSolanaCluster(false, devnet), /Mainnet/);
 });

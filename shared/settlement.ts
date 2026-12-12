@@ -16,6 +16,15 @@ export function acceptsSettlement(id: number, test: boolean, currency: string, a
 
 // Railor Pay cluster identifiers, independent of CCTP domain 5.
 export function isSolana(id?:number|null): id is 101|103 { return id===101 || id===103; }
+export function assertSolanaCluster(test: boolean, genesisHash: string) {
+  const expected = test
+    ? "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
+    : "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+  if (genesisHash !== expected) {
+    throw new Error("Solana RPC does not match " + (test ? "Devnet" : "Mainnet") + ".");
+  }
+}
+
 export function solanaMint(test:boolean) {
   return test ? "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU" : "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 }

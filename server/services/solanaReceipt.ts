@@ -1,6 +1,6 @@
 import { PublicKey, Connection, type ParsedTransactionWithMeta } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { memoProgram, solanaMint } from "../../shared/settlement.js";
+import { assertSolanaCluster, memoProgram, solanaMint } from "../../shared/settlement.js";
 
 export function solanaOwner(key: string) {
   try {
@@ -43,6 +43,7 @@ export async function verifySolanaOrder(order:SolanaOrder) {
   const rpc=order.test?process.env.SOLANA_DEVNET_RPC_URL : process.env.SOLANA_MAINNET_RPC_URL;
   if(!rpc)throw new Error("Solana RPC unavailable");
   const connection=new Connection(rpc,{commitment:"finalized",disableRetryOnRateLimit:true});
+  assertSolanaCluster(order.test, await connection.getGenesisHash());
   const tx=await connection.getParsedTransaction(order.signature,{commitment:"finalized",maxSupportedTransactionVersion:0});
   if(!tx || !tx.blockTime) return [{state:"pending"}] as const;
   if(!matchesOrder(tx,order))return [{state:"invalid"}] as const;

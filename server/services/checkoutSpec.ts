@@ -5,7 +5,7 @@ import { formatUnits, isAddress, parseUnits } from "viem";
 import type { Payment } from "../../shared/schema.js";
 import { checkoutAmounts, PLATFORM_FEE_BPS } from "../../shared/checkoutFee.js";
 import { ARC_CHAIN_ID, EURC_TOKEN_ADDRESS, USDC_TOKEN_ADDRESS } from "../config.js";
-import { getPlatformFeeWallet } from "./platformFeeService.js";
+
 
 const TESTNET_CHAIN_ID = 5042002;
 const TOKENS: Record<string, string> = { USDC: USDC_TOKEN_ADDRESS, EURC: EURC_TOKEN_ADDRESS };
@@ -61,7 +61,7 @@ export async function getCheckoutSpec(payment: Pick<Payment, "amount" | "currenc
   const precision = BigInt(100_000_000);
   const surcharge = (gross * BigInt(Math.round(percent * 1_000_000)) + precision / BigInt(2)) / precision;
   const wallet = parseUnits(fee, 6) > BigInt(0)
-    ? sol ? payment.platformFeeWallet || solanaFee(payment.isTest) || null : await (payment.platformFeeWallet ? Promise.resolve(payment.platformFeeWallet) : getPlatformFeeWallet()).catch(() => null)
+    ? sol ? payment.platformFeeWallet || solanaFee(payment.isTest) || null : await (payment.platformFeeWallet ? Promise.resolve(payment.platformFeeWallet) : import("./platformFeeService.js").then(service => service.getPlatformFeeWallet())).catch(() => null)
     : null;
   if (parseUnits(fee, 6) > BigInt(0) && (!wallet || (sol ? !solanaOwner(wallet) || wallet === payment.merchantWallet : !isAddress(wallet)))) {
     throw new CheckoutError(503, "Checkout is unavailable while the processing wallet is being configured.");
