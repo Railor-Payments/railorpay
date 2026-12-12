@@ -1,0 +1,476 @@
+import { SolanaPayButton } from "@/components/SolanaPayButton";
+import { isSolana } from "@shared/settlement";
+import { ScanCheckout, ScanButton } from "@/components/ScanCheckout";
+import { TokenLogo } from "@/components/TokenLogo";
+import type { CheckoutBrand } from "@shared/checkoutBrand";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { useAccount, usePublicClient, useSignMessage, useSwitchChain, useWriteContract } from "wagmi";
+import { formatUnits, isAddress, parseAbi, parseUnits, type Address, type Hash, type Hex } from "viem";
+import { ArrowRight, BadgeCheck, Check, CircleAlert, ExternalLink, Loader2, LockKeyhole, Wallet } from "lucide-react";
+import { ConnectWalletButtonCustom } from "@/components/ConnectWalletButton";
+import { useWalletProviderReady } from "@/lib/WalletProviderContext";
+import type { Payment } from "@shared/schema";
+import { formatTokenAmount, shortAddress, tokenAmountPattern } from "@/lib/payment-display";
+import { checkoutAuthorizationMessage } from "@shared/checkoutFee";
+import { CheckoutFrame } from "@/components/CheckoutFrame";
+
+const UsdtFunding = lazy(()=>import("@/components/UsdtFunding"));
+const fundingAddress=import.meta.env.VITE_ETHEREUM_CCTP_FUNDING_ADDRESS;
+const WalletBridge = lazy(() => import("@/components/WalletBridge"));
+const ReceiptSeal = lazy(() => import("@/components/PayMotion").then(module => ({ default: module.ReceiptSeal })));
+
+const transferAbi = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]);
+const hashPattern = /^0x[0-9a-f]{64}$/i;
+
+type PublicPayment = Pick<Payment, "id" | "amount" | "currency" | "status" | "description" | "merchantWallet" |
+  "metadata" | "isTest" | "expiresAt" | "txHash" | "platformFee" | "netMerchantAmount"> & {
+  checkoutBrand?: CheckoutBrand | null;
+  merchantProfile?: { businessName: string; logoUrl: string | null } | null;
+  platformFeeInfo?: { wallet: string | null; rate: number; feeAmount: string; netMerchantAmount: string } | null;
+  checkoutUnavailableReason?: string | null;
+  chainId?: number;
+  chainName?: string;
+  tokenAddress?: string;
+  totalAmount?: string;
+  merchantFeeAmount?: string;
+  explorerLink?: string;
+};
+
+interface PaymentAttempt { payer: Address; feeHash?: Hash; merchantHash?: Hash; payerSignature?: Hex }
+interface LineItem { name: string; price?: number | string; quantity?: number; imageUrl?: string; uploadedImageUrl?: string }
+
+function readDetails(metadata: string | null | undefined) {
+  try {
+    const parsed = JSON.parse(metadata || "{}");
+    const items = Array.isArray(parsed?.products)
+      ? parsed.products.filter((item: LineItem | null) => typeof item?.name === "string") as LineItem[]
+      : [];
+    const rawImages = parsed?.productImages ?? parsed?.productImage ?? parsed?.images ?? [];
+    const images = (Array.isArray(rawImages) ? rawImages : [rawImages]).filter((url): url is string => typeof url === "string" && !!url.trim());
+    const supportEmail = parsed?.businessDetails?.supportEmail;
+    return { items, images, supportEmail: typeof supportEmail === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail) ? supportEmail : null };
+  } catch {
+    return { items: [], images: [], supportEmail: null };
+  }
+}
+
+function readAttempt(key: string): PaymentAttempt | null {
+  try {
+    const attempt = JSON.parse(localStorage.getItem(key) || "null");
+    if (!attempt || !isAddress(attempt.payer) || (!hashPattern.test(attempt.feeHash) && !hashPattern.test(attempt.merchantHash))) return null;
+    return {
+      payer: attempt.payer,
+      feeHash: hashPattern.test(attempt.feeHash) ? attempt.feeHash : undefined,
+      merchantHash: hashPattern.test(attempt.merchantHash) ? attempt.merchantHash : undefined,
+      payerSignature: /^0x(?:[0-9a-f]{2})+$/i.test(attempt.payerSignature) ? attempt.payerSignature : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function money(amount: string, currency: string) {
+  return `${formatTokenAmount(amount)} ${currency}`;
+}
+
+function amountsForReceipt(payment: PublicPayment) {
+  const fee = payment.platformFee;
+  const net = payment.netMerchantAmount;
+  if (payment.status !== "confirmed" || !fee || !net || ![fee, net, payment.amount].every(n => tokenAmountPattern.test(n))) return null;
+  const total = parseUnits(fee, 6) + parseUnits(net, 6);
+  const surcharge = total - parseUnits(payment.amount, 6);
+  return {
+    feeAmount: fee,
+    netMerchantAmount: net,
+    totalAmount: formatUnits(total, 6),
+    merchantFeeAmount: surcharge > 0 ? formatUnits(surcharge, 6) : null,
+  };
+}
+
+function Information({ title, children, loading = false }: { title: string; children?: ReactNode; loading?: boolean }) {
+  return <CheckoutFrame><main className="checkout-message" aria-live="polite">
+    {loading ? <Loader2 size={25} className="animate-spin" aria-hidden /> : <CircleAlert size={25} aria-hidden />}
+    <h1>{title}</h1>{children}
+  </main></CheckoutFrame>;
+}
+
+function PaymentActions({scan, payment, storageKey, unavailable, receipt, refresh }: {
+  scan:()=>void; payment: PublicPayment; storageKey: string; unavailable?: string | null; receipt: string | null; refresh: () => void;
+}) {
+  const { address, chainId } = useAccount();
+  const { switchChainAsync } = useSwitchChain();
+  const { writeContractAsync } = useWriteContract();
+  const { signMessageAsync } = useSignMessage();
+  const publicClient = usePublicClient({ chainId: payment.chainId });
+  const [attempt, setAttempt] = useState(() => readAttempt(storageKey));
+  const [email, setEmail] = useState("");
+  const [useUsdt,setUseUsdt]=useState(false);
+  const canSwapUsdt=!payment.isTest && payment.currency==="USDC" && fundingAddress && isAddress(fundingAddress);
+  const [funding,setFunding] = useState(false);
+  const sol=isSolana(payment.chainId);
+  const [solPending,setSolPending]=useState(()=>{try{return !!localStorage.getItem("railorpay:sol:"+payment.id)}catch{return false}});
+  const target = sol ? "Solana" : payment.chainId===8453 || payment.chainId===84532 ? "Base" : "Arc";
+  const [origin,setOrigin] = useState(target);
+  const bridging = !solPending && origin!==target && payment.currency==="USDC" && !attempt;
+  const [working, setWorking] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState("");
+  const active = useRef(false);
+  const targetChain = payment.chainId;
+  const fee = payment.platformFeeInfo;
+  const token = payment.tokenAddress;
+  const merchant = payment.merchantWallet;
+  const checkoutReady = targetChain && fee && token && merchant && (sol || (isAddress(token) && isAddress(merchant)));
+
+  function saveAttempt(next: PaymentAttempt) {
+    setAttempt(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Keep the receipts in memory. */ }
+  }
+
+  async function checkOpen(){
+    const latest=await fetch("/api/payments/"+encodeURIComponent(payment.id),{cache:"no-store"});
+    if(!latest.ok) throw new Error("Cannot verify this order. Reload before paying.");
+    const order:PublicPayment=await latest.json();
+    if(order.status!=="created" || order.checkoutUnavailableReason || (order.expiresAt && Date.parse(String(order.expiresAt))<=Date.now()) ||
+       order.chainId!==targetChain || order.tokenAddress!==token || order.merchantWallet!==merchant ||
+       order.platformFeeInfo?.wallet!==fee?.wallet || order.platformFeeInfo?.netMerchantAmount!==fee?.netMerchantAmount ||
+       order.platformFeeInfo?.feeAmount!==fee?.feeAmount){
+      refresh();
+      throw new Error("Order changed or closed. Check its current status before paying.");
+    }
+  }
+
+  const resumed=useRef(false);
+  useEffect(()=>{
+    // Only resubmit existing proofs. Never initiate a transfer on page load.
+    if(!resumed.current && attempt?.merchantHash && attempt.payerSignature && !unavailable && !active.current && publicClient && !submitted){
+      resumed.current=true;
+      void pay();
+    }
+  },[publicClient,unavailable,submitted]);
+  const [funded,setFunded]=useState("");
+  useEffect(()=>{
+    if(!funded || sol || funding || bridging)return;
+    setFunded("");
+    if(address?.toLowerCase()!==funded.toLowerCase()){
+      setError("Reconnect the funded wallet to pay.");
+      return;
+    }
+    void pay();
+  },[funded,sol,funding,bridging,address]);
+
+  async function pay(event?: FormEvent) {
+    event?.preventDefault();
+    if (sol || bridging || active.current || unavailable || payment.status === "pending" || !checkoutReady || !publicClient) return;
+    active.current = true;
+    setError("");
+    let current = readAttempt(storageKey) ?? attempt;
+
+    async function waitForTransfer(hash: Hash) {
+      let replacement: string | undefined;
+      const receipt = await publicClient!.waitForTransactionReceipt({
+        hash,
+        timeout: 30_000,
+        onReplaced: event => { replacement = event.reason; },
+      });
+      if (replacement === "replaced") {
+        throw new Error("This wallet transaction was replaced. Check your wallet and contact payment support before retrying.");
+      }
+      return replacement !== "cancelled" && receipt.status === "success" ? receipt.transactionHash : null;
+    }
+
+    async function processPayment() {
+      current = readAttempt(storageKey) ?? current;
+      if(!current?.payerSignature && address && targetChain && chainId!==targetChain){
+        setWorking("Switching to "+target);
+        await switchChainAsync({chainId:targetChain});
+      }
+      if (!current?.merchantHash) {
+        if (!address) throw new Error("Connect the payer wallet on the checkout network.");
+        if (current && current.payer.toLowerCase() !== address.toLowerCase()) {
+          throw new Error(`Reconnect the payer wallet (${shortAddress(current.payer)}) to resume your payment.`);
+        }
+        // The same checkout may also be open on a phone.
+        setWorking("Checking payment status");
+        await checkOpen();
+        const feeWallet = fee!.wallet;
+        const feeAmount = parseUnits(fee!.feeAmount, 6);
+        if (feeAmount > BigInt(0) && (!feeWallet || !isAddress(feeWallet))) {
+          throw new Error("The processing fee wallet is currently unavailable.");
+        }
+        const transfer = (to: Address, amount: bigint) => writeContractAsync({
+          address: token as Address, chainId: targetChain, account: address, abi: transferAbi,
+          functionName: "transfer", args: [to, amount],
+        });
+
+        current = current ?? { payer: address };
+        if(!current.feeHash){
+          const balance=await publicClient!.readContract({address:token as Address,abi:parseAbi(["function balanceOf(address) view returns (uint256)"]),functionName:"balanceOf",args:[address]});
+          const total=feeAmount+parseUnits(fee!.netMerchantAmount,6);
+          if(target==="Arc" && payment.currency==="USDC" && balance===total)throw new Error("Keep extra USDC on Arc to cover network gas before payment.");
+          if(balance < total) throw new Error("Your "+target+" balance is below the checkout total. Check incoming funds before trying again.");
+        }
+        if (feeAmount > BigInt(0) && feeWallet) {
+          let feeHash = current.feeHash;
+          if (!feeHash) {
+            setWorking("Approve the processing fee");
+            feeHash = await transfer(feeWallet as Address, feeAmount);
+            current = { ...current, feeHash };
+            saveAttempt(current);
+          }
+          setWorking("Confirming the processing fee");
+          const confirmedFeeHash = await waitForTransfer(feeHash);
+          if (!confirmedFeeHash) {
+            try { localStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
+            setAttempt(null);
+            throw new Error("The fee transfer was cancelled or reverted. You can retry the payment.");
+          }
+          if (confirmedFeeHash !== feeHash) {
+            current = { ...current, feeHash: confirmedFeeHash };
+            saveAttempt(current);
+          }
+        }
+
+        if(current.feeHash)await checkOpen();
+        setWorking("Approve the merchant transfer");
+        current = { ...current, merchantHash: await transfer(merchant as Address, parseUnits(fee!.netMerchantAmount, 6)) };
+        saveAttempt(current);
+      }
+
+      let merchantHash = current.merchantHash;
+      if (!merchantHash || !targetChain) throw new Error("The merchant transfer is missing.");
+      if (!current.payerSignature) {
+        if (!address || address.toLowerCase() !== current.payer.toLowerCase()) {
+          throw new Error(`Reconnect the payer wallet (${shortAddress(current.payer)}) on the checkout network to sign the confirmation.`);
+        }
+        setWorking("Confirming the merchant transfer");
+        const confirmedMerchantHash = await waitForTransfer(merchantHash);
+        if (!confirmedMerchantHash) {
+          current = { ...current, merchantHash: undefined };
+          if (current.feeHash) saveAttempt(current);
+          else {
+            setAttempt(null);
+            try { localStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
+          }
+          throw new Error("The merchant transfer was cancelled or reverted. You can resume the payment.");
+        }
+        merchantHash = confirmedMerchantHash;
+        if (merchantHash !== current.merchantHash) {
+          current = { ...current, merchantHash };
+          saveAttempt(current);
+        }
+
+        setWorking("Sign the payment confirmation");
+        const payerSignature = await signMessageAsync({
+          account: address,
+          message: checkoutAuthorizationMessage(payment.id, targetChain, merchantHash, current.feeHash),
+        });
+        current = { ...current, payerSignature };
+        saveAttempt(current);
+      }
+
+      setWorking("Verifying payment on "+target);
+      const signedAttempt=current;
+      const submit = () => fetch("/api/payments/submit-tx", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentId: payment.id, txHash: signedAttempt.merchantHash, platformFeeTxHash: signedAttempt.feeHash,
+          payerWallet: signedAttempt.payer, payerSignature: signedAttempt.payerSignature, customerEmail: email || undefined, sendCheckoutEmail: !!email }),
+      });
+      let response = await submit();
+      for(let n=0;response.status===425 && n<8;n++) {
+        setWorking("Waiting for "+target+" confirmations");
+        await new Promise(resolve=>setTimeout(resolve,3000));
+        response=await submit();
+      }
+      const data = await response.json().catch(() => null);
+      if (response.status === 425) throw new Error("Your transfer is awaiting confirmation. Check again shortly using the same transaction.");
+      if (response.status === 422) throw new Error("Could not match these transfers. Keep the transaction details and contact support.");
+      if (!response.ok) throw new Error(data?.error || "Unable to verify your payment. Check the same transaction again.");
+      setSubmitted(true);
+      refresh();
+    }
+
+    try {
+      if (navigator.locks) {
+        await navigator.locks.request(storageKey, { ifAvailable: true }, async (lock) => {
+          if (!lock) throw new Error("This checkout is already open in another tab.");
+          await processPayment();
+        });
+      } else await processPayment();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "";
+      setError(/rejected|denied|cancelled/i.test(message) ? "Wallet approval was declined. You can resume from the last transfer."
+        : /timed out|timeout/i.test(message)
+          ? "Your transfer is awaiting confirmation. Resume when it appears in your wallet."
+          : message.split("\n")[0] || "Could not complete checkout. Please try again.");
+    } finally {
+      active.current = false;
+      setWorking("");
+    }
+  }
+
+  if (submitted || payment.status === "pending") return <div className="checkout-result" role="status"><Loader2 size={26} className="animate-spin" aria-hidden />
+    <h2>Confirming payment</h2><p>Checking the transaction. This page updates automatically.</p>
+    {receipt && <a href={receipt} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14} /></a>}</div>;
+
+  if (unavailable || !checkoutReady) return <div className="checkout-result"><CircleAlert size={26} aria-hidden /><h2>Checkout unavailable</h2>
+    <p>{unavailable || "This checkout is missing payment instructions. Ask the merchant for a new link."}</p></div>;
+
+  if(funding && address && payment.currency === "USDC" && !attempt) return <section className="rp-bridge checkout-funding">
+    <h2>Bridge & pay</h2>
+    <p>Circle CCTP funds your {payment.chainName} wallet. Checkout then requests payment automatically. Keep enough for network gas and approve each step in your wallet.</p>
+    <Suspense fallback={<button onClick={()=>setFunding(false)}>Cancel loading bridge</button>}>
+      {canSwapUsdt && useUsdt && origin==="Ethereum" && targetChain ?
+        <UsdtFunding key={address} gateway={fundingAddress} payer={address} id={payment.id} chainId={targetChain} amount={payment.totalAmount??payment.amount}
+          before={checkOpen} back={()=>{setFunding(false);setUseUsdt(false)}} complete={recipient=>{setFunding(false);setUseUsdt(false);setOrigin(target);setFunded(recipient)}}/> :
+      <WalletBridge key={address} address={address} test={payment.isTest} initialSource={origin} target={target} order={{amount:payment.totalAmount??payment.amount,before:checkOpen,complete:recipient=>{setFunding(false);setOrigin(target);setFunded(recipient)}}} back={()=>{setFunding(false);setOrigin(target)}}/>}
+    </Suspense>
+  </section>;
+
+  return <form onSubmit={pay} className="checkout-form">
+    <div><p className="checkout-kicker">Payment method</p><h2>Pay by wallet</h2></div>
+    <div className="checkout-network"><div>{payment.currency==="USDC"||payment.currency==="EURC"?<TokenLogo currency={payment.currency} size={28}/>:<Wallet size={19} />}<span>{payment.currency}<small>{payment.chainName || "Arc"}</small></span></div>
+      {payment.isTest && <span className="checkout-test">Test mode</span>}</div>
+    {!attempt && !solPending && !working && payment.currency==="USDC" && <section className="checkout-chains">
+      <strong>Where is your USDC?</strong>
+      <div role="group" aria-label="USDC source">{["Arc","Solana","Base","Ethereum"].map((name,i)=>
+        <button type="button" key={name} onClick={()=>{setOrigin(name);setUseUsdt(false);setError("")}} aria-pressed={origin===name}>
+          <img src={"/brand/"+["arc-icon.png","solana.png","base.svg","ethereum.png"][i]} alt=""/>{name}
+        </button>)}</div>
+      {bridging?<p>{sol?"Connect the EVM source wallet first.":"Connect your "+target+" receiving wallet first."} Bridge USDC from {origin}{payment.isTest?(origin==="Solana"?" Devnet":" Sepolia"):""} with Circle CCTP, then pay the merchant on {target}. {origin==="Solana"||sol?"You’ll also need Phantom or Solflare.":""} Gas and bridge fees may apply.</p>:<p>Pay directly on {payment.chainName}.</p>}
+      {canSwapUsdt && origin==="Ethereum" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={useUsdt} onChange={e=>setUseUsdt(e.target.checked)}/>Swap Ethereum USDT to USDC in checkout</label>}
+      {!payment.isTest && ((!canSwapUsdt && origin==="Ethereum") || origin==="Solana") && <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">Have USDT on {origin}?</summary>
+        <p>Swap USDT for native USDC in the same wallet first. Check the exchange rate, fees and minimum received, then return here. The swap does not pay this order.</p>
+        <a className="underline" target="_blank" rel="noreferrer" href={origin==="Solana"?"https://jup.ag/swap/USDT-USDC":"https://app.uniswap.org/swap?chain=mainnet&inputCurrency=0xdac17f958d2ee523a2206206994597c13d831ec7&outputCurrency=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"}>Swap on {origin==="Solana"?"Jupiter":"Uniswap"} ↗</a>
+      </details>}
+    </section>}
+    <label className="checkout-email">Email receipt <span>(optional)</span><input type="email" name="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" disabled={!!working} /></label>
+    {error && <p className="checkout-error" role="alert">{error}</p>}
+    {attempt?.feeHash && !attempt.merchantHash && <p className="checkout-help">Your fee transaction is saved. Continue with the same payer wallet.</p>}
+    {sol && !bridging ? <SolanaPayButton funded={funded} clear={()=>setFunded("")} payment={payment} email={email} refresh={refresh} onPending={()=>setSolPending(true)}/> : attempt?.merchantHash && attempt.payerSignature ? <button type="submit" className="checkout-action" disabled={!!working}>
+      {working ? <><Loader2 size={18} className="animate-spin" />{working}</> : <>Check payment <ArrowRight size={18} /></>}</button>
+    : <ConnectWalletButtonCustom>
+      {({ mounted, account, openConnectModal }: { mounted: boolean; account?: unknown; openConnectModal: () => void }) => {
+        if (!mounted) return <button className="checkout-action" disabled>Loading wallet…</button>;
+        if (!account) return <button className="checkout-action" type="button" onClick={openConnectModal}>{sol?"Connect "+origin+" wallet":bridging?"Connect "+target+" wallet":"Connect wallet"} <ArrowRight size={18} /></button>;
+        if(bridging)return <button type="button" className="checkout-action" onClick={()=>setFunding(true)}>{useUsdt?"Review USDT swap":"Review route from "+origin} <ArrowRight size={17}/></button>;
+
+        return <button className="checkout-action" type="submit" disabled={!!working}>
+          {working ? <><Loader2 size={18} className="animate-spin" />{working}</> : <>
+            {attempt?.merchantHash ? "Sign payment confirmation" : attempt?.feeHash ? "Resume payment" : `Pay ${money(payment.totalAmount ?? payment.amount, payment.currency)}`} <ArrowRight size={18} /></>}</button>;
+      }}
+    </ConnectWalletButtonCustom>}
+    {!attempt && !solPending && !working && <ScanButton onClick={scan}/>}
+
+    <p className="checkout-help">{payment.isTest ? "Use testnet funds for this payment." : "Review the details in your wallet before signing."} {!sol && "Your wallet may ask for separate transfer approvals and a final confirmation signature. Network fees may apply."}</p>
+  </form>;
+}
+
+function CheckoutContent({ id }: { id: string }) {
+  const wallet = useWalletProviderReady();
+  const [scan,setScan]=useState(false);
+  const key = `railor-pay:checkout:${id}`;
+  const paymentQuery = useQuery<PublicPayment>({
+    queryKey: [`/api/payments/${encodeURIComponent(id)}`],
+    retry: false,
+    refetchInterval: query => query.state.data?.status === "pending" ? 2500 : scan && query.state.data?.status==="created" ? 3500 : false,
+  });
+  const payment = paymentQuery.data;
+  const confirmed = payment?.status === "confirmed";
+  useEffect(()=>{
+    const previous=document.title;
+    const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const oldIcon=icon?.href;
+    const oldType=icon?.type;
+    if(payment?.checkoutBrand?.enabled && payment.merchantProfile?.businessName){
+      if(icon){
+        icon.type="";
+        icon.href=payment.merchantProfile.logoUrl || "data:,";
+      }
+      document.title=payment.merchantProfile.businessName+(confirmed?" · Receipt":" · Checkout");
+    }
+    return ()=>{document.title=previous; if(icon && oldIcon){icon.href=oldIcon;icon.type=oldType||""}};
+  },[payment?.checkoutBrand?.enabled,payment?.merchantProfile?.businessName,payment?.merchantProfile?.logoUrl,confirmed]);
+  useEffect(() => {
+    if (!confirmed) return;
+    try { localStorage.removeItem(key); localStorage.removeItem("railorpay:sol:"+id); } catch { /* Storage is optional. */ }
+  }, [confirmed, key, id]);
+
+  const { data: verification } = useQuery<{ verified: boolean }>({
+    queryKey: ["/api/badges/verification", payment?.merchantWallet],
+    enabled: !!payment?.merchantWallet && isAddress(payment.merchantWallet),
+    retry: false,
+  });
+
+  if (paymentQuery.isLoading) return <Information title="Opening checkout" loading />;
+  if (!payment) return <Information title="Couldn’t open checkout"><p>Check the payment link or ask the merchant for a new one.</p>
+    <button type="button" className="checkout-action" onClick={() => void paymentQuery.refetch()}>Try again</button></Information>;
+
+  const savedAmounts = amountsForReceipt(payment);
+  const fee = payment.platformFeeInfo ?? savedAmounts;
+  const displayName = payment.merchantProfile?.businessName || shortAddress(payment.merchantWallet) || "Merchant";
+  const total = payment.totalAmount ?? savedAmounts?.totalAmount ?? payment.amount;
+  const merchantFeeAmount = payment.merchantFeeAmount ?? savedAmounts?.merchantFeeAmount;
+  const details = readDetails(payment.metadata);
+  const invalidStatus = !["created", "pending", "confirmed"].includes(payment.status);
+  const expired = payment.status === "created" && !!payment.expiresAt && Date.parse(String(payment.expiresAt)) <= Date.now();
+  const unavailable = invalidStatus ? "This payment is closed. Ask the merchant for a new payment link."
+    : expired ? "This link has expired. Ask the merchant for a new payment link." : payment.checkoutUnavailableReason;
+  const receipt = payment.explorerLink?.startsWith("https://") ? payment.explorerLink : null;
+
+  const brand = payment.checkoutBrand?.enabled ? payment.checkoutBrand : null;
+
+  return <CheckoutFrame brand={brand ? {name:displayName,logo:payment.merchantProfile?.logoUrl,color:brand.color}:undefined}><main className="checkout-main">
+    <section className="checkout-details" aria-labelledby="checkout-title">
+      <div className="checkout-merchant">
+        {payment.merchantProfile?.logoUrl
+          ? <img alt="" src={payment.merchantProfile.logoUrl} width="42" height="42" onError={event => { event.currentTarget.hidden = true; }} />
+          : <span className="checkout-initial">{displayName.charAt(0).toUpperCase()}</span>}
+        <span>{displayName}</span>{verification?.verified && <span title="Verified merchant"><BadgeCheck size={17} aria-label="Verified merchant" /></span>}
+      </div>
+      <p className="checkout-kicker">{confirmed ? "Amount paid" : "Total due"}</p>
+      <h1 id="checkout-title">{formatTokenAmount(total)}<small><TokenLogo currency={payment.currency}/> {payment.currency}</small></h1>
+      {payment.description && <p className="checkout-description">{payment.description}</p>}
+      {details.items.length > 0 && <ul className="checkout-items">{details.items.map((item, index) => <li key={index}>
+        <div>{(item.imageUrl || item.uploadedImageUrl) && <img src={item.imageUrl || item.uploadedImageUrl} alt="" width="36" height="36" loading="lazy" />}
+          <span>{item.name}{item.quantity && item.quantity > 1 ? ` × ${item.quantity}` : ""}</span></div>
+        {item.price != null && Number.isFinite(Number(item.price)) && <span>{money(String(item.price), payment.currency)}</span>}
+      </li>)}</ul>}
+      {details.items.length === 0 && details.images.length > 0 && <div className="checkout-images">{details.images.slice(0, 8).map((url, index) => <img src={url} alt="" key={index} width="56" height="56" loading="lazy" />)}</div>}
+      <dl className="checkout-totals">
+        <div><dt>Subtotal</dt><dd>{money(payment.amount, payment.currency)}</dd></div>
+        {merchantFeeAmount && Number(merchantFeeAmount) > 0 && <div><dt>Merchant surcharge</dt><dd>{money(merchantFeeAmount, payment.currency)}</dd></div>}
+        {fee && <>
+          <div><dt>{brand ? "Processing fee" : "Railor Pay fee"}{payment.platformFeeInfo && ` · ${payment.platformFeeInfo.rate}%`}</dt><dd>{money(fee.feeAmount, payment.currency)}</dd></div>
+          <div><dt>Merchant receives</dt><dd>{money(fee.netMerchantAmount, payment.currency)}</dd></div>
+        </>}
+        <div><dt>{confirmed ? "Paid" : "You pay"}</dt><dd>{money(total, payment.currency)}</dd></div>
+      </dl>
+    </section>
+    <section className="checkout-panel" aria-label="Payment">
+      {confirmed ? <div className="checkout-result" role="status">
+        <Suspense fallback={<span className="checkout-seal checkout-seal-fallback" aria-hidden="true"><Check size={25} /></span>}><ReceiptSeal /></Suspense><p className="checkout-kicker">Receipt</p>
+        <h2>{payment.isTest ? "Test payment confirmed" : "Payment confirmed"}</h2><p>{money(total, payment.currency)} paid to {displayName}.</p>
+        {receipt && <a href={receipt} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14} /></a>}
+        <button className="checkout-print" type="button" onClick={() => window.print()}>Print receipt</button>
+        {!brand && <Link href="/customer">Manage subscriptions <ArrowRight size={14} /></Link>}
+      </div> : payment.status === "pending" && !wallet.isReady ? <div className="checkout-result" role="status"><Loader2 className="animate-spin" aria-hidden />
+        <h2>Confirming payment</h2><p>This page updates automatically.</p></div>
+      : scan && !unavailable && payment.status==="created" ? <ScanCheckout id={id} name={displayName} amount={money(total,payment.currency)} network={payment.chainName||"Arc"} offline={paymentQuery.isRefetchError} back={()=>setScan(false)}/>
+      : wallet.isReady ? <PaymentActions scan={()=>setScan(true)} payment={payment} storageKey={key} unavailable={unavailable} receipt={receipt} refresh={() => void paymentQuery.refetch()} />
+      : <div className="checkout-result"><CircleAlert aria-hidden /><h2>Wallet unavailable</h2><p>Reload the checkout to try connecting again.</p></div>}
+      {!wallet.isReady && !unavailable && !scan && payment.status==="created" && <ScanButton onClick={()=>setScan(true)}/>}
+      <footer className="checkout-footer"><LockKeyhole size={14} /><a href={`mailto:${brand?.email || details.supportEmail || "support@railor.xyz"}`}>Get payment help</a></footer>
+    </section>
+  </main></CheckoutFrame>;
+}
+
+export default function Checkout() {
+  const { id } = useParams<{ id: string }>();
+  return id ? <CheckoutContent key={id} id={id} /> : <Information title="Payment link missing" />;
+}

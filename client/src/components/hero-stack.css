@@ -1,0 +1,10 @@
+.rp-art .rp-slip,.rp-art .rp-plate{cursor:grab;user-select:none;-webkit-user-select:none;animation:none;transition:box-shadow .24s}
+.rp-art :is(.rp-slip,.rp-plate):active{cursor:grabbing;box-shadow:0 35px 80px #1309198a}
+.rp-art :is(.rp-slip,.rp-plate)>*{pointer-events:none}
+.rp-art .rp-plate{color:white;border:1px solid #ffffff66}
+.rp-art .plate-detail{position:absolute;bottom:8%;left:6%;right:6%;display:flex;align-items:center;justify-content:space-between;font:550 2.6cqw monospace;letter-spacing:.07em;text-shadow:0 1px 5px #771626}
+.rp-art .plate-detail b{font-size:4cqw}
+.rp-art .swap-hint{position:absolute;z-index:3;bottom:-11%;left:50%;transform:translateX(-50%);font-size:12px;color:#fff;white-space:nowrap;padding:6px 14px;border-radius:25px;background:#20151d66;backdrop-filter:blur(8px)}
+.rp-art:is(:hover,:focus-within),.rp-art:has(:active){animation-play-state:paused}
+.rp-cinema .rp-art{isolation:isolate}
+@media(max-width:760px){.rp-cinema .rp-art{margin-bottom:30px}.rp-art .swap-hint{bottom:-13%}}

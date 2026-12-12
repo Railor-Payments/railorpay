@@ -1,0 +1,36 @@
+node_modules
+dist
+.DS_Store
+server/public
+vite.config.ts.*
+*.tar.gz
+
+# Environment variables
+.env
+.env.demo
+.env.local
+.env.*.local
+client/.env
+server/.env
+
+# Local editor and agent state
+.cursor/debug.log
+.local/state/
+
+# Hardhat
+cache
+artifacts
+.local/*.log
+.local/*.whl
+.local/*.tgz
+.local/*.jpg
+.local/*.png
+.local/*.cjs
+
+.local/sdk-check/
+
+# Foundry compiler outputs and local simulations
+/out/
+/broadcast/**/dry-run/
+
+.local/testdb/

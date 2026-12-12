@@ -1,0 +1,61 @@
+.rate-sheet{padding:clamp(45px,7vw,100px) 0;scroll-margin-top:100px;font-family:'Pay Inter',sans-serif;color:#231e24}
+.rate-panel{border:1px solid #e5dfdc;border-radius:24px;overflow:hidden;background:white;box-shadow:0 20px 55px -30px #391c2929;font-variant-numeric:tabular-nums}
+.rate-head,.rate-meta,.rate-head>div>div,.rate-panel th button,.rate-more a{display:flex;align-items:center}
+.rate-head,.rate-meta{justify-content:space-between;padding:26px 3%;gap:12px}
+.rate-head{color:#ddd6dd;font-size:14px;background:radial-gradient(ellipse at top right,#73362f,transparent 58%),#201a21}
+.rate-head>div:last-child{text-align:right}
+.rate-head strong{display:block;color:white;font:550 clamp(34px,4vw,55px)/1.1 var(--pay-display);letter-spacing:-.04em;margin-top:5px;animation:rate-in .3s ease}
+@keyframes rate-in{from{opacity:.3;transform:translateY(6px)}}
+.rate-head>div>div{margin-top:10px;background:#ffffff16;padding:4px;border-radius:14px}
+.rate-head button{padding:10px 18px;border-radius:10px;font-weight:600;color:white}
+.rate-head [aria-pressed=true]{background:white;color:#241b23}
+.rate-meta{padding-block:15px;font-size:13px;font-weight:600}
+.rate-meta button{color:#ac3614;min-height:34px}
+.rate-panel table{width:100%;border-collapse:collapse;font-size:14px}
+.rate-panel :is(th,td){padding:19px 2%;text-align:right;border-top:1px solid #ece9e8;vertical-align:middle}
+.rate-panel :is(th,td):first-child{text-align:left;padding-left:3%}
+.rate-panel :is(th,td):last-child{padding-right:3%}
+.rate-panel tr>:nth-child(2){text-align:left}
+.rate-panel thead th{background:#f8f7f6;font-size:12px;color:#625c63;font-weight:550;padding-block:13px}
+.rate-panel th button{font-weight:600;gap:12px;white-space:nowrap}
+.rate-panel th button span{font-size:17px;color:#756d73;font-weight:400}
+.rate-panel th button img{width:24px;height:24px;object-fit:contain;border-radius:5px}
+.rate-panel tbody tr:hover>*{background:#f9f8f6}
+.rate-panel tbody .rate-own>*{background:#fff2e9;color:#882a0c}
+.rate-panel .rate-own th{box-shadow:inset 4px 0 #ff6231}
+.rate-own em{background:#ffdfca;padding:5px 10px;font:600 12px 'Pay Inter',sans-serif;border-radius:16px}
+.rate-more td>div{display:grid;grid-template-columns:1fr 1.6fr auto;gap:25px;line-height:1.6;color:#635963;font-size:13px}
+.rate-more b{display:block;color:#221d24}
+.rate-more a{gap:6px;color:#aa310d;font-weight:600}
+.rate-note{font-size:13px;line-height:1.6;color:#706771;margin:18px 0;max-width:860px}
+@media(max-width:760px){
+ .rate-head{display:grid;justify-content:stretch;padding:20px}
+ .rate-head>div:last-child{text-align:left}
+ .rate-head button{flex:1;padding:9px 4px}
+ .rate-meta{font-size:12px;padding:8px 14px}
+ .rate-panel thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .rate-panel :is(table,tbody){display:block}
+ .rate-panel tbody tr{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #ebe7e3}
+ .rate-panel tbody tr>:is(th,td){padding:10px 16px;text-align:left;border:0}
+ .rate-panel tbody th,.rate-panel .rate-more td{grid-column:1/-1}
+ .rate-panel th button{width:100%;min-height:34px}
+ .rate-panel th button span{order:3;margin-left:auto}
+ .rate-panel td[data-key]:before{content:attr(data-key);display:block;color:#6b6166;font-size:12px;margin-bottom:6px}
+ .rate-more td>div{grid-template-columns:1fr;gap:10px}
+ .rate-more a{display:inline-flex;margin-right:12px}
+}
+@media(prefers-reduced-motion:reduce){.rate-head strong{animation:none}}
+.included{display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap;padding:18px 3%;border-bottom:1px solid #ece9e8;font-size:13px}
+.included b{font-weight:620}
+.included span,.rate-tick{display:inline-flex;align-items:center;gap:5px}
+.included svg,.rate-tick{color:#116346;background:#e0f6eb;border-radius:50%;padding:2px}
+.included svg{width:18px;height:18px;stroke-width:2.7}
+.rate-tick{justify-content:center;width:28px;height:28px;vertical-align:middle;transition:transform .18s}
+.rate-tick:hover{transform:scale(1.15);background:#c3f0da}
+.rate-meta [role=group]{display:flex;background:#f3f1ef;border-radius:11px;padding:4px}
+.rate-meta [role=group] button{padding:0 18px;color:#5d555a;border-radius:8px}
+.rate-meta [aria-pressed=true]{background:white;box-shadow:0 1px 4px #21182220;color:#201a21!important}
+.rate-panel .rate-basis{display:block;max-width:225px;font-size:12px;color:#736b70;margin-top:4px;line-height:1.4}
+.rate-panel .rate-own .rate-basis{color:#874629}
+@media(min-width:761px){.rate-panel .tool-view tr:not(.rate-more)>:not(:first-child){text-align:center}.rate-panel .tool-view tr:not(.rate-more)>:not(:first-child){width:17%}.rate-panel td[data-key="Rate"]{width:28%}}
+@media(max-width:760px){.included{display:grid;grid-template-columns:1fr 1fr;gap:9px;font-size:12px;padding:16px}.included b{grid-column:1/-1}.rate-meta [role=group] button{padding:0 11px}.rate-panel .tool-view td[data-key]{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:8px}.rate-panel .tool-view td[data-key]:before{margin:0}.rate-panel .rate-basis{font-size:11px}}

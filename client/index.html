@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <!-- Critical: Block SES, protect console, add polyfills BEFORE any modules load -->
+  <script>
+    (function () {
+      'use strict';
+      var g = (function () {
+        try { return globalThis; } catch (e) { }
+        try { return window; } catch (e) { }
+        try { return self; } catch (e) { }
+        return this;
+      })();
+
+      // === CRITICAL: Protect console from SES's console taming ===
+      // SES tries to disable console.log, we prevent this by freezing the console object
+      var originalConsole = {
+        log: console.log.bind(console),
+        warn: console.warn.bind(console),
+        error: console.error.bind(console),
+        info: console.info.bind(console),
+        debug: console.debug ? console.debug.bind(console) : function () { }
+      };
+
+      // Protect console methods from being overwritten
+      try {
+        Object.defineProperty(g, 'console', {
+          value: console,
+          writable: false,
+          configurable: false
+        });
+      } catch (e) {
+        // If we can't freeze, at least restore after potential taming
+        setTimeout(function () {
+          if (typeof console.log !== 'function' || console.log.toString().indexOf('disabled') !== -1) {
+            console.log = originalConsole.log;
+            console.warn = originalConsole.warn;
+            console.error = originalConsole.error;
+            console.info = originalConsole.info;
+            console.debug = originalConsole.debug;
+          }
+        }, 0);
+      }
+
+      // === Global error handler to catch silent failures ===
+      // Filter out wallet-related and SES-related errors that should be handled gracefully
+      g.addEventListener('error', function (e) {
+        var errorMsg = String(e.message || '').toLowerCase();
+        var filename = String(e.filename || '').toLowerCase();
+        var isWalletError = errorMsg.includes('websocket') ||
+          errorMsg.includes('walletconnect') ||
+          errorMsg.includes('jwt') ||
+          errorMsg.includes('metamask') ||
+          errorMsg.includes('wallet');
+        var isSesError = errorMsg.includes('ses_uncaught_exception') ||
+          errorMsg.includes('lockdown-install') ||
+          errorMsg.includes('node.removechild') ||
+          filename.includes('lockdown-install') ||
+          filename.includes('ses');
+
+        // Log all errors to console for debugging (but suppress SES errors from showing)
+        if (!isSesError) {
+          originalConsole.error('[Global Error]', e.message, 'at', e.filename, ':', e.lineno);
+        }
+
+        // Only show error page for non-wallet, non-SES errors
+        // Wallet and SES errors should be handled by the app's UI or suppressed
+        if (!isWalletError && !isSesError && e.filename && !e.filename.includes('walletconnect') && !e.filename.includes('lockdown')) {
+          // Only show critical errors, not wallet connection issues or SES errors
+          var root = document.getElementById('root');
+          if (root && !root.innerHTML.includes('JavaScript Error')) {
+            root.innerHTML = '<div style="padding:20px;color:red;font-family:monospace;"><h1>JavaScript Error</h1><pre>' + e.message + ' at ' + e.filename + ':' + e.lineno + '</pre></div>';
+          }
+        }
+      });
+
+      g.addEventListener('unhandledrejection', function (e) {
+        var reason = String(e.reason || '').toLowerCase();
+        var isWalletError = reason.includes('websocket') ||
+          reason.includes('walletconnect') ||
+          reason.includes('jwt') ||
+          reason.includes('metamask') ||
+          reason.includes('wallet');
+        var isSesError = reason.includes('ses_uncaught_exception') ||
+          reason.includes('lockdown-install') ||
+          reason.includes('node.removechild');
+
+        // Log all rejections to console (but suppress SES errors)
+        if (!isSesError) {
+          originalConsole.error('[Unhandled Promise Rejection]', e.reason);
+        }
+
+        // Suppress wallet-related and SES-related rejections from showing error page
+        // These should be handled by the app's wallet connection UI or suppressed
+        if (!isWalletError && !isSesError) {
+          // Only show non-wallet, non-SES errors
+        }
+      });
+
+      // === Polyfills for Node.js APIs that wallet libraries expect ===
+      if (typeof g.process === 'undefined') {
+        g.process = { env: {}, browser: true, version: '' };
+      }
+      if (typeof g.Buffer === 'undefined') {
+        g.Buffer = { isBuffer: function () { return false; }, from: function () { return []; } };
+      }
+      if (typeof g.global === 'undefined') {
+        g.global = g;
+      }
+
+      // === Pre-define SES functions as no-ops to prevent SES from executing ===
+      if (typeof g.lockdown !== 'function') g.lockdown = function () { };
+      if (typeof g.harden !== 'function') g.harden = function (x) { return x; };
+      if (typeof g.repairIntrinsics !== 'function') g.repairIntrinsics = function () { };
+      if (typeof g.Compartment !== 'function') {
+        g.Compartment = function () { this.globalThis = g; };
+      }
+
+      // Pre-define intrinsics that SES tries to remove
+      if (!Map.prototype.getOrInsert) {
+        try { Object.defineProperty(Map.prototype, 'getOrInsert', { value: function () { return undefined; }, writable: true, configurable: true }); } catch (e) { }
+      }
+      if (!WeakMap.prototype.getOrInsert) {
+        try { Object.defineProperty(WeakMap.prototype, 'getOrInsert', { value: function () { return undefined; }, writable: true, configurable: true }); } catch (e) { }
+      }
+      if (!Date.prototype.toTemporalInstant) {
+        try { Object.defineProperty(Date.prototype, 'toTemporalInstant', { value: function () { return undefined; }, writable: true, configurable: true }); } catch (e) { }
+      }
+
+      originalConsole.log('[SES Guard] Polyfills and protections initialized');
+    })();
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Railor Pay, formerly ArcPay Systems, is a stablecoin payment gateway for payment links, invoices and hosted checkout, with a flat 0.5% processing fee." />
+  <meta name="theme-color" content="#f6f3ed" />
+  <link rel="icon" type="image/svg+xml" href="/brand/railor-pay-mark.svg" />
+  <link rel="preload" href="/brand/display.woff2" as="font" type="font/woff2" crossorigin />
+  <style>html { background: #f6f3ed; } body { margin: 0; } #root { min-height: 100vh; }</style>
+  <title>Railor Pay · Stablecoin payments on Arc | Formerly ArcPay Systems</title>
+  <meta property="og:title" content="ArcPay Systems is now Railor Pay" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Railor Pay","alternateName":["ArcPay Systems","Arc Pay"],"url":"https://pay.railor.xyz","logo":"https://pay.railor.xyz/brand/railor-pay.svg"}</script>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

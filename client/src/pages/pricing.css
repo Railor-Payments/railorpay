@@ -1,0 +1,16 @@
+.pricing-intro{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6vw;padding:clamp(125px,12vw,165px) 0 5vw;border-bottom:1px solid var(--pay-line)}
+.pricing-intro h1{font:590 clamp(62px,7.6vw,120px)/.95 var(--pay-display);letter-spacing:-.066em}
+.pricing-intro p:not(.pay-label){color:#615961;line-height:1.55;max-width:440px;margin:23px 0}
+.estimate{background:white;padding:clamp(20px,3.5vw,46px);border:1px solid #e6deda;box-shadow:0 26px 65px -30px #4e2d3540;border-radius:26px;min-width:0}
+.estimate label,.estimate a{font-weight:600;font-size:14px}
+.estimate a{color:#9b3216}
+.estimate-input,.estimate dl div{display:flex;gap:10px;align-items:center}
+.estimate-input{margin:10px 0 22px;border:1px solid #dbd2cd;border-radius:14px;padding:12px}
+.estimate-input input{font:570 clamp(24px,2.5vw,38px) var(--pay-display);width:100%;min-width:0;background:transparent}
+.estimate-input select{font-size:15px;background:transparent;font-weight:600}
+.estimate dl div{justify-content:space-between;flex-wrap:wrap;padding:16px 0;font-size:15px}
+.estimate dl div+div{border-top:1px dashed #e1d6d0;margin-bottom:15px}
+.estimate dd{font-weight:620;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.estimate div+div dd{font:600 clamp(22px,2.2vw,32px) var(--pay-display);color:#11654f;letter-spacing:-.04em}
+.estimate p[role=alert]{color:#ab2818}
+@media(max-width:760px){.pricing-intro{grid-template-columns:minmax(0,1fr);gap:32px}}

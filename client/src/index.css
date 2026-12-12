@@ -1,0 +1,953 @@
+@import "./pay-site.css";
+@import "./pay-refresh.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Railor Pay light theme */
+:root {
+  color-scheme: light;
+  --button-outline: rgba(0, 0, 0, .06);
+  --badge-outline: rgba(0, 0, 0, .04);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(0, 0, 0, .02);
+  --elevate-2: rgba(0, 0, 0, .04);
+
+  /* Stripe-like layered surfaces - 3 whites for depth */
+  /* Page background - lightest gray */
+  --background: 40 33% 95%;
+  /* #f7f8fa */
+  /* Card/container background - pure white */
+  --card: 0 0% 100%;
+  /* #ffffff */
+  /* Row hover background - subtle gray */
+  --row-hover: 33 30% 96%;
+  /* #f5f7fb */
+
+  /* Text colors - Stripe palette */
+  --foreground: 332 29% 11%;
+  /* #101828 - gray-900 */
+  --card-foreground: 332 29% 11%;
+
+  /* Borders - subtle and consistent */
+  --border: 28 20% 85%;
+  /* #e6e8eb - gray-200 */
+  --card-border: 28 20% 85%;
+  /* #e6e8eb */
+  --row-border: 220 20% 94%;
+  /* #f0f1f3 - very subtle */
+
+  /* Sidebar - white with border */
+  --sidebar: 0 0% 100%;
+  /* #ffffff */
+  --sidebar-foreground: 332 29% 11%;
+  --sidebar-border: 28 20% 85%;
+  /* #e6e8eb */
+  --sidebar-primary: 337 98% 18%;
+  /* #635bff - Stripe blue */
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 33 30% 96%;
+  /* #f5f7fb - row hover color */
+  --sidebar-accent-foreground: 332 29% 11%;
+  --sidebar-ring: 337 98% 27%;
+
+  /* Popover */
+  --popover: 0 0% 100%;
+  --popover-foreground: 332 29% 11%;
+  --popover-border: 28 20% 85%;
+
+  /* Railor burgundy */
+  --primary: 337 98% 18%;
+  /* #635bff */
+  --primary-foreground: 0 0% 100%;
+
+  /* Secondary */
+  --secondary: 33 30% 96%;
+  /* #f5f7fb */
+  --secondary-foreground: 332 29% 11%;
+
+  /* Muted */
+  --muted: 33 30% 96%;
+  /* #f5f7fb */
+  --muted-foreground: 332 10% 39%;
+  /* #667085 - gray-500 */
+
+  /* Accent */
+  --accent: 33 30% 96%;
+  --accent-foreground: 332 29% 11%;
+
+  /* Status colors - muted Stripe style (LIGHT THEME) */
+  --success: 142 76% 36%;
+  /* #12b76a */
+  --success-bg: 142 100% 97%;
+  /* #ecfdf3 */
+  --success-border: 142 76% 80%;
+  /* #abefc6 */
+  --success-text: 142 60% 20%;
+  /* #027a48 */
+
+  --danger: 0 84% 60%;
+  /* #f04438 */
+  --danger-bg: 0 100% 97%;
+  /* #fef3f2 */
+  --danger-border: 0 84% 85%;
+  /* #fecdca */
+  --danger-text: 0 72% 35%;
+  /* #b42318 */
+
+  --pending-bg: 33 30% 96%;
+  /* #f2f4f7 */
+  --pending-text: 332 10% 39%;
+  /* #667085 */
+  --pending-border: 220 20% 88%;
+  /* #d0d5dd */
+
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+
+  /* Input */
+  --input: 33 30% 96%;
+  --ring: 337 98% 27%;
+
+  /* Chart colors */
+  --chart-1: 337 98% 18%;
+  --chart-2: 195 88% 50%;
+  --chart-3: 225 85% 55%;
+  --chart-4: 160 84% 39%;
+  --chart-5: 280 65% 60%;
+  --font-sans: "Pay Inter", Inter, system-ui, sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: "JetBrains Mono", "Fira Code", monospace;
+  --radius: 0.5rem;
+  /* Shared header height for consistent alignment */
+  --app-header-height: 64px;
+  /* Sidebar layout contract - single source of truth */
+  --sidebar-width-expanded: 260px;
+  --sidebar-width-collapsed: 72px;
+  /* Enhanced shadows with more depth and softness */
+  --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.06), 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.08), 0 2px 6px -2px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 20px -4px rgba(0, 0, 0, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
+  --shadow-xl: 0 20px 30px -6px rgba(0, 0, 0, 0.1), 0 8px 16px -4px rgba(0, 0, 0, 0.08);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+
+  /* Fallback for older browsers */
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+/* Railor Pay dark theme */
+.dark {
+  --button-outline: rgba(255, 255, 255, .08);
+  --badge-outline: rgba(255, 255, 255, .05);
+  --opaque-button-border-intensity: 9;
+  --elevate-1: rgba(255, 255, 255, .03);
+  --elevate-2: rgba(255, 255, 255, .06);
+  /* Fintech color system - Stripe-inspired */
+  /* --bg-primary: #0B1220 */
+  --background: 331 21% 10%;
+  /* --text-primary: #E5E7EB */
+  --foreground: 220 15% 91%;
+  /* --border: #1E293B */
+  --border: 215 28% 17%;
+  /* --card-bg: #0F172A */
+  --card: 222 47% 11%;
+  --card-foreground: 220 15% 91%;
+  /* --border: #1E293B */
+  --card-border: 215 28% 17%;
+  --sidebar: 220 40% 6%;
+  --sidebar-foreground: 220 15% 91%;
+  --sidebar-border: 215 28% 17%;
+  /* --accent: #6366F1 (Indigo) - Single accent color only */
+  --sidebar-primary: 238 84% 67%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 215 28% 17%;
+  --sidebar-accent-foreground: 220 15% 91%;
+  --sidebar-ring: 238 84% 67%;
+  --popover: 222 47% 11%;
+  --popover-foreground: 220 15% 91%;
+  --popover-border: 215 28% 17%;
+  /* --accent: #6366F1 (Indigo) - Stripe-like single accent */
+  --primary: 337 55% 59%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 215 28% 17%;
+  --secondary-foreground: 220 15% 91%;
+  --muted: 215 28% 17%;
+  /* --text-muted: #94A3B8 */
+  --muted-foreground: 215 16% 47%;
+  --accent: 238 84% 67%;
+  --accent-foreground: 0 0% 100%;
+  /* --danger: #EF4444 */
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 215 28% 17%;
+  --ring: 238 84% 67%;
+  /* Chart colors - muted, professional */
+  --chart-1: 238 84% 67%;
+  /* Indigo accent */
+  --chart-2: 142 76% 36%;
+  /* --success: #22C55E */
+  --chart-3: 0 84% 60%;
+  /* --danger: #EF4444 */
+  --chart-4: 215 16% 47%;
+  /* Muted */
+  --chart-5: 238 84% 67%;
+  /* Indigo variant */
+
+  /* SEMANTIC STATUS COLORS - Theme-independent (DARK THEME) - VIBRANT, high contrast */
+  --semantic-success-bg: #166534;
+  --semantic-success-text: #4ade80;
+  --semantic-success-border: rgba(74, 222, 128, 0.6);
+
+  --semantic-error-bg: #b91c1c;
+  --semantic-error-text: #fca5a5;
+  --semantic-error-border: rgba(252, 165, 165, 0.6);
+
+  --semantic-pending-bg: #854d0e;
+  --semantic-pending-text: #fde047;
+  --semantic-pending-border: rgba(253, 224, 71, 0.5);
+
+  /* Shared header height for consistent alignment */
+  --app-header-height: 64px;
+  /* Sidebar layout contract - single source of truth */
+  --sidebar-width-expanded: 260px;
+  --sidebar-width-collapsed: 72px;
+  /* Soft elevation shadows */
+  --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.5);
+  --shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.5), 0 1px 2px -1px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 20px -4px rgba(0, 0, 0, 0.6), 0 4px 8px -4px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 20px 30px -6px rgba(0, 0, 0, 0.7), 0 8px 12px -6px rgba(0, 0, 0, 0.5);
+  --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+
+  /* Row and hover backgrounds - consistent dark theme */
+  --row-hover: 215 28% 20%;
+  /* Slightly lighter than card for visibility */
+  --hover-bg: 215 28% 19%;
+  /* General hover background */
+
+
+  /* Fallback for older browsers */
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased text-foreground;
+  }
+
+  /* Light theme background - Stripe page background */
+  body:not(.dark) {
+    background: hsl(var(--background));
+    /* #f7f8fa */
+  }
+
+  /* Clean solid background - Stripe style */
+  .dark body {
+    background: hsl(var(--background));
+  }
+
+  /* Glassy card system */
+  .dark .shadcn-card {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Code block styling - system-level framing */
+  .dark pre {
+    background: rgba(15, 42, 68, 0.5);
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  .dark code {
+    background: transparent;
+  }
+
+  /* Code blocks inside cards */
+  .dark .shadcn-card pre {
+    background: rgba(15, 42, 68, 0.6);
+    border-color: rgba(59, 130, 246, 0.25);
+  }
+
+  /* Button hover states - Arc hover blue: #60A5FA */
+  .dark button[class~="bg-primary"]:hover:not(:disabled),
+  .dark a[class~="bg-primary"]:hover {
+    background-color: hsl(217, 96%, 68%) !important;
+    border-color: hsl(217, 96%, 68%) !important;
+  }
+
+  /* Smooth transitions for all interactive elements */
+  .dark button:not(:disabled),
+  .dark a {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* Light theme Stripe/Razorpay improvements */
+  body:not(.dark) {
+    /* Ensure better contrast for muted text */
+    --muted-foreground: 332 10% 39%;
+    /* #667085 */
+  }
+
+  /* Light theme sidebar - white with border */
+  body:not(.dark) .sidebar,
+  body:not(.dark) [data-sidebar="sidebar"],
+  body:not(.dark) [data-sidebar="root"] {
+    background: hsl(var(--sidebar)) !important;
+    border-right: 1px solid hsl(var(--sidebar-border)) !important;
+  }
+
+  /* Light theme header - white with border */
+  body:not(.dark) header,
+  body:not(.dark) [data-header],
+  body:not(.dark) [class*="header"] {
+    background: hsl(var(--card)) !important;
+    border-bottom: 1px solid hsl(var(--border)) !important;
+  }
+
+  /* Ensure header backgrounds use card color in light theme */
+  body:not(.dark) header[class~="bg-background"],
+  body:not(.dark) header[class*="bg-background"] {
+    background: hsl(var(--card)) !important;
+  }
+
+  /* Light theme table improvements - Stripe style */
+  body:not(.dark) table {
+    background: transparent;
+  }
+
+  /* Light theme table rows - hover and borders */
+  body:not(.dark) tbody tr {
+    border-bottom: 1px solid hsl(var(--row-border));
+    transition: background-color 0.15s ease;
+  }
+
+  body:not(.dark) tbody tr:hover {
+    background: hsl(var(--row-hover)) !important;
+  }
+
+  /* Optional: Very subtle zebra striping (Stripe style) */
+  body:not(.dark) tbody tr:nth-child(even) {
+    background: hsl(0 0% 99.5%);
+    /* #fafbfc */
+  }
+
+  body:not(.dark) tbody tr:nth-child(even):hover {
+    background: hsl(var(--row-hover)) !important;
+  }
+
+  /* Dark theme table rows - consistent dark hover (no white flash) */
+  .dark tbody tr {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background-color 0.15s ease;
+  }
+
+  /* Single source of truth for dark row hover - no conflicts */
+  .dark tbody tr:hover {
+    background: hsl(var(--row-hover)) !important;
+  }
+
+  /* Ensure table containers stay dark */
+  .dark table,
+  .dark thead,
+  .dark thead tr,
+  .dark tbody tr,
+  .dark tbody td {
+    background: transparent !important;
+  }
+
+  /* Light theme input improvements */
+  body:not(.dark) input::placeholder,
+  body:not(.dark) textarea::placeholder {
+    color: hsl(220 15% 47%);
+  }
+
+  /* Light theme icon improvements */
+  body:not(.dark) svg {
+    color: inherit;
+  }
+
+  /* Light theme card improvements - Stripe style */
+  body:not(.dark) .shadcn-card,
+  body:not(.dark) [class*="card"] {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--card-border));
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    border-radius: 12px;
+  }
+
+  /* Dark theme - consolidated card background (no conflicts) */
+  .dark .bg-card,
+  .dark [class*="bg-card"],
+  .dark .shadcn-card,
+  .dark [class*="card"] {
+    background: rgba(255, 255, 255, 0.03) !important;
+  }
+
+  /* SEMANTIC STATUS PILLS - Theme-independent, no opacity inheritance */
+  /* Force override Badge component default styles */
+  .status-pill {
+    opacity: 1 !important;
+    filter: none !important;
+    mix-blend-mode: normal !important;
+    border-color: inherit !important;
+  }
+
+  /* Light theme semantic status pills - override Badge defaults */
+  /* Maximum specificity to override Badge component defaults */
+  body:not(.dark) .status-pill.status-success,
+  body:not(.dark) div.status-pill.status-success,
+  body:not(.dark) [class*="status-pill"].status-success {
+    background: hsl(var(--success-bg)) !important;
+    color: hsl(var(--success-text)) !important;
+    border: 1px solid hsl(var(--success-border)) !important;
+    border-color: hsl(var(--success-border)) !important;
+  }
+
+  body:not(.dark) .status-pill.status-failed,
+  body:not(.dark) .status-pill.status-error,
+  body:not(.dark) div.status-pill.status-failed,
+  body:not(.dark) div.status-pill.status-error,
+  body:not(.dark) [class*="status-pill"].status-failed,
+  body:not(.dark) [class*="status-pill"].status-error {
+    background: hsl(var(--danger-bg)) !important;
+    color: hsl(var(--danger-text)) !important;
+    border: 1px solid hsl(var(--danger-border)) !important;
+    border-color: hsl(var(--danger-border)) !important;
+  }
+
+  body:not(.dark) .status-pill.status-pending,
+  body:not(.dark) div.status-pill.status-pending,
+  body:not(.dark) [class*="status-pill"].status-pending {
+    background: hsl(var(--pending-bg)) !important;
+    color: hsl(var(--pending-text)) !important;
+    border: 1px solid hsl(var(--pending-border)) !important;
+    border-color: hsl(var(--pending-border)) !important;
+  }
+
+  /* Dark theme semantic status pills - explicit colors, no opacity, override everything */
+  /* Maximum specificity to override Badge component defaults */
+  .dark .status-pill.status-success,
+  .dark div.status-pill.status-success,
+  .dark [class*="status-pill"].status-success {
+    background: var(--semantic-success-bg) !important;
+    color: var(--semantic-success-text) !important;
+    border: 1px solid var(--semantic-success-border) !important;
+    border-color: var(--semantic-success-border) !important;
+  }
+
+  .dark .status-pill.status-failed,
+  .dark .status-pill.status-error,
+  .dark div.status-pill.status-failed,
+  .dark div.status-pill.status-error,
+  .dark [class*="status-pill"].status-failed,
+  .dark [class*="status-pill"].status-error {
+    background: var(--semantic-error-bg) !important;
+    color: var(--semantic-error-text) !important;
+    border: 1px solid var(--semantic-error-border) !important;
+    border-color: var(--semantic-error-border) !important;
+  }
+
+  .dark .status-pill.status-pending,
+  .dark div.status-pill.status-pending,
+  .dark [class*="status-pill"].status-pending {
+    background: var(--semantic-pending-bg) !important;
+    color: var(--semantic-pending-text) !important;
+    border: 1px solid var(--semantic-pending-border) !important;
+    border-color: var(--semantic-pending-border) !important;
+  }
+
+  /* Ensure status pills are never affected by parent opacity or Badge defaults */
+  .dark tbody tr:hover .status-pill,
+  body:not(.dark) tbody tr:hover .status-pill,
+  .dark .status-pill,
+  body:not(.dark) .status-pill {
+    opacity: 1 !important;
+  }
+
+  /* Override Badge component default variant styles when using semantic classes */
+  .status-pill.status-success,
+  .status-pill.status-failed,
+  .status-pill.status-error,
+  .status-pill.status-pending {
+    border-color: inherit !important;
+  }
+
+  /* Force override any Badge variant styles */
+  .dark .status-pill.status-success.bg-primary,
+  .dark .status-pill.status-failed.bg-primary,
+  .dark .status-pill.status-error.bg-primary,
+  .dark .status-pill.status-pending.bg-primary,
+  body:not(.dark) .status-pill.status-success.bg-primary,
+  body:not(.dark) .status-pill.status-failed.bg-primary,
+  body:not(.dark) .status-pill.status-error.bg-primary,
+  body:not(.dark) .status-pill.status-pending.bg-primary {
+    background: inherit !important;
+    color: inherit !important;
+    border-color: inherit !important;
+  }
+}
+
+/**
+ * Using the elevate system.
+ * Automatic contrast adjustment.
+ *
+ * <element className="hover-elevate" />
+ * <element className="active-elevate-2" />
+ *
+ * // Using the tailwind utility when a data attribute is "on"
+ * <element className="toggle-elevate data-[state=on]:toggle-elevated" />
+ * // Or manually controlling the toggle state
+ * <element className="toggle-elevate toggle-elevated" />
+ *
+ * Elevation systems have to handle many states.
+ * - not-hovered, vs. hovered vs. active  (three mutually exclusive states)
+ * - toggled or not
+ * - focused or not (this is not handled with these utilities)
+ *
+ * Even without handling focused or not, this is six possible combinations that
+ * need to be distinguished from eachother visually.
+ */
+@layer utilities {
+
+  /* Hide ugly search cancel button in Chrome until we can style it properly */
+  input[type="search"]::-webkit-search-cancel-button {
+    @apply hidden;
+  }
+
+  /* Placeholder styling for contentEditable div */
+  [contenteditable][data-placeholder]:empty::before {
+    content: attr(data-placeholder);
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+  }
+
+  /* .no-default-hover-elevate/no-default-active-elevate is an escape hatch so consumers of
+   * buttons/badges can remove the automatic brightness adjustment on interactions
+   * and program their own. */
+  .no-default-hover-elevate {}
+
+  .no-default-active-elevate {}
+
+
+  /**
+   * Toggleable backgrounds go behind the content. Hoverable/active goes on top.
+   * This way they can stack/compound. Both will overlap the parent's borders!
+   * So borders will be automatically adjusted both on toggle, and hover/active,
+   * and they will be compounded.
+   */
+  .toggle-elevate::before,
+  .toggle-elevate-2::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    /*border-radius: inherit;   match rounded corners */
+    border-radius: inherit;
+    z-index: -1;
+    /* sits behind content but above backdrop */
+  }
+
+  .toggle-elevate.toggle-elevated::before {
+    background-color: var(--elevate-2);
+  }
+
+  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
+  .border.toggle-elevate::before {
+    inset: -1px;
+  }
+
+  /* Does not work on elements with overflow:hidden! */
+  .hover-elevate:not(.no-default-hover-elevate),
+  .active-elevate:not(.no-default-active-elevate),
+  .hover-elevate-2:not(.no-default-hover-elevate),
+  .active-elevate-2:not(.no-default-active-elevate) {
+    position: relative;
+    z-index: 0;
+  }
+
+  .hover-elevate:not(.no-default-hover-elevate)::after,
+  .active-elevate:not(.no-default-active-elevate)::after,
+  .hover-elevate-2:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:not(.no-default-active-elevate)::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    /*border-radius: inherit;   match rounded corners */
+    border-radius: inherit;
+    z-index: 999;
+    /* sits in front of content */
+  }
+
+  .hover-elevate:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-1);
+  }
+
+  .hover-elevate-2:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-2);
+  }
+
+  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
+    inset: -1px;
+  }
+
+  /* Status indicator blinking animation */
+  @keyframes status-blink {
+
+    0%,
+    100% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  .status-indicator-blink {
+    animation: status-blink 1.5s ease-in-out infinite;
+  }
+
+  /* Pulse animation for map glow dots */
+  @keyframes pulse {
+    0% {
+      transform: scale(1);
+      opacity: 0.6;
+    }
+
+    70% {
+      transform: scale(1.6);
+      opacity: 0;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .pulse {
+    animation: pulse 2.5s infinite;
+  }
+
+  /* Beautiful number input spinner arrows */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+
+  /* Custom spinner buttons for number inputs */
+  .number-input-wrapper {
+    position: relative;
+  }
+
+  .number-input-wrapper input[type="number"] {
+    padding-right: 2.5rem;
+  }
+
+  .number-input-spinner {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    pointer-events: none;
+    opacity: 0.6;
+    transition: opacity 0.2s ease;
+  }
+
+  .number-input-wrapper:hover .number-input-spinner,
+  .number-input-wrapper:focus-within .number-input-spinner {
+    opacity: 1;
+  }
+
+  .number-input-spinner button {
+    width: 1.125rem;
+    height: 0.875rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    pointer-events: auto;
+    padding: 0;
+    color: hsl(var(--muted-foreground));
+    transition: color 0.2s ease, background-color 0.2s ease;
+    border-radius: 0.125rem;
+  }
+
+  .number-input-spinner button:hover {
+    background-color: hsl(var(--muted));
+    color: hsl(var(--foreground));
+  }
+
+  .number-input-spinner button:active {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+
+  .number-input-spinner button svg {
+    width: 0.625rem;
+    height: 0.625rem;
+    stroke-width: 2.5;
+  }
+
+  /* Docs layout styles */
+  .docs-layout {
+    display: grid;
+    grid-template-columns: 260px 1fr 240px;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  @media (max-width: 1100px) {
+    .docs-layout {
+      grid-template-columns: 260px 1fr;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    .docs-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .docs-content {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 40px 32px 80px;
+    line-height: 1.6;
+    width: 100%;
+  }
+
+  /* API Docs Grid Background */
+  .api-docs-grid {
+    background-image:
+      linear-gradient(rgba(34, 197, 94, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34, 197, 94, 0.03) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Custom Scrollbar for API Docs */
+  .api-docs-sidebar::-webkit-scrollbar,
+  .api-docs-main::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .api-docs-sidebar::-webkit-scrollbar-track,
+  .api-docs-main::-webkit-scrollbar-track {
+    background: #0f172a;
+  }
+
+  .api-docs-sidebar::-webkit-scrollbar-thumb,
+  .api-docs-main::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 4px;
+  }
+
+  .api-docs-sidebar::-webkit-scrollbar-thumb:hover,
+  .api-docs-main::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+
+  /* Custom Scrollbar for Sidebar - Stripe/dd payments style */
+  [data-sidebar="content"]::-webkit-scrollbar,
+  [data-slot="sidebar-content"]::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-track,
+  [data-slot="sidebar-content"]::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-thumb,
+  [data-slot="sidebar-content"]::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  [data-sidebar="content"]::-webkit-scrollbar-thumb:hover,
+  [data-slot="sidebar-content"]::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.2);
+    background-clip: padding-box;
+  }
+
+  /* Firefox scrollbar styling */
+  [data-sidebar="content"],
+  [data-slot="sidebar-content"] {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+  }
+
+  .sidebar {
+    width: 260px;
+    padding: 24px 18px;
+    padding-top: 0;
+  }
+
+  .toc-box {
+    position: sticky;
+    top: 140px;
+    width: 240px;
+    padding-left: 18px;
+    border-left: 1px solid rgba(0, 0, 0, 0.08);
+    opacity: 0.85;
+    transition: opacity 0.2s ease;
+    align-self: start;
+  }
+
+  .dark .toc-box {
+    border-left-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .toc-box:hover {
+    opacity: 1;
+  }
+
+  .docs-content h1,
+  .docs-content h2,
+  .docs-content h3 {
+    margin-top: 32px;
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+
+  .docs-content p {
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 1100px) {
+    .toc-box {
+      display: none;
+    }
+
+    .docs-content {
+      max-width: 100%;
+      padding: 28px 20px;
+    }
+  }
+}/* The workspace keeps its own scroll area as the phone browser chrome moves. */
+[data-slot="sidebar-wrapper"] > .h-screen { height: 100dvh; min-width: 0; }
+[data-slot="sidebar-wrapper"] main { min-width: 0; }
+[data-slot="sidebar-trigger"]:focus-visible { outline: 2px solid hsl(var(--ring)); }
+@media(max-width: 767px) {
+  [data-slot="sidebar-trigger"] { width: 44px; height: 44px; flex-shrink: 0; }
+  [data-mobile="true"][data-sidebar="sidebar"] {
+    width: min(19rem, calc(100vw - 44px));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  [data-mobile="true"][data-sidebar="sidebar"] > button {
+    right: 5px;
+    top: 9px;
+    min-height: 44px;
+    min-width: 44px;
+    display: grid;
+    place-items: center;
+    background: hsl(var(--sidebar));
+  }
+  [data-mobile="true"] [data-sidebar="menu-button"] { min-height: 44px; }
+  [data-slot="sidebar-wrapper"] [data-slot="table-container"] { overscroll-behavior-inline: contain; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="sidebar-wrapper"] main > :first-child { animation: workspace-arrive .23s ease-out both; }
+  @keyframes workspace-arrive { from { opacity: .78; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mobile="true"][data-sidebar="sidebar"] { animation: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-mobile="true"][data-sidebar="sidebar"][data-state="open"] { animation-duration: 270ms; }
+  [data-mobile="true"][data-sidebar="sidebar"][data-state="closed"] { animation-duration: 190ms; }
+}
+.workspace-nav-section { display: grid; grid-template-rows: 0fr; visibility: hidden; }
+.workspace-nav-section[data-open="true"] { grid-template-rows: 1fr; visibility: visible; }
+.workspace-nav-section > ul { padding-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-nav-section { transition: grid-template-rows .2s ease, visibility .2s; }
+}

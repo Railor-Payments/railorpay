@@ -1,0 +1,54 @@
+.rp-auth {
+  min-height:100svh;
+  background:linear-gradient(120deg,#1c101cd6,#33112022),url(/brand/hero-film.jpg) center/cover;
+  color:var(--pay-ink);
+  font-family:'Pay Inter',Inter,sans-serif;
+  padding:28px max(18px,calc((100vw - 1200px)/2)) 55px;
+}
+.rp-auth-top {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:clamp(36px,9vh,90px)}
+.rp-auth-top a{display:flex;align-items:center;min-height:44px;font-size:13px;font-weight:670;color:white}
+.rp-auth-top img{width:142px;height:auto}
+.rp-auth-card{margin:auto;max-width:456px;padding:clamp(22px,6vw,42px);border:1px solid var(--pay-line);border-radius:25px;background:var(--pay-white);box-shadow:0 18px 56px #4a173511}
+.rp-wallet-symbol{width:56px;height:56px;display:grid;place-items:center;border-radius:10px;background:#f0e0e3;color:var(--pay-wine);margin-bottom:20px}
+.rp-kicker{color:var(--pay-rust);text-transform:uppercase;font-size:11px;letter-spacing:.12em;font-weight:700}
+.rp-auth-card h1{font:720 clamp(38px,7vw,51px)/1.03 var(--pay-display);letter-spacing:-.055em;margin:8px 0 14px}
+.rp-description{font-size:15px;line-height:1.55;color:var(--pay-muted);margin-bottom:22px}
+.rp-auth-controls{display:grid;gap:11px}
+.rp-wallet-pill,.rp-action{min-height:46px;padding:8px 12px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:675}
+.rp-wallet-pill{border:1px solid var(--pay-line);justify-content:flex-start}
+.rp-wallet-pill span{margin-left:auto;color:var(--pay-rust);font-size:12px}
+.rp-action{background:var(--pay-wine);color:var(--pay-white)}
+.rp-action:disabled{opacity:.65}
+.rp-auth-note{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--pay-muted);margin-top:17px}
+.rp-auth-note svg{flex:none}
+.rp-workspace-title{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 0 16px}
+.rp-workspace-title p{color:#965133;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.12em}
+.rp-workspace-title h2{font:720 clamp(26px,5vw,39px)/1.1 var(--pay-display);letter-spacing:-.045em;margin-top:5px}
+.rp-workspace-title a{font-size:13px;font-weight:650;border:1px solid hsl(var(--border));border-radius:7px;display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 11px}
+
+
+.rp-admin-email summary{font-weight:650;color:var(--pay-wine);cursor:pointer;line-height:44px;font-size:14px}
+.rp-admin-email form,.rp-admin-email label{display:grid;gap:8px}
+.rp-admin-email form{gap:14px}
+.rp-admin-email label{font-size:13px;font-weight:650}
+.rp-admin-email input{min-height:44px;padding:8px 12px;border:1px solid var(--pay-line);border-radius:8px;background:var(--pay-paper);color:var(--pay-ink)}
+
+.identity.rp-auth{padding-block:16px 32px}
+.identity .rp-auth-top{margin-bottom:clamp(10px,5vh,70px)}
+.identity .rp-auth-top img{filter:none}
+.identity .rp-auth-card{max-width:430px;border-radius:24px;padding:clamp(22px,4vw,34px);background:#fff;color:#231e23;box-shadow:0 24px 80px #13071555}
+.identity .rp-auth-card h1{font-size:clamp(26px,5vw,34px);margin:0 0 9px}
+.identity section>p{font-size:14px;line-height:1.5;color:#68616b;margin-bottom:22px;overflow-wrap:anywhere}
+.identity form{display:grid;gap:12px}
+.identity label{font-size:13px;font-weight:600}
+.identity input,.id-provider{border:1px solid #dedbe0;border-radius:11px;display:flex;width:100%;background:white;color:#211d23;padding:0 14px;font-size:14px;font-weight:500;height:46px;margin-top:7px}
+.identity .rp-action{height:46px;min-height:46px;border-radius:11px}
+.identity-or,.id-switch,.id-switch button,.id-provider{display:flex;align-items:center;justify-content:center;gap:10px}
+.identity-or{font-size:12px;color:#756d76;margin:13px 0}
+.identity-or:before,.identity-or:after{content:"";height:1px;flex:1;background:#eee9e7}
+.identity button:disabled{opacity:.63;cursor:not-allowed}
+.identity small{display:block;font-size:12px;text-align:center;color:#6b636c;margin-top:10px}
+.id-switch{gap:22px;margin-top:21px;font-size:13px;font-weight:600}
+.id-switch button:hover{text-decoration:underline}
+.identity p[role=alert]{color:#b32212;margin:10px 0}
+@media(max-height:660px){.identity .rp-auth-top{margin:0 0 8px}.identity .rp-auth-card{padding:22px 26px}.identity section>p{margin-bottom:12px}}
