@@ -16,6 +16,11 @@ Write-Host "`nCreating .env file..." -ForegroundColor Green
 Write-Host "You'll need to add your Neon database connection string." -ForegroundColor Yellow
 Write-Host "Get it from: https://neon.tech`n" -ForegroundColor Cyan
 
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$sessionSecret = [Convert]::ToBase64String($bytes)
+
 $envContent = @"
 # Database Configuration
 # Get your connection string from Neon: https://neon.tech
@@ -23,7 +28,7 @@ DATABASE_URL=postgresql://user:password@host:port/database
 
 # Server Configuration
 PORT=3000
-SESSION_SECRET=change-this-to-a-random-secret-string
+SESSION_SECRET=$sessionSecret
 
 # ARC Testnet Configuration
 ARC_CHAIN_ID=5042002

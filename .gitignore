@@ -7,11 +7,16 @@ vite.config.ts.*
 
 # Environment variables
 .env
-.env.demo
-.env.local
-.env.*.local
-client/.env
-server/.env
+.env.*
+!.env.example
+vercel-env*.txt
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+.local/
+*.log
 
 # Local editor and agent state
 .cursor/debug.log
