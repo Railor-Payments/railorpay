@@ -24,7 +24,7 @@ export function DocsHeader({home}:{home:boolean}) {
         <a href="#payments"><Code2/> Payments API</a>
         <a href="#webhooks"><Webhook/> Webhooks</a>
         <a href="#error-codes">Error codes</a>
-        <a href="/#integration">SDKs</a>
+        <a href="#introduction">SDKs</a>
       </nav>
     </div>
   </header>;
@@ -52,7 +52,7 @@ export function DocsHome({entries,copy,label}:Props) {
     return ()=>window.removeEventListener("keydown",shortcut);
   },[]);
   const results=entries.filter(entry=>query.trim().toLowerCase().split(/\s+/).every(word=>
-    (entry.title+" "+entry.keywords).toLowerCase().includes(word))).slice(0,6);
+    (entry.title+" "+entry.keywords).toLowerCase().includes(word))).sort((a,b)=>Number(b.title.toLowerCase().includes(query.trim().toLowerCase()))-Number(a.title.toLowerCase().includes(query.trim().toLowerCase()))).slice(0,6);
   return <main className="dev-home">
     <section className="dev-hero">
       <div className="dev-width">
@@ -90,6 +90,7 @@ export function DocsHome({entries,copy,label}:Props) {
         </article>
       )}</div>
       <div className="dev-tools"><h2>Developer tools</h2>{tools.map(([title,id])=><a key={id} href={"#"+id}>{title}</a>)}</div>
+      <div className="dev-files"><a href="/llms.txt">AI documentation index ↗</a><a href="/llms-full.txt">Full Markdown reference ↗</a></div>
       <a className="dev-legacy" href="#migrate-to-railor-pay">Formerly ArcPay Systems · Read the migration guide →</a>
     </div>
   </main>;

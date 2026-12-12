@@ -1,6 +1,6 @@
 .rate-sheet{padding:12px 0 clamp(60px,8vw,116px);scroll-margin-top:110px;color:#251d24;font:14px/1.5 'Pay Inter',sans-serif;container-type:inline-size}
 .rate-panel{border-radius:26px;background:white;overflow:hidden;box-shadow:0 16px 58px -32px #46182b38,0 0 0 1px #e7e0dc;font-variant-numeric:tabular-nums}
-.rate-calc,.rate-inputs,.rate-includes,.rate-meta,.rate-meta>div,.rate-meta button,.rate-panel th button,.rate-more a,.rate-includes span{display:flex;align-items:center}
+.rate-calc,.rate-inputs,.rate-includes,.rate-meta,.rate-meta>div,.rate-meta button,.rate-panel th a,.rate-includes span{display:flex;align-items:center}
 .rate-calc,.rate-meta{justify-content:space-between}
 .rate-calc{background:linear-gradient(100deg,#1c1019 5%,#230e1ccb 60%,#3e102074),url(/brand/pay-flow.jpg) center 60%/cover;color:white;padding:32px 3.5%;gap:20px}
 .rate-inputs{gap:18px;width:48%}
@@ -20,17 +20,15 @@
 .rate-meta>div{padding:4px;background:#f4f1ef;border-radius:13px}
 .rate-meta button{gap:6px;font-weight:600;font-size:13px;border-radius:10px;padding:10px 16px;color:#625961}
 .rate-meta button[aria-pressed=true]{background:white;color:#241920;box-shadow:0 1px 5px #34142314}
-.rate-meta>button{padding-right:0;color:#862643}
 .rate-panel table{width:100%;border-collapse:collapse;text-align:right;font-size:clamp(14px,1.32cqw,17px)}
 .rate-panel th,.rate-panel td{padding:18px 1.4%;vertical-align:middle;border-top:1px solid #eee9e6}
 .rate-panel th:first-child{text-align:left;padding-left:3.5%;width:24%}
 .rate-panel :is(th,td):last-child{padding-right:3.5%}
 .rate-panel table:not(.tool-view) :is(th,td):nth-child(2){text-align:left;width:21%}
 .rate-panel thead th{background:#faf9f8;font-size:13px;font-weight:550;padding-block:13px;color:#625962}
-.rate-panel th button{font-weight:630;gap:10px;text-align:left;min-height:36px}
+.rate-panel th a{font-weight:630;gap:10px;text-align:left;min-height:36px}
 .rate-panel th img{width:29px;height:29px;object-fit:contain;border-radius:8px}
 .rate-panel th svg{color:#897f86}
-.rate-panel button[aria-expanded=true] svg{transform:rotate(180deg)}
 .rate-panel button:hover{color:#952448}
 .rate-panel small{display:block;margin-top:3px;font-size:12px;color:#71666c;line-height:1.4}
 .rate-panel b{font-weight:660}
@@ -39,14 +37,9 @@
 .rate-cost>div{width:100%;height:5px;margin-top:9px;border-radius:6px;background:#efece9}
 .rate-cost i{height:100%;display:block;transform-origin:right;background:#948991;border-radius:6px}
 .rate-own .rate-cost i{background:#e34c25}
-.rate-more td{background:#faf8f6;padding:22px 3.5%;text-align:left}
-.rate-more td>div{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:20px;font-size:14px}
-.rate-more b{display:block;margin-bottom:5px}
-.rate-more a{color:#8a2944;gap:4px;padding:3px 0;font-weight:600}
 .rate-panel .tool-view :is(td,th:not(:first-child)){text-align:center}
 .rate-tick{display:inline-grid;place-items:center;width:32px;height:32px}
 .rate-tick:hover{background:#116242;color:white}
-.rate-note{font-size:13px;color:#655b63;line-height:1.65;margin:20px 0 0;max-width:105ch}
 @media(prefers-reduced-motion:no-preference){
   .rate-cost i{transition:transform .4s ease}
   .rate-total strong{animation:rp-net-in .24s ease-out}
@@ -64,20 +57,18 @@
   .rate-includes b{grid-column:1/-1}
   .rate-meta{padding:14px 4%;gap:6px;flex-wrap:wrap}
   .rate-meta button{padding:9px;font-size:12px}
-  .rate-meta>button{padding-inline:0}
   .rate-panel table,.rate-panel tbody{display:block}
   .rate-panel thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   .rate-panel tr{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:18px 5%;border-top:1px solid #e9e2df}
   .rate-panel tbody tr :is(th,td){padding:0!important;width:auto!important;border:0;text-align:left!important;min-width:0}
-  .rate-panel tbody th,.rate-more td{grid-column:1/-1}
-  .rate-panel th button{width:100%}
+  .rate-panel tbody th{grid-column:1/-1}
+  .rate-panel th a{width:100%}
   .rate-panel th svg{margin-left:auto}
   .rate-panel td[data-key]::before{content:attr(data-key);display:block;font-size:11px;font-weight:500;color:#675961;margin-bottom:3px}
   .rate-panel td[data-key]{font-size:15px;font-weight:590}
   .rate-panel small{font-size:11px;font-weight:450}
   .rate-cost i{transform-origin:left}
-  .rate-more td>div{grid-template-columns:1fr;gap:10px}
-  .rate-panel .tool-view tr:not(.rate-more){grid-template-columns:repeat(3,1fr);gap:8px}
+  .rate-panel .tool-view tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tool-view tbody th{grid-column:1/-1}
 }
 @container(max-width:385px){
@@ -85,19 +76,27 @@
   .rate-meta button{padding-inline:6px}
   .rate-panel tr{gap:10px}
 }
-.rate-panel .tool-view tr .rate-tools,.rate-panel .tool-view thead th:last-child{text-align:left;width:34%}
-.rate-panel .rate-tools{color:#534851;font-size:14px;line-height:1.55}
 @container(max-width:850px){
   .rate-calc{grid-template-columns:minmax(0,1fr)}
-  .rate-panel .tool-view tr .rate-tools{grid-column:1/-1;font-size:13px}
 }
 
 @container (max-width: 600px) {
   .rate-panel .rate-meta button, .rate-panel .rate-inputs label,
   .rate-panel .rate-includes span { font-size: 13px; }
-  .rate-panel .rate-meta button, .rate-panel th button { min-height: 44px; }
+  .rate-panel .rate-meta button, .rate-panel th a { min-height: 44px; }
   .rate-panel .rate-meta button { padding-block: 6px; }
   .rate-panel .rate-inputs span, .rate-panel tr td[data-key]::before,
   .rate-panel tr small { font-size: 12px; }
   .rate-panel tr td { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.rate-context{font-size:13px;color:#675961;text-align:right}
+.rate-panel .tool-view{table-layout:fixed}
+.rate-proof{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;font-size:14px;font-weight:550;line-height:1.4}
+.rate-proof:hover{text-decoration:underline}
+.rate-proof:hover .rate-tick{background:#116242;color:white}
+.rate-own .rate-proof{font-weight:700}
+@container(max-width:850px){
+  .rate-panel .tool-view tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rate-context{font-size:12px}
 }

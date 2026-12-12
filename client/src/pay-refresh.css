@@ -167,14 +167,14 @@ img.rp-token{display:inline-block;vertical-align:middle;flex:none;object-fit:con
     line-height: 1.02;
     letter-spacing: -.055em;
   }
-  .pay-site main section:not(.rp-cinema) h2:not(.journey-problem h2) {
+  .pay-site main section:not(.rp-cinema) h2 {
     font-size: clamp(29px, 8vw, 40px);
     line-height: 1.1;
     letter-spacing: -.045em;
     text-wrap: balance;
   }
   .pay-site .pay-hero p:not(.pay-label), .pay-site .shop-tile p,
-  .pay-site .journey article > span, .pay-site .journey-problem > div:not(.journey-match) > span {
+  .pay-site .journey article > span {
     font-size: 16px;
     line-height: 1.55;
   }
