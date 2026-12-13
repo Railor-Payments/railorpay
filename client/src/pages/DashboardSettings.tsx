@@ -21,7 +21,17 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useState, useEffect, useRef } from "react";
-import { useLocation } from "wouter";
+import { Link } from "wouter";
+import { AtSign, ShieldCheck, Wallet, ArrowUpRight, Code2 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { ReceivingWallet } from "@/components/ReceivingWallet";
+import "./merchant-workspace.css";
+
+const sections = [
+  { title: "Security", tabs: [["general","General"], ["wallets","Receiving wallets"]] },
+  { title: "Business settings", tabs: [["business","Profile"], ["badge-claim","Merchant badge"]] },
+  { title: "Payment settings", tabs: [["checkout-brand","Checkout design"], ["gas","Gas sponsorship"]] },
+] as const;
 import { apiRequest } from "@/lib/queryClient";
 import type { Merchant } from "@shared/schema";
 import { MerchantBadgeClaim } from "@/components/MerchantBadgeClaim";
@@ -60,14 +70,27 @@ export default function DashboardSettings() {
   const [reason, setReason] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [location] = useLocation();
-  const { data: merchant, isLoading } = useQuery<Merchant>({
+  const { user } = useAuth();
+  const [hash, setHash] = useState(() => window.location.hash.slice(1));
+  const section = sections.find(group => group.tabs.some(([id]) => id === hash)) ?? sections[0];
+  const tab = section.tabs.find(([id]) => id === hash)?.[0] ?? section.tabs[0][0];
+  const [visitedBrand, setVisitedBrand] = useState(false);
+  useEffect(() => {
+    if (tab === "checkout-brand") setVisitedBrand(true);
+  }, [tab]);
+  const email = user?.email && !user.email.endsWith("@wallet.local") ? user.email : null;
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash.slice(1));
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const { data: merchant, isLoading, isError, refetch } = useQuery<Merchant>({
     queryKey: ["/api/merchants"],
   });
 
   const { data: profile, isLoading: profileLoading } = useQuery<MerchantProfile | null>({
     queryKey: ["/api/merchant/profile"],
-    enabled: !!merchant,
+    enabled: !!merchant?.walletAddress,
   });
 
   const [walletAddress, setWalletAddress] = useState<string>("");
@@ -75,21 +98,8 @@ export default function DashboardSettings() {
   // Fetch wallet addresses
   const { data: walletAddresses = [], refetch: refetchWallets } = useQuery<WalletAddress[]>({
     queryKey: ["/api/business/wallet-addresses"],
-    enabled: !!merchant?.walletAddress,
+    enabled: !!merchant?.walletAddress && tab === "wallets",
   });
-
-  // Handle hash navigation for smooth scrolling to badge claim section
-  useEffect(() => {
-    const hash = window.location.hash;
-    if (hash === "#badge-claim") {
-      setTimeout(() => {
-        const element = document.querySelector(hash);
-        if (element) {
-          element.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }, 100);
-    }
-  }, [location]);
 
   const form = useForm<MerchantProfileFormData>({
     resolver: zodResolver(merchantProfileSchema),
@@ -369,7 +379,7 @@ export default function DashboardSettings() {
               <SidebarTrigger className="h-6 w-6" />
               <div>
                 <h1 className="text-base font-semibold leading-tight">Settings</h1>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Manage your merchant account settings</p>
+
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -377,8 +387,27 @@ export default function DashboardSettings() {
             </div>
           </header>
 
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-4xl mx-auto space-y-6">
+          <main className="pay-settings">
+            <div className="pay-layout">
+              <nav aria-label="Settings categories">
+                {sections.map(group => <a key={group.title} href={"#" + group.tabs[0][0]} aria-current={section === group ? "page" : undefined}>{group.title}</a>)}
+                <Link href="/developers/api-keys">API access <ArrowUpRight size={16}/></Link>
+              </nav>
+              <div className="pay-content">
+                <h2>{section.title}</h2>
+                <nav aria-label={section.title}>
+                  {section.tabs.map(([id,label]) => <a key={id} href={"#" + id} aria-current={tab === id ? "page" : undefined}>{label}</a>)}
+                </nav>
+                {isError ? <p role="alert">Could not load settings. <button onClick={() => void refetch()}>Retry</button></p> :
+                <div className="pay-pane">
+                  {tab === "general" && <div className="pay-rows">
+                    <div><i><AtSign/></i><div>Sign-in email<small>{email ? email.replace(/^(.).*@/, "$1•••@") : "Wallet sign-in"}</small></div></div>
+                    <div><i><Wallet/></i><div>Receiving wallet<small>{merchant?.walletAddress ? merchant.walletAddress.slice(0,8)+"…"+merchant.walletAddress.slice(-6) : "No wallet linked"}</small></div><a href="#wallets">{merchant?.walletAddress ? "Manage" : "Connect"}</a></div>
+                    <div><i><ShieldCheck/></i><div>Merchant verification<small>Check your badge status</small></div><a href="#badge-claim">View</a></div>
+                    <div><i><Code2/></i><div>API access<small>Manage keys and permissions</small></div><Link href="/developers/api-keys">Manage</Link></div>
+                  </div>}
+                  {!merchant?.walletAddress && ["wallets","business","gas"].includes(tab) && <ReceivingWallet/>}
+                  {merchant?.walletAddress && tab === "business" && (
               <Card>
                 <CardHeader>
                   <CardTitle>Merchant Profile</CardTitle>
@@ -389,14 +418,6 @@ export default function DashboardSettings() {
                       Set up your merchant profile to start accepting payments
                     </p>
                   )}
-                  <div className="mb-4">
-                    <Label className="text-sm text-muted-foreground">Wallet Address</Label>
-                    <Input
-                      value={merchant?.walletAddress || ""}
-                      readOnly
-                      className="font-mono text-sm mt-1 bg-muted"
-                    />
-                  </div>
                   <Form {...form}>
                     <form
                       onSubmit={form.handleSubmit((data) => saveProfileMutation.mutate(data))}
@@ -635,7 +656,9 @@ export default function DashboardSettings() {
               </Card>
 
 
-              <CheckoutBrandEditor name={profile?.businessName} logo={profile?.logoUrl} />
+              )}
+              {(visitedBrand || tab === "checkout-brand") && <div className="contents" style={tab === "checkout-brand" ? undefined : {display:"none"}}><CheckoutBrandEditor name={profile?.businessName} logo={profile?.logoUrl} /></div>}
+              {merchant?.walletAddress && tab === "wallets" && (
               <Card>
                 <CardHeader>
                   <CardTitle>Wallet Configuration</CardTitle>
@@ -745,6 +768,8 @@ export default function DashboardSettings() {
                 </CardContent>
               </Card>
 
+              )}
+              {merchant?.walletAddress && tab === "gas" && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -777,10 +802,10 @@ export default function DashboardSettings() {
                 </CardContent>
               </Card>
 
-              <div id="badge-claim">
-                <MerchantBadgeClaim />
+              )}
+              {tab === "badge-claim" && <MerchantBadgeClaim/>}
+                </div>}
               </div>
-
             </div>
           </main>
         </div>

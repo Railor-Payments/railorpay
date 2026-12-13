@@ -8,19 +8,27 @@ Railor Pay (formerly ArcPay Systems) creates hosted stablecoin checkouts. The me
 
 ### Your first checkout {#introduction}
 
-Build a checkout for a $100 Pro upgrade. Start with a test key and a test wallet. By the end, you should have a checkout URL you can open without sending real funds.
+Create a 100 USDC checkout for a Pro upgrade on Arc Testnet. You’ll need a merchant account, a test wallet and a server running Node.js or Python.
 
 #### Prepare your workspace
 
-1. Sign in and save the wallet that should receive the payment. For this example use an EVM address on Arc Testnet.
+1. Open [Receiving wallets](https://pay.railor.xyz/dashboard/settings#wallets) and verify your receiving address. Use an EVM wallet on Arc Testnet.
 2. Open [API access](https://pay.railor.xyz/developers/api-keys). Select test mode and enable `payments:create` and `payments:read`.
 3. Save the key as `RAILOR_PAY_SECRET_KEY` in your server environment. Restart your application after updating its environment.
 
-#### Create the checkout
+Keep the key on your server. Never paste it into browser code or share it in a support request.
 
-Download the [JavaScript package](https://pay.railor.xyz/sdk/railorpay-0.5.0.tgz) or [Python wheel](https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl). Run the matching install command from the directory containing the file.
+#### Install the SDK and create a checkout
 
-**Node.js** — install with `npm install ./railorpay-0.5.0.tgz`. Run this in an ES module on your server.
+Download the package for your runtime. Run the install command from the folder containing the download.
+
+**Node.js** · [Download JavaScript SDK](https://pay.railor.xyz/sdk/railorpay-0.5.0.tgz)
+
+```bash
+npm install ./railorpay-0.5.0.tgz
+```
+
+Save this as `checkout.mjs` and run `node checkout.mjs` on the server.
 
 ```javascript
 import { checkout } from "railorpay";
@@ -28,7 +36,13 @@ const url = await checkout("100.00");
 console.log(url);
 ```
 
-**Python** — install with `python -m pip install ./railorpay-0.5.0-py3-none-any.whl`.
+**Python** · [Download Python SDK](https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl)
+
+```bash
+python -m pip install ./railorpay-0.5.0-py3-none-any.whl
+```
+
+Save this as `checkout.py` and run `python checkout.py` on the server.
 
 ```python
 import railorpay
@@ -36,7 +50,11 @@ url = railorpay.checkout("100.00")
 print(url)
 ```
 
-Open the printed URL. Check the amount, network and receiving address before approving. If you get a wallet error, check the merchant wallet in the same workspace as the key.
+#### Verify the test checkout
+
+Open the printed URL. Check that it shows 100 USDC, Arc Testnet and your receiving address. Stop if the wallet prompts you to use a live network.
+
+To test the full flow, approve the transfer with a funded test wallet. Open [Transactions](https://pay.railor.xyz/dashboard/transactions) in test mode and check for a confirmed payment. If the checkout stays pending, [retrieve the payment](#get-payment) before retrying.
 
 #### Connect a real order
 
@@ -101,7 +119,11 @@ Keep your previous deployment configuration available until an existing customer
 
 `POST /api/payments/create` · Requires `payments:create`.
 
-Use a new order reference for each purchase. Reuse it for retries of the same request. Replace the example reference before running a different order.
+Create a hosted checkout from your server. The API key selects test or live mode. Start with a test key and a verified receiving wallet.
+
+#### Authentication
+
+Send `Authorization: Bearer $RAILOR_PAY_SECRET_KEY` and `Content-Type: application/json`. Replace the sample order reference for each new purchase.
 
 ```bash
 curl --fail-with-body https://pay.railor.xyz/api/payments/create \
@@ -113,6 +135,8 @@ curl --fail-with-body https://pay.railor.xyz/api/payments/create \
 #### Request body
 
 - `amount` is required. Send a positive decimal **string**, with up to 12 digits before the decimal and six after it. Exclude symbols, commas and exponents.
+- `idempotencyKey` identifies a single purchase. Keep the same value when retrying an unchanged request.
+- `description` is an optional label for the order.
 - `currency` defaults to `USDC`. Use `EURC` for a euro-denominated Arc payment.
 - `customerEmail` is optional. A receipt address does not establish account ownership.
 - `expiresInMinutes` is a positive whole number. Decide how your app handles expired carts.
@@ -145,6 +169,19 @@ Set `PAYMENT_ID` to the ID returned by the create request. Use the same merchant
 ```bash
 curl --fail-with-body "https://pay.railor.xyz/api/payments/$PAYMENT_ID" \
   -H "Authorization: Bearer $RAILOR_PAY_SECRET_KEY"
+```
+
+#### HTTP 200 · example response fields
+
+```json
+{
+  "id": "bfec790a-31c9-4d02-87ef-b4f91aaa1001",
+  "amount": "100.00",
+  "currency": "USDC",
+  "status": "pending",
+  "isTest": true,
+  "explorerLink": null
+}
 ```
 
 #### Interpret the result

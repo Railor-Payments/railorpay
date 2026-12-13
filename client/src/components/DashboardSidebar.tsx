@@ -80,7 +80,7 @@ export function DashboardSidebar(){
   const {merchant}=useAuth();
   const {data}=useQuery<{activated:boolean;isVerified:boolean}>({queryKey:["/api/business/activation-status"],retry:false});
   const [open,setOpen]=useState(()=>groups.find(g=>g.items.some(i=>path===i.href.split("#")[0]))?.title);
-  const verifyPath=data?.activated?"/dashboard/settings#badge-claim":merchant && !merchant.walletAddress?"/dashboard#receiving-wallet":"/activate";
+  const verifyPath=data?.activated?"/dashboard/settings#badge-claim":merchant && !merchant.walletAddress?"/dashboard/settings#wallets":"/activate";
   const ShieldIcon=data?.isVerified?BadgeCheck:Shield;
   return <Sidebar collapsible="offcanvas">
     <div className="merchant-nav">

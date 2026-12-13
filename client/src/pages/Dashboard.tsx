@@ -1,4 +1,5 @@
-import { ReceivingWallet } from "@/components/ReceivingWallet";
+import { MerchantSetup } from "@/components/MerchantSetup";
+import "./merchant-workspace.css";
 import { TokenLogo } from "@/components/TokenLogo";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import { NotificationDropdown } from "@/components/NotificationDropdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { QrCode, FileText, ArrowUpRight, Link2, Search, X } from "lucide-react";
+import { QrCode, FileText, ArrowUpRight, Link2, Code2, ChartNoAxesColumn, Search, X } from "lucide-react";
 import { Link } from "wouter";
 import type { Payment } from "@shared/schema";
 import { useTestMode } from "@/hooks/useTestMode";
@@ -56,7 +57,7 @@ export default function Dashboard() {
     totalEntries: number;
   }
 
-  const { data: feeEarnings, isLoading: isLoadingFees } = useQuery<FeeEarnings>({
+  const { data: feeEarnings, isLoading: isLoadingFees, isError: feesError } = useQuery<FeeEarnings>({
     queryKey: ["/api/payouts/fee-earnings"],
     staleTime: 2 * 60 * 1000, // 2 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes
@@ -106,18 +107,15 @@ export default function Dashboard() {
   const totalEarnedFees = Number(feeEarnings?.earningsByCurrency?.[asset]?.total ?? 0);
   // Calculate volume over time (last 30 days) for chart
   const volumeOverTime = useMemo(() => {
+    const daily = new Map<string, number>();
+    for (const payment of confirmedPayments) {
+      const key = new Date(payment.createdAt).toDateString();
+      daily.set(key, (daily.get(key) ?? 0) + Number(payment.amount));
+    }
     return Array.from({ length: 30 }, (_, i) => {
       const date = new Date();
       date.setDate(date.getDate() - (29 - i));
-      const dateStr = date.toISOString().split("T")[0];
-
-      const dayPayments = confirmedPayments.filter((p) => {
-        const paymentDate = new Date(p.createdAt).toISOString().split("T")[0];
-        return paymentDate === dateStr;
-      });
-
-      const volume = dayPayments.reduce((sum, p) => sum + parseFloat(p.amount), 0);
-
+      const volume = daily.get(date.toDateString()) ?? 0;
       return {
         date: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
         volume,
@@ -241,26 +239,34 @@ export default function Dashboard() {
             <div className="overview-body">
               <div className="overview-heading">
                 <h1>Overview</h1>
-                <div className="rp-shortcuts">
-                  <label><TokenLogo currency={asset}/><select aria-label="Dashboard currency" value={asset} onChange={e=>setAsset(e.target.value)}><option>USDC</option><option>EURC</option><option>USYC</option></select></label>
-                  <CreatePaymentDialog/>
-                </div>
+                <CreatePaymentDialog/>
               </div>
-              {!testMode && <p role="status" className="text-orange-800">Live payments use real funds on Arc mainnet.</p>}
-              <ReceivingWallet/>
-              <section className="overview-metrics" aria-label="Payment metrics">
-                <div><span>Confirmed volume</span><b>{isLoading?"…":format(totalVolume)} <small>{asset}</small></b></div>
-                <div><span>Transactions</span><b>{isLoading?"…":filteredPayments.length}</b></div>
-                <div><span>Avg. settlement</span><b>{isLoading?"…":formatAvgSettlement()}</b></div>
-                <div><span>Fees earned</span><b>{isLoadingFees?"…":format(totalEarnedFees)} <small>{asset}</small></b></div>
+              {!testMode && <p role="status" className="text-orange-800">Live payments use real funds.</p>}
+              <section className="pay-summary" aria-label="Payment metrics">
+                <div className="pay-lead">
+                  <span>Confirmed volume</span>
+                  <div>
+                    <strong>{isLoading ? "…" : isError ? "—" : format(totalVolume)}</strong>
+                    <label><TokenLogo currency={asset}/><select aria-label="Dashboard currency" value={asset} onChange={e=>setAsset(e.target.value)}><option>USDC</option><option>EURC</option><option>USYC</option></select></label>
+                  </div>
+                  <nav aria-label="Collect payments">
+                    <Link href="/dashboard/payment-links"><Link2/>Payment links</Link>
+                    <Link href="/dashboard/invoices"><FileText/>Invoices</Link>
+                    <Link href="/dashboard/qr-codes"><QrCode/>QR codes</Link>
+                  </nav>
+                </div>
+                <div className="pay-stats">
+                  <div>Transactions<b>{isLoading ? "…" : isError ? "—" : filteredPayments.length}</b></div>
+                  <div>Avg. settlement<b>{isLoading ? "…" : isError ? "—" : formatAvgSettlement()}</b></div>
+                  <div>Avg. payment<b>{isLoading ? "…" : isError || !confirmedPayments.length ? "—" : format(totalVolume / confirmedPayments.length) + " " + asset}</b></div>
+                  <div>Fees earned<b>{isLoadingFees ? "…" : feesError ? "—" : format(totalEarnedFees) + " " + asset}</b></div>
+                </div>
+                <nav className="pay-utilities" aria-label="Merchant tools">
+                  <Link href="/developers/api-keys" aria-label="API access" title="API access"><Code2/></Link>
+                  <Link href="/dashboard/reports" aria-label="Reports" title="Reports"><ChartNoAxesColumn/></Link>
+                </nav>
               </section>
-              <section className="overview-tools">
-                {[
-                  {href:"/dashboard/payment-links",icon:Link2,title:"Payment links",copy:"Share a checkout"},
-                  {href:"/dashboard/invoices",icon:FileText,title:"Invoices",copy:"Bill a client"},
-                  {href:"/dashboard/qr-codes",icon:QrCode,title:"QR codes",copy:"Accept in person"}
-                ].map(({href,icon:Icon,title,copy})=><Link key={href} href={href}><i><Icon size={19}/></i><div><b>{title}</b><small>{copy}</small></div><ArrowUpRight size={16}/></Link>)}
-              </section>
+              <MerchantSetup/>
               {/* Charts Section */}
               {hasPayments && !isLoading && !debouncedSearch && (
                 <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-4">
@@ -306,7 +312,7 @@ export default function Dashboard() {
                               "Volume",
                             ]}
                           />
-                          <Area
+                          <Area isAnimationActive={false}
                             type="monotone"
                             dataKey="volume"
                             stroke="#dd4c25"

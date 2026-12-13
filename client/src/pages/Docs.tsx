@@ -7,6 +7,7 @@ import { ArcAskBar } from "@/components/ArcAskBar";
 import { parseGuides } from "@/lib/guideIndex";
 import source from "@/lib/pay-guides.md?raw";
 import "./docs.css";
+import "./guide-reader.css";
 
 const guides = parseGuides(source);
 const sections = [...new Set(guides.map(g => g.section))];
@@ -33,6 +34,20 @@ export default function Docs() {
   const search = useRef<HTMLInputElement>(null);
   const index = guides.findIndex(g => g.id === active);
   const guide = guides[index];
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1150px)").matches);
+  useEffect(() => {
+    const layout = window.matchMedia("(min-width: 1150px)");
+    const update = () => setWide(layout.matches);
+    layout.addEventListener("change", update);
+    return () => layout.removeEventListener("change", update);
+  }, []);
+  const [runtime, setRuntime] = useState("Node.js");
+  const quickstart = active === "introduction";
+  const reader = guide && ["Getting started", "Payments API"].includes(guide.section);
+  const endpoint = reader && guide.body.match(/^`(GET|POST) ([^`]+)`/);
+  const samples = endpoint && wide ? Array.from(guide.body.matchAll(/^```(\w+)\n([\s\S]*?)\n```/gm)) : [];
+  const prose = samples.reduce((body, sample) => body.replace(sample[0], ""), guide?.body ?? "");
+  const chapters = prose.split(/^#### /m);
   const filtered = guides.filter(g => query.trim().toLowerCase().split(/\s+/)
     .every(word => (g.title + " " + g.keywords).toLowerCase().includes(word)));
 
@@ -73,9 +88,9 @@ export default function Docs() {
   const label = (id: string, fallback: string) => feedback.id === id ? feedback.text : fallback;
 
   return <div className="rp-docs" data-testid="page-docs">
-    <DocsHeader home={!guide}/>
+    <DocsHeader home={!guide} section={guide?.section} active={active}/>
     {!guide ? <DocsHome entries={guides} copy={copy} label={label}/> :
-      <div className="rp-docs-layout">
+      <div className={reader ? "rp-docs-layout guide-reader" : "rp-docs-layout"}>
         <div className="rp-docs-index">
           <button className="rp-docs-index-toggle" aria-expanded={open} aria-controls="rp-docs-navigation" onClick={()=>setOpen(!open)}>
             Browse documentation <ChevronDown size={18}/>
@@ -109,12 +124,26 @@ export default function Docs() {
           </div>
           <article className="guide-body">
             <h1>{guide.title}</h1>
-            <Markdown components={{
+            {endpoint && <div className="api-route"><b data-method={endpoint[1]}>{endpoint[1]}</b><code>{endpoint[2]}</code>
+              <button aria-label="Copy endpoint URL" onClick={()=>copy("https://pay.railor.xyz"+endpoint[2],"url")}>{label("url","Copy URL")}</button>
+            </div>}
+            {(reader ? chapters : [guide.body]).map((chapter, i) => {
+              const [heading, ...lines] = chapter.split("\n");
+              const text = i ? lines.join("\n") : endpoint ? chapter.slice(endpoint[0].length).replace(/^ · /,"") : chapter;
+              const hasSdk = quickstart && text.includes("**Node.js**") && text.includes("**Python**");
+              const intro = hasSdk ? text.slice(0,text.indexOf("**Node.js**")) : "";
+              const example = hasSdk ? (runtime === "Node.js" ? text.slice(text.indexOf("**Node.js**"),text.indexOf("**Python**")) : text.slice(text.indexOf("**Python**"))) : text;
+              return <section key={i} id={"chapter-"+i} className={reader ? "reader-part" : undefined}>
+              {i>0 && <h2>{quickstart && <span>{i}</span>}{heading}</h2>}
+              {hasSdk && <><p>{intro}</p><div className="sdk-switch" role="group" aria-label="Choose SDK">
+                {["Node.js","Python"].map(lang => <button key={lang} aria-pressed={runtime===lang} onClick={()=>setRuntime(lang)}>{lang}</button>)}
+              </div></>}
+              <Markdown components={{
               h4: ({children}) => <h2>{children}</h2>,
               pre: ({children}) => <div className="guide-code">{children}</div>,
               code: ({className, children, node}) => {
                 if (!className) return <code>{children}</code>;
-                const key = "code-" + node?.position?.start.line;
+                const key = "code-" + i + runtime + node?.position?.start.line;
                 return <>
                   <div>{className.replace("language-","")}
                     <button onClick={()=>copy(String(children).trimEnd(),key)}>{label(key,"Copy code")}</button>
@@ -122,8 +151,30 @@ export default function Docs() {
                   <pre tabIndex={0}><code>{children}</code></pre>
                 </>;
               },
-            }}>{guide.body}</Markdown>
+              }}>{example}</Markdown>
+              </section>;
+            })}
           </article>
+          {reader && (!endpoint || wide) && <aside className="guide-side">
+            {samples.length ? samples.map(([,language,code], i) => <div className="guide-code" key={i}>
+              <div>{language==="json" ? "200 · Response" : language==="bash" ? "Request · cURL" : "Request · JavaScript"}
+                <button onClick={()=>copy(code,"sample"+i)}>{label("sample"+i,"Copy code")}</button>
+              </div>
+              <pre tabIndex={0}><code>{code}</code></pre>
+            </div>) : <>
+              {chapters.length>1 && <nav aria-label="On this page">
+                <b>On this page</b>
+                {chapters.slice(1).map((chapter,i)=><button key={i} onClick={()=>document.getElementById("chapter-"+(i+1))?.scrollIntoView({block:"start"})}>
+                  {chapter.split("\n")[0]}
+                </button>)}
+              </nav>}
+              <div className="setup-links"><b>Workspace setup</b>
+                <a href="/dashboard/settings#wallets">Receiving wallet <ArrowRight size={15}/></a>
+                <a href="/developers/api-keys">API keys <ArrowRight size={15}/></a>
+                <a href="/developers/webhooks">Webhooks <ArrowRight size={15}/></a>
+              </div>
+            </>}
+          </aside>}
           <details className="rp-docs-help" onToggle={e=>setHelp(e.currentTarget.open)}>
             <summary>Ask about the docs</summary>
             {help && <ArcAskBar mode="docs" className="rp-docs-assistant"/>}

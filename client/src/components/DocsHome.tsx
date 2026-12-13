@@ -9,7 +9,7 @@ const tools = [
   ["Products","products"],["Metadata","metadata-guide"],["Error codes","error-codes"],["Changelog","changelog"]
 ];
 
-export function DocsHeader({home}:{home:boolean}) {
+export function DocsHeader({home,section,active}:{home:boolean;section?:string;active?:string}) {
   return <header className="dev-top">
     <div className="dev-width">
       <div className="dev-bar">
@@ -20,10 +20,10 @@ export function DocsHeader({home}:{home:boolean}) {
       </div>
       <nav aria-label="Developer resources">
         <a href="#home" aria-current={home?"page":undefined}><Home/> Home</a>
-        <a href="#introduction"><BookOpen/> Quickstart</a>
-        <a href="#payments"><Code2/> Payments API</a>
-        <a href="#webhooks"><Webhook/> Webhooks</a>
-        <a href="#error-codes">Error codes</a>
+        <a href="#introduction" aria-current={section==="Getting started"?"page":undefined}><BookOpen/> Quickstart</a>
+        <a href="#payments" aria-current={section==="Payments API"?"page":undefined}><Code2/> Payments API</a>
+        <a href="#webhooks" aria-current={section==="Webhooks and fulfillment"?"page":undefined}><Webhook/> Webhooks</a>
+        <a href="#error-codes" aria-current={active==="error-codes"?"page":undefined}>Error codes</a>
         <a href="#introduction">SDKs</a>
       </nav>
     </div>
