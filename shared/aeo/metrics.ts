@@ -1,6 +1,6 @@
 import project from "./project.json";
 
-export const engines = ["ChatGPT", "Claude", "Gemini", "Perplexity"];
+export const engines = ["ChatGPT", "Claude", "Gemini", "Perplexity", "Exa"];
 export type Sample = {
   pricing?: "correct" | "incorrect" | "unrated";
   day: string;
@@ -22,6 +22,7 @@ export function engineFor(source: string) {
   if (/^claude(\.ai)?$/.test(host)) return "Claude";
   if (/^gemini(\.google\.com)?$/.test(host)) return "Gemini";
   if (/^perplexity(\.ai)?$/.test(host)) return "Perplexity";
+  if (host === "exa" || host === "exa.ai") return "Exa";
   return null;
 }
 export function referralSource(referrer: string, tag: string) {

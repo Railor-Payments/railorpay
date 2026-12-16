@@ -29,6 +29,7 @@ const cases = [
       ],
     },
   ],
+  ["Exa", { answer: "Example", citations: [{ url: link }, { url: link }, { url: "http://ignored" }] }],
   ["Perplexity", { choices: [{ message: { content: "Example" } }], citations: [link] }],
 ];
 for (const [engine, data] of cases)
@@ -36,6 +37,12 @@ for (const [engine, data] of cases)
     const [url, opts] = request(engine, "model", "test-secret", "ask this");
     assert(!url.includes("test-secret"));
     assert(opts.body.includes("ask this"));
+    if (engine === "Exa") {
+      assert.equal(url, "https://api.exa.ai/answer");
+      assert.equal(opts.headers["x-api-key"], "test-secret");
+      assert.deepEqual(JSON.parse(opts.body), { query: "ask this" });
+      assert.throws(() => parse(engine, { answer: "Incomplete" }));
+    }
     assert.deepEqual(parse(engine, data), { text: "Example", urls: [link] });
     assert.throws(() => parse(engine, {}));
   });

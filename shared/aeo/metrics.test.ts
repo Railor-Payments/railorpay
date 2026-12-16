@@ -44,6 +44,9 @@ test("only accepts recognized sources, questions, dates and links", () => {
   assert.equal(referralSource("https://chatgpt.com/c/123", ""), "ChatGPT");
   assert.equal(referralSource("https://claude.ai.fake", ""), null);
   assert.equal(referralSource("", "perplexity"), "Perplexity");
+  assert.equal(referralSource("https://exa.ai/search", ""), "Exa");
+  assert.equal(referralSource("https://exa.ai.example.org/", ""), null);
+  assert.equal(asSample({ ...sample, engine: "Exa", model: "answer" }).engine, "Exa");
   for (const invalid of [
     { day: "2099-01-01" },
     { engine: "x" },

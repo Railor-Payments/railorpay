@@ -10,6 +10,7 @@ const targets = [
   ["Claude", "ANTHROPIC"],
   ["Gemini", "GEMINI"],
   ["Perplexity", "PERPLEXITY"],
+  ["Exa", "EXA"],
 ];
 
 export function request(engine, model, key, prompt) {
@@ -46,6 +47,11 @@ export function request(engine, model, key, prompt) {
         ":generateContent";
       headers["x-goog-api-key"] = key;
       body = { contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
+      break;
+    case "Exa":
+      url = "https://api.exa.ai/answer";
+      headers["x-api-key"] = key;
+      body = { query: prompt };
       break;
     case "Perplexity":
       url = "https://api.perplexity.ai/chat/completions";
@@ -90,7 +96,12 @@ export function parse(engine, data) {
     urls = (meta?.groundingSupports ?? [])
       .flatMap((s) => s.groundingChunkIndices ?? [])
       .map((i) => meta.groundingChunks?.[i]?.web?.uri);
+  } else if (engine === "Exa") {
+    if (typeof data.answer !== "string" || !Array.isArray(data.citations)) throw Error("Incomplete response");
+    parts = [data.answer];
+    urls = data.citations.map((citation) => citation?.url);
   } else {
+    if (engine !== "Perplexity") throw Error("Unsupported engine");
     parts = [data.choices[0].message.content];
     urls = data.citations ?? [];
   }
@@ -194,7 +205,7 @@ export async function run() {
           /^(Provider|Ingestion) HTTP \d+$/.test(e.message) ? e.message : "Sample unavailable",
         );
         process.exitCode = 1;
-        if (/^(Provider HTTP (401|403|429)|Ingestion HTTP)/.test(e.message)) break;
+        if (/^(Provider HTTP (401|402|403|429)|Ingestion HTTP)/.test(e.message)) break;
       }
     }
   }

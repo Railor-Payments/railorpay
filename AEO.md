@@ -13,16 +13,17 @@ Open [the Pay admin dashboard](https://pay.railor.xyz/admin/aeo) as an active ad
 
 GitHub Actions runs `node scripts/aeo.mjs --audit` at 05:17 UTC against https://pay.railor.xyz, with no credentials or model costs. It checks public HTML, robots, sitemap, text references and a Markdown document. Run `node scripts/aeo.mjs` for a dry run. Use `node --test scripts/aeo.test.mjs` for offline API fixtures.
 
-To enable paid searches, set a random **AEO_INGEST_SECRET** of at least 32 characters in this site's server runtime and the matching repository Actions secret. Use a different secret for each site. Never expose it as a client variable. For each engine, configure one Actions secret and one Actions variable with a supported web-search model ID.
+To enable paid searches, set a random **AEO_INGEST_SECRET** of at least 32 characters in this site's server runtime and the matching repository Actions secret. Use a different secret for each site. Never expose it as a client variable. Exa Answer uses only its key. The workflow labels it `answer` because the endpoint selects its own model. Other engines require both a key and a web-search model ID.
 
 | Engine | Actions secret | Actions variable |
 | --- | --- | --- |
+| [Exa Answer](https://exa.ai/docs/reference/answer) | AEO_EXA_KEY | Fixed in workflow |
 | OpenAI Responses | AEO_OPENAI_KEY | AEO_OPENAI_MODEL |
 | Anthropic Messages | AEO_ANTHROPIC_KEY | AEO_ANTHROPIC_MODEL |
 | Gemini generateContent | AEO_GEMINI_KEY | AEO_GEMINI_MODEL |
 | Perplexity Sonar | AEO_PERPLEXITY_KEY | AEO_PERPLEXITY_MODEL |
 
-Set the Actions variable **AEO_ENABLED** to **true** only after setting provider spend limits. Each run requests ten answers per configured engine, up to 40 per site per day, plus search tool charges. A manual rerun can incur new charges. The workflow can also be triggered manually on main. Failed requests never count as zero mentions. API results may differ from consumer interfaces. Missing engines and failed days need investigation in the workflow logs.
+Set the Actions variable **AEO_ENABLED** to **true** only after setting provider spend limits. Each run requests ten answers per configured engine, up to 50 per site per day, plus search tool charges. A manual rerun can incur new charges. The workflow can also be triggered manually on main. Failed requests never count as zero mentions. API results may differ from consumer interfaces. Missing engines and failed days need investigation in the workflow logs.
 
 Prompts are indexed in `shared/aeo/project.json`. Keep their order and wording stable. One answer per question index, engine and UTC day is retained. Automatic reruns preserve human review labels. Manual edits replace the original response. Citation URL queries and fragments are dropped. Count each brand at most once per answer. Share of voice divides brand appearances by all tracked appearances. Pricing phrase detection is a screening heuristic. Accuracy and recommendations use human-reviewed answers only.
 
@@ -36,4 +37,4 @@ Prompts are indexed in `shared/aeo/project.json`. Keep their order and wording s
 
 This release publishes the public pages together. It cannot retrospectively establish a pre-release baseline. The experiment records subsequent observations. Never serve hidden instructions or make unapproved offers. Any future incentive needs approved terms and identical public eligibility details in every format.
 
-Attribution uses the first eligible AI referrer or a known utm_source (chatgpt, claude, gemini or perplexity) and a daily HMAC of browser and address to estimate same-day new accounts. No new tracking cookie. No cross-day stitching. Users with Do Not Track or Global Privacy Control are excluded. Multiple users behind a shared address, missing referrers, browser changes and untrusted tags can bias estimates. Configure a stable server secret across instances. Cleanup runs on report load, ingestion or attribution. The referral counter is separate from answer samples and does not infer revenue or payment settlement.
+Attribution uses the first eligible AI referrer or a known utm_source (chatgpt, claude, gemini, perplexity or exa) and a daily HMAC of browser and address to estimate same-day new accounts. No new tracking cookie. No cross-day stitching. Users with Do Not Track or Global Privacy Control are excluded. Multiple users behind a shared address, missing referrers, browser changes and untrusted tags can bias estimates. Configure a stable server secret across instances. Cleanup runs on report load, ingestion or attribution. The referral counter is separate from answer samples and does not infer revenue or payment settlement.

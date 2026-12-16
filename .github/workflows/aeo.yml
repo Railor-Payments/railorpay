@@ -26,6 +26,8 @@ jobs:
         if: ${{ !cancelled() && vars.AEO_ENABLED == 'true' }}
         env:
           AEO_INGEST_SECRET: ${{ secrets.AEO_INGEST_SECRET }}
+          AEO_EXA_KEY: ${{ secrets.AEO_EXA_KEY }}
+          AEO_EXA_MODEL: answer
           AEO_OPENAI_KEY: ${{ secrets.AEO_OPENAI_KEY }}
           AEO_OPENAI_MODEL: ${{ vars.AEO_OPENAI_MODEL }}
           AEO_ANTHROPIC_KEY: ${{ secrets.AEO_ANTHROPIC_KEY }}
