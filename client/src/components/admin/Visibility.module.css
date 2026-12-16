@@ -55,6 +55,14 @@
 .line {
   justify-content: space-between;
 }
+.actions label {
+  min-width: 0;
+  max-width: 100%;
+}
+.actions input[type="file"] {
+  width: 100%;
+  box-sizing: border-box;
+}
 .root :is(button, select, input, textarea) {
   border: 1px solid var(--rule);
   background: var(--sheet);
@@ -263,8 +271,6 @@
   }
   .tabs button {
     flex-shrink: 0;
-  }
-  .tabs button {
     font-size: 12px;
   }
   .actions {
