@@ -14,6 +14,7 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
 
 // Lazy load pages for code splitting and faster initial load
+const Legal = lazy(() => import("@/pages/Legal"));
 const Landing = lazy(() => import("@/pages/Landing"));
 const Login = lazy(() => import("@/pages/Login"));
 const Pricing = lazy(() => import("@/pages/Pricing"));
@@ -68,6 +69,9 @@ function Router() {
             <Landing />
           </Suspense>
         </Route>
+        <Route path="/legal/privacy"><Legal kind="privacy" /></Route>
+        <Route path="/legal/terms"><Legal kind="terms" /></Route>
+        <Route path="/legal/refunds"><Legal kind="refunds" /></Route>
         <Route path="/login">
           <WalletRoute>
             <Suspense fallback={<PageLoader />}>
@@ -434,7 +438,7 @@ function Router() {
 
 function App() {
   const [path] = useLocation();
-  const publicPage = ["/", "/pricing", "/docs"].includes(path) || path.startsWith("/qr/");
+  const publicPage = ["/", "/pricing", "/docs"].includes(path) || path.startsWith("/legal/") || path.startsWith("/qr/");
 
   // Only initialize in browser environment
   if (typeof window === 'undefined') {

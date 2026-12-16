@@ -465,7 +465,12 @@ function CheckoutContent({ id }: { id: string }) {
       : wallet.isReady ? <PaymentActions scan={()=>setScan(true)} payment={payment} storageKey={key} unavailable={unavailable} receipt={receipt} refresh={() => void paymentQuery.refetch()} />
       : <div className="checkout-result"><CircleAlert aria-hidden /><h2>Wallet unavailable</h2><p>Reload the checkout to try connecting again.</p></div>}
       {!wallet.isReady && !unavailable && !scan && payment.status==="created" && <ScanButton onClick={()=>setScan(true)}/>}
-      <footer className="checkout-footer"><LockKeyhole size={14} /><a href={`mailto:${brand?.email || details.supportEmail || "support@railor.xyz"}`}>Get payment help</a></footer>
+      <footer className="checkout-footer flex-wrap">
+        <LockKeyhole size={14} /><a href={`mailto:${brand?.email || details.supportEmail || "support@railor.xyz"}`}>Get payment help</a>
+        <a href="/legal/privacy" target="_blank" rel="noopener">Privacy</a>
+        <a href="/legal/terms" target="_blank" rel="noopener">Terms</a>
+        <a href="/legal/refunds" target="_blank" rel="noopener">Refunds</a>
+      </footer>
     </section>
   </main></CheckoutFrame>;
 }

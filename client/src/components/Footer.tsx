@@ -17,7 +17,7 @@ export function Footer() {
         <div><b>Merchants</b><a href="/login">Sign in</a><a href="/dashboard">Dashboard</a><a href="/dashboard/bridge">Bridge USDC</a></div>
         <div><b>Network</b><a href="https://www.railor.xyz">Railor ↗</a><a href="https://docs.arc.io">Arc ↗</a><a href="https://developers.circle.com/cctp">Circle CCTP ↗</a></div>
       </nav></div>
-      <div className="end-legal"><span>© {new Date().getFullYear()} Railor Pay · Formerly ArcPay Systems</span><a href="/#contact">Contact us</a><a href="/docs">Documentation</a></div>
+      <div className="end-legal"><span>© {new Date().getFullYear()} Railor Pay · Formerly ArcPay Systems</span><a href="/legal/privacy">Privacy</a><a href="/legal/terms">Terms</a><a href="/legal/refunds">Refunds</a><a href="/#contact">Contact us</a><a href="/docs">Documentation</a></div>
       <p className="end-note">Railor Pay provides checkout software for stablecoin payments on Arc. Customers approve payments in their wallets. Network and bridge fees may apply. Check the receiving address, asset and network before confirming a transfer.</p>
     </div>
     <div className="rail-coast" aria-hidden="true">

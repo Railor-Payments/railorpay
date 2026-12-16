@@ -372,6 +372,7 @@ export default function Login() {
         {options && (!options.google || !options.github || !options.email) && <small>Dimmed sign-in options aren’t configured here.</small>}
         <div className="id-switch"><button onClick={()=>select("wallet")} disabled={busy}><Wallet size={15}/> Use wallet</button><button onClick={()=>select("password")} disabled={busy}>Use password</button></div>
       </> : <div className="id-switch"><button onClick={()=>select("email")} disabled={busy}>← Back to email</button></div>}
+    <small>Read the <a className="underline" href="/legal/terms" target="_blank" rel="noopener">Terms of Service</a> and <a className="underline" href="/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</small>
     </section>
   </main>;
 }
