@@ -163,11 +163,36 @@ async function audit() {
   }
   if (failed) process.exitCode = 1;
 }
+export function questions(selection) {
+  const all = [...project.questions.entries()];
+  if (!selection) return all;
+  if (!/^[1-9]\d*$/.test(selection) || Number(selection) > all.length)
+    throw Error("Invalid question number");
+  return [all[Number(selection) - 1]];
+}
+
+export async function collect(engine, model, key, prompt, send = fetch, delay = 2000) {
+  for (let attempt = 0; ; attempt++) {
+    const args = request(engine, model, key, prompt);
+    try {
+      const response = await send(...args);
+      if (!response.ok) throw Error("Provider HTTP " + response.status);
+      return parse(engine, await response.json());
+    } catch (error) {
+      // Retry one transient or incomplete Exa answer. Never retry billing or quota errors.
+      if (attempt || engine !== "Exa" || /^Provider HTTP 4/.test(error.message)) throw error;
+      console.warn("Retrying an unavailable Exa answer once");
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
 export async function run() {
   if (process.argv.includes("--audit")) return audit();
+  const selected = questions(env.AEO_QUESTION);
   const enabled = targets.filter(([, name]) => env["AEO_" + name + "_KEY"] && env["AEO_" + name + "_MODEL"]);
   if (!process.argv.includes("--live")) {
-    console.log("Dry run:", project.questions.length, "questions.", enabled.length, "configured engines.");
+    console.log("Dry run:", selected.length, "questions.", enabled.length, "configured engines.");
     return;
   }
   if (!enabled.length || (env.AEO_INGEST_SECRET?.length ?? 0) < 32)
@@ -176,17 +201,14 @@ export async function run() {
   let successes = 0;
   for (const [engine, name] of enabled) {
     const model = env["AEO_" + name + "_MODEL"];
-    for (const [question, q] of project.questions.entries()) {
+    for (const [question, q] of selected) {
       try {
-        const args = request(
+        const { text, urls } = await collect(
           engine,
           model,
           env["AEO_" + name + "_KEY"],
           q + " Search the web and cite the public sources you use.",
         );
-        const r = await fetch(...args);
-        if (!r.ok) throw Error("Provider HTTP " + r.status);
-        const { text, urls } = parse(engine, await r.json());
         const sources = (await Promise.all(urls.map(source))).filter(Boolean);
         const saved = await fetch(project.origin + "/api/internal/aeo", {
           method: "POST",
@@ -209,7 +231,7 @@ export async function run() {
       }
     }
   }
-  const summary = successes + " / " + project.questions.length * enabled.length + " samples stored";
+  const summary = successes + " / " + selected.length * enabled.length + " samples stored";
   console.log(summary);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary + "\n");
 }

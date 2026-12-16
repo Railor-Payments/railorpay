@@ -1,6 +1,11 @@
 name: AI visibility
 on:
   workflow_dispatch:
+    inputs:
+      question:
+        description: "Optional question number (1–10). Leave blank for all."
+        type: string
+        required: false
   schedule:
     - cron: "17 5 * * *"
 permissions:
@@ -25,6 +30,7 @@ jobs:
       - name: Collect public answers
         if: ${{ !cancelled() && vars.AEO_ENABLED == 'true' }}
         env:
+          AEO_QUESTION: ${{ inputs.question }}
           AEO_INGEST_SECRET: ${{ secrets.AEO_INGEST_SECRET }}
           AEO_EXA_KEY: ${{ secrets.AEO_EXA_KEY }}
           AEO_EXA_MODEL: answer
