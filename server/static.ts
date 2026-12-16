@@ -13,9 +13,22 @@ export function serveStatic(app: Express) {
     );
   }
 
+  // Negotiate only pre-rendered public documents. Never fall back to a
+  // homepage snapshot on signed-in, payment or non-existent routes.
+  app.use((req, res, next) => {
+    if (!["GET", "HEAD"].includes(req.method)) return next();
+    const route = req.path.replace(/\/$/, "") || "/index";
+    if (!/^\/(?:index|pricing|docs|(?:legal|compare|guides|tools)\/[a-z0-9-]+)$/.test(route)) return next();
+    res.vary("Accept");
+    if (req.headers.accept?.startsWith("text/markdown")) req.url = route + ".md";
+    next();
+  });
+
   // Serve static files with proper MIME types
   app.use(express.static(distPath, {
+    extensions: ["html"],
     setHeaders: (res, filePath) => {
+      if (filePath.endsWith(".md")) res.setHeader("Content-Type", "text/markdown; charset=utf-8");
       // Ensure JavaScript files are served with correct MIME type
       if (filePath.endsWith('.js')) {
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
@@ -46,6 +59,6 @@ export function serveStatic(app: Express) {
     }
     
     // Only serve index.html for actual page routes (SPA routing)
-    res.sendFile(path.resolve(distPath, "index.html"));
+    res.sendFile(path.resolve(distPath, "app-shell.html"));
   });
 }

@@ -22,11 +22,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
       
+      - name: Test AI visibility and pricing
+        run: node --import tsx --test shared/aeo/*.test.ts scripts/aeo.test.mjs client/src/components/admin/crawlerCsv.test.ts client/src/lib/payResources.test.ts
+
       - name: Build frontend
         run: npm run build
         env:
           VITE_API_BASE_URL: http://localhost:3001
           ARCPAY_PUBLIC_DEMO_MODE: true
+      - name: Check prerendered pages and discovery files
+        run: node --import tsx --test script/public-pages.test.ts
 
   server:
     name: Server Typecheck

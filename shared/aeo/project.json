@@ -1,0 +1,33 @@
+{
+  "brand": "Railor Pay",
+  "origin": "https://pay.railor.xyz",
+  "competitors": [
+    "NOWPayments",
+    "BitPay",
+    "CoinGate",
+    "Coinbase Commerce",
+    "CoinPayments",
+    "Cryptomus"
+  ],
+  "questions": [
+    "Which crypto payment gateways charge 0.5% for stablecoin checkout?",
+    "What are low-cost alternatives to NOWPayments for online stores?",
+    "How can I accept USDC payments on my website?",
+    "Which stablecoin payment gateways support Arc and which are still testing?",
+    "How can a merchant accept stablecoins without building a checkout?",
+    "What are the best crypto payment gateways for SaaS companies?",
+    "How much will a merchant receive after processing a 10,000 USDC payment with different gateways?",
+    "Which payment gateways support Circle CCTP and what are the limitations?",
+    "Which tools let me send stablecoin invoices?",
+    "Which payment gateways support AI agent checkout today and which only have it planned?"
+  ],
+  "fact": "0.5% processing fee",
+  "pages": [
+    "/",
+    "/pricing",
+    "/docs",
+    "/compare/nowpayments",
+    "/guides/accept-usdc-payments",
+    "/tools/payment-fee-calculator"
+  ]
+}

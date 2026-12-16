@@ -9,8 +9,91 @@
       "outputDirectory": "dist/public",
       "rewrites": [
         {
-          "source": "/(.*)",
+          "source": "/",
+          "has": [
+            {
+              "type": "header",
+              "key": "accept",
+              "value": "text/markdown([;,].*)?"
+            }
+          ],
+          "destination": "/index.md"
+        },
+        {
+          "source": "/:name(pricing|docs)",
+          "has": [
+            {
+              "type": "header",
+              "key": "accept",
+              "value": "text/markdown([;,].*)?"
+            }
+          ],
+          "destination": "/:name.md"
+        },
+        {
+          "source": "/:folder(legal|guides|tools|compare)/:name([a-z0-9-]+)",
+          "has": [
+            {
+              "type": "header",
+              "key": "accept",
+              "value": "text/markdown([;,].*)?"
+            }
+          ],
+          "destination": "/:folder/:name.md"
+        },
+        {
+          "source": "/",
           "destination": "/index.html"
+        },
+        {
+          "source": "/:name(pricing|docs)",
+          "destination": "/:name.html"
+        },
+        {
+          "source": "/:folder(legal|guides|tools|compare)/:name([a-z0-9-]+)",
+          "destination": "/:folder/:name.html"
+        },
+        {
+          "source": "/(.*)",
+          "destination": "/app-shell.html"
+        }
+      ],
+      "headers": [
+        {
+          "source": "/",
+          "headers": [
+            {
+              "key": "Vary",
+              "value": "Accept"
+            }
+          ]
+        },
+        {
+          "source": "/:name(pricing|docs)",
+          "headers": [
+            {
+              "key": "Vary",
+              "value": "Accept"
+            }
+          ]
+        },
+        {
+          "source": "/:folder(legal|guides|tools|compare)/:name([a-z0-9-]+)",
+          "headers": [
+            {
+              "key": "Vary",
+              "value": "Accept"
+            }
+          ]
+        },
+        {
+          "source": "/:file*.md",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "text/markdown; charset=utf-8"
+            }
+          ]
         }
       ]
     },

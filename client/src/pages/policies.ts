@@ -50,6 +50,7 @@ export const policies = {
         paragraphs: [
           "The sign-in cookie identifies your server session and has a seven-day lifetime. The sidebar can save its open or closed state in a separate cookie for seven days. Blocking cookies can prevent sign-in.",
           "Your browser can remember the selected mode, wallet connection and checkout progress. For example, it can store transfer references and a confirmation signature to help resume an interrupted order. Before clearing site data, save any pending transaction identifiers. Clearing the browser does not cancel a transfer.",
+          "For visits from AI assistants we use a recognized referring site or campaign label and a daily one-way code based on IP address and browser to estimate same-day signups. These records contain the assistant name and whether a signup followed. They use no tracking cookie and are excluded from reports after 90 days. We remove older records on the next cleanup run. Do Not Track and Global Privacy Control disable this measurement.",
           "Our systems can log an IP address, browser information, request path, time, status, response duration and error details. We use these to detect abuse, investigate failed requests and measure reliability. Where enabled, Vercel Web Analytics and Speed Insights receive page and performance data, such as the route visited and how quickly it loaded.",
         ],
       },

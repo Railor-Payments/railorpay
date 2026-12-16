@@ -20,7 +20,7 @@ const aliases: Record<string, string> = {
 };
 
 function readDocId() {
-  const hash = window.location.hash.slice(1);
+  const hash = typeof window === "undefined" ? "" : window.location.hash.slice(1);
   return Object.hasOwn(aliases, hash) ? aliases[hash] : hash || "home";
 }
 
@@ -34,7 +34,7 @@ export default function Docs() {
   const search = useRef<HTMLInputElement>(null);
   const index = guides.findIndex(g => g.id === active);
   const guide = guides[index];
-  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1150px)").matches);
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1150px)").matches);
   useEffect(() => {
     const layout = window.matchMedia("(min-width: 1150px)");
     const update = () => setWide(layout.matches);

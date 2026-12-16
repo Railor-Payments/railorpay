@@ -1,3 +1,4 @@
+import { countReferral } from "../aeoReferral.js";
 import type { Express, Request } from "express";
 import { createHmac, randomInt, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -37,6 +38,7 @@ async function signIn(req: Request, address: string, name?: string | null) {
     })));
     return workspace;
   });
+  if (!existing && merchant) await countReferral(req,null,true);
   if (!merchant) throw new Error("Workspace unavailable");
   await new Promise<void>((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
   req.session.userId = merchant.userId;

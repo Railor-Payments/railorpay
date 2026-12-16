@@ -14,6 +14,7 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
 
 // Lazy load pages for code splitting and faster initial load
+const PayResource = lazy(() => import("@/pages/PayResource"));
 const Legal = lazy(() => import("@/pages/Legal"));
 const Landing = lazy(() => import("@/pages/Landing"));
 const Login = lazy(() => import("@/pages/Login"));
@@ -69,6 +70,9 @@ function Router() {
             <Landing />
           </Suspense>
         </Route>
+        <Route path="/guides/:slug"><PayResource /></Route>
+        <Route path="/compare/:slug"><PayResource /></Route>
+        <Route path="/tools/:slug"><PayResource /></Route>
         <Route path="/legal/privacy"><Legal kind="privacy" /></Route>
         <Route path="/legal/terms"><Legal kind="terms" /></Route>
         <Route path="/legal/refunds"><Legal kind="refunds" /></Route>
@@ -326,6 +330,11 @@ function Router() {
             <AdminLogin />
           </Suspense>
         </Route>
+        <Route path="/admin/aeo">
+          <Suspense fallback={<PageLoader />}>
+            <AdminDashboard />
+          </Suspense>
+        </Route>
         <Route path="/admin/dashboard">
           <Suspense fallback={<PageLoader />}>
             <AdminDashboard />
@@ -438,7 +447,7 @@ function Router() {
 
 function App() {
   const [path] = useLocation();
-  const publicPage = ["/", "/pricing", "/docs"].includes(path) || path.startsWith("/legal/") || path.startsWith("/qr/");
+  const publicPage = ["/", "/pricing", "/docs"].includes(path) || ["/legal/", "/qr/", "/guides/", "/compare/", "/tools/"].some(prefix => path.startsWith(prefix));
 
   // Only initialize in browser environment
   if (typeof window === 'undefined') {

@@ -1,7 +1,6 @@
 import { TokenLogo } from "@/components/TokenLogo";
 import { PayContact } from "@/components/PayContact";
 import { useState, useRef, useEffect } from "react";
-import { Link } from "wouter";
 import { ArrowRight, ArrowUpRight, Pause, Play } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -64,7 +63,7 @@ export default function Landing() {
               <h1>Get paid in<br/><em>stablecoins.</em></h1>
               <p className="pay-lede">Collect USDC and EURC with a link, an invoice or a few lines of code. Payments go straight to your wallet.</p>
               <div className="pay-actions">
-                <Link className="pay-primary" href="/login">Get started <ArrowUpRight size={18} /></Link>
+                <a className="pay-primary" href="/login">Get started <ArrowUpRight size={18} /></a>
                 <a href="#transfers" className="pay-secondary">Try checkout <ArrowRight size={16} /></a>
               </div>
             </div>
@@ -98,7 +97,7 @@ export default function Landing() {
         <section className="pay-width rp-labeling" id="white-label">
           <div><p className="pay-label">White-label checkout</p><h2>Your brand, through to the receipt.</h2>
             <p>Use your business name, logo, button color and support email on hosted checkout. Preview the page in Settings before sharing a payment link.</p>
-            <Link className="pay-primary" href="/dashboard/settings#checkout-brand">Customize checkout <ArrowUpRight size={17}/></Link>
+            <a className="pay-primary" href="/dashboard/settings#checkout-brand">Customize checkout <ArrowUpRight size={17}/></a>
           </div>
           <div className="rp-brand-example"><strong>Forma Studio</strong><small>Example checkout</small><span><TokenLogo currency="EURC" size={30}/> 120.00 EURC</span><b>Pay 120.00 EURC</b></div>
         </section>

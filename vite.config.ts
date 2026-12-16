@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { publishGuides } from "./client/src/lib/guideIndex";
+import { publicDocuments } from "./vite.public";
 import { defineConfig, type UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
@@ -22,24 +21,7 @@ export default defineConfig({
   plugins: [
     disableSesLockdown(), // MUST be first to intercept SES/lockdown imports
     react(),
-    {
-      name: "railor-pay-documentation",
-      generateBundle() {
-        const source = readFileSync(path.resolve(import.meta.dirname, "client/src/lib/pay-guides.md"), "utf8");
-        for (const [fileName, content] of Object.entries(publishGuides(source))) {
-          this.emitFile({ type: "asset", fileName, source: content });
-        }
-      },
-      configureServer(server) {
-        server.middlewares.use((req, res, next) => {
-          const file = req.url?.slice(1);
-          if (file !== "llms.txt" && file !== "llms-full.txt") return next();
-          const source = readFileSync(path.resolve(import.meta.dirname, "client/src/lib/pay-guides.md"), "utf8");
-          res.setHeader("Content-Type", "text/plain; charset=utf-8");
-          res.end(publishGuides(source)[file]);
-        });
-      },
-    },
+    publicDocuments(),
     runtimeErrorOverlay(),
     ...replitPlugins,
   ],

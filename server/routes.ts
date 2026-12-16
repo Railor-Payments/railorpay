@@ -1,3 +1,4 @@
+import { countReferral } from "./aeoReferral.js";
 import { registerProductRoutes } from "./routes/products.js";
 import { merchants as merchantTable } from "../shared/schema.js";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -220,6 +221,7 @@ export async function registerRoutes(
       });
 
       req.session.userId = user.id;
+      await countReferral(req,null,true);
       req.session.merchantId = merchant.id;
 
       res.json({
@@ -440,6 +442,7 @@ export async function registerRoutes(
           balance: "0",
         });
 
+        await countReferral(req,null,true);
         let signupBonus: { days: number; kind: "referral_new_user" | "admin_invite" } | null = null;
 
         if (invite) {

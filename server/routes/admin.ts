@@ -1,3 +1,6 @@
+import { authorized, prune, report, saveSample, startExperiment } from "../aeo.js";
+import { countReferral } from "../aeoReferral.js";
+import { engines } from "../../shared/aeo/metrics.js";
 import { publicOrigin } from "../lib/publicOrigin.js";
 /**
  * Admin Portal Routes
@@ -74,6 +77,29 @@ const blocklistEntrySchema = z.object({
 });
 
 export function registerAdminRoutes(app: Express) {
+  app.post("/api/aeo/referral",rateLimit,async (req,res)=>{
+    if(req.is("application/json") && !req.session.userId && engines.includes(req.body?.engine)) {
+      await countReferral(req,req.body.engine);
+    }
+    res.sendStatus(204);
+  });
+  app.get("/api/admin/aeo",requireAdmin,async (_req,res)=>{
+    try { await prune(); res.set("Cache-Control","private, no-store").json(await report()); }
+    catch {res.sendStatus(503)}
+  });
+  app.post("/api/admin/aeo",requireAdmin,async (req,res)=>{
+    if(!req.is("application/json") || req.get("x-aeo")!=="review") return res.sendStatus(403);
+    try {
+      if(req.body?.action==="start") await startExperiment();
+      else if(!await saveSample(req.body)) return res.sendStatus(400);
+      res.sendStatus(204);
+    } catch {res.sendStatus(503)}
+  });
+  app.post("/api/internal/aeo",async (req,res)=>{
+    if(!authorized(req.get("authorization"))) return res.sendStatus(401);
+    try {await prune(); res.sendStatus(await saveSample(req.body,true)?204:400)}
+    catch {res.sendStatus(503)}
+  });
   app.post("/api/admin/login/challenge", rateLimit, (req, res) => {
     const parsed = walletAddress.safeParse(req.body?.address);
     if (!parsed.success) return res.status(400).json({ error: "Enter a valid wallet address" });

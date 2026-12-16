@@ -26,6 +26,7 @@ import { Shield, Users, CreditCard, Settings, LogOut, FileText, AlertTriangle, A
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import Visibility from "@/components/admin/Visibility";
 import { AdminInvites } from "@/components/admin/AdminInvites";
 import { AdminEmailControls } from "@/components/admin/AdminEmailControls";
 import { AdminConfig } from "@/components/admin/AdminConfig";
@@ -117,6 +118,11 @@ export default function AdminDashboard() {
 
         {isMainDashboard ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <Link href="/admin/aeo" className="rounded-xl border bg-card p-6 hover:border-primary/50">
+              <h2 className="text-xl font-semibold">AI visibility</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Track answers, citations and merchant signups.</p>
+              <span className="mt-5 block text-sm font-medium">View dashboard →</span>
+            </Link>
             {/* Merchants Card */}
             <Card
               className="cursor-pointer hover:border-primary/50 transition-colors"
@@ -289,7 +295,7 @@ export default function AdminDashboard() {
             </Card>
           </div>
         ) : (
-          <AdminSectionContent section={currentSection} />
+          currentSection === "aeo" ? <Visibility /> : <AdminSectionContent section={currentSection} />
         )}
       </main>
     </div>

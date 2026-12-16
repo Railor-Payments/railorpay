@@ -5,6 +5,7 @@ import "./shims/endo-lockdown";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { injectSpeedInsights } from "@vercel/speed-insights";
+import { referralSource } from "@shared/aeo/metrics";
 import App from "./App";
 import "./index.css";
 // Import flag-icons for proper flag rendering
@@ -31,6 +32,12 @@ if (typeof window !== "undefined" && (window as any).lockdown) {
 console.log("[Main] React.createContext available:", typeof React.createContext);
 console.log("[Main] React version:", React.version);
 
+const source=referralSource(document.referrer,new URLSearchParams(location.search).get("utm_source")??"");
+if (source && !navigator.webdriver && navigator.doNotTrack!=="1" &&
+    !(navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl &&
+    /^\/(?:$|pricing|docs|guides\/|compare\/|tools\/|login)/.test(location.pathname)) {
+  void fetch("/api/aeo/referral",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({engine:source})}).catch(()=>undefined);
+}
 const rootElement = document.getElementById("root");
 if (rootElement) {
   try {

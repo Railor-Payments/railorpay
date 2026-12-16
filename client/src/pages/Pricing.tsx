@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { Link } from "wouter";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { FeeComparison } from "@/components/FeeComparison";
@@ -24,7 +23,7 @@ export default function Pricing() {
           <p className="pay-label">Railor Pay pricing</p>
           <h1>{rate} per<br/>payment.</h1>
           <p>Calculate your proceeds in USDC or EURC. Network fees and any costs to bridge funds are separate.</p>
-          <Link href="/login" className="pay-primary">Get started <ArrowUpRight size={18}/></Link>
+          <a href="/login" className="pay-primary">Get started <ArrowUpRight size={18}/></a>
         </div>
         <div className="estimate">
           <label htmlFor="gross">Payment amount</label>
@@ -42,7 +41,7 @@ export default function Pricing() {
         </div>
       </section>
       <FeeComparison/>
-      <div className="pay-account-link">Manage optional merchant tools in your <Link href="/dashboard/premium">workspace plan settings</Link>.</div>
+      <div className="pay-account-link">Manage optional merchant tools in your <a href="/dashboard/premium">workspace plan settings</a>.</div>
     </main>
     <Footer/>
   </div>;

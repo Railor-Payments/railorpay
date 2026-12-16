@@ -4,7 +4,7 @@ import { ArrowUpRight, Check } from "lucide-react";
 import { PLATFORM_FEE_BPS } from "@shared/checkoutFee";
 
 type Provider = { name: string; logo: string; bps: number; fixed?: number; rate: string; basis: string; pricing?: string; docs?: string };
-const providers: Provider[] = [
+export const providers: Provider[] = [
   { name: "Railor Pay", logo: "/brand/railor-pay-mark.svg", bps: PLATFORM_FEE_BPS, rate: (PLATFORM_FEE_BPS / 100) + "%", basis: "Flat platform fee" },
   { name: "NOWPayments", logo: "/brand/gateways/nowpayments.ico", bps: 100, rate: "1%", basis: "Advertised service fee", pricing: "https://nowpayments.io/pricing", docs: "https://nowpayments.io/pricing" },
   { name: "BitPay", logo: "/brand/gateways/bitpay.png", bps: 200, fixed: 25, rate: "2% + $0.25", basis: "Under $500k per month", pricing: "https://www.bitpay.com/pricing", docs: "https://developer.bitpay.com/" },
