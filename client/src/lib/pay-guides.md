@@ -319,9 +319,12 @@ Every link, invoice, QR code and API checkout opens the same hosted page on `pay
 
 #### The checkout page
 
-The left side shows your business name, the amount, the description and the fee breakdown. The right side lets the customer choose where their USDC is (Arc, Base, Solana or Ethereum), add an email for a receipt and connect a wallet. On a phone, **Scan to pay** shows a code for a wallet on another device.
+The left side shows your business name, the amount and the description. The customer sees one total. The right side has two tabs:
 
-![Hosted checkout with the order summary on the left and wallet payment on the right](/docs/screens/checkout.webp "Checkout")
+- **Scan QR** — open by default on a computer. The customer scans it with their phone camera or wallet app and pays there. A timer shows when the checkout expires, and the page updates by itself once the payment confirms.
+- **Pay with wallet** — open by default on a phone. The customer chooses where their USDC is (Arc, Base, Solana or Ethereum), adds an email for a receipt and connects a wallet.
+
+![Hosted checkout with the order summary on the left and the scan-to-pay QR open on the right](/docs/screens/checkout.webp "Checkout")
 
 The customer sees one total and pays exactly that. The 0.5% Railor Pay fee comes out of your share and shows on the payment in your dashboard, not on the checkout. Network fees are paid by the customer's wallet unless you sponsor gas.
 

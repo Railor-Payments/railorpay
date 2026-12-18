@@ -1,11 +1,24 @@
+.pay-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:18px;border-radius:12px;background:#f3f0ef}
+.pay-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border-radius:9px;font-size:14px;font-weight:600;color:#625863}
+.pay-tabs button[aria-selected=true]{background:white;color:#231d24;box-shadow:0 1px 2px rgba(35,29,36,.12),0 0 0 1px #e6dfe2}
+.pay-tabs button:focus-visible{outline:2px solid #5a0124;outline-offset:2px}
 .scan-checkout,.scan-paper{display:grid;justify-items:center;gap:12px;text-align:center;overflow-wrap:anywhere}
 .scan-checkout p,.scan-paper span,.checkout-chains p{font-size:13px;color:#625863;line-height:1.55}
-.scan-choice,.scan-checkout button,.checkout-chains button{display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px;font-weight:600;min-height:42px}
-.scan-choice{width:100%;border:1px solid #dfd9db;border-radius:12px;background:white;color:#211d24;margin-block:12px}
-.scan-checkout button:first-child{justify-self:start}
-.scan-paper{background:white;border:1px solid #e6dfe2;border-radius:20px;padding:16px;gap:4px;color:#231d23;min-width:0}
+.scan-paper{background:white;border:1px solid #e6dfe2;border-radius:20px;padding:14px 18px 16px;gap:4px;color:#231d23;min-width:0;box-shadow:0 10px 30px -18px rgba(35,29,36,.35)}
 .scan-paper svg{max-width:100%;height:auto}
-.scan-paper b{font-size:21px}
+.scan-paper b{font-size:21px;margin-top:4px}
+.scan-steps{margin:2px 0 0;padding:0;list-style:none;counter-reset:s;display:grid;gap:6px;text-align:left;font-size:13.5px;color:#3b333b}
+.scan-steps li{counter-increment:s;display:flex;gap:9px;align-items:baseline}
+.scan-steps li:before{content:counter(s);display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:#f3f0ef;font-size:11.5px;font-weight:700}
+.scan-status{display:flex;align-items:center;gap:8px}
+.scan-status i{width:8px;height:8px;border-radius:50%;background:#d97706;animation:scan-pulse 1.4s ease-in-out infinite}
+@keyframes scan-pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.scan-status i{animation:none}}
+.scan-expiry{margin-top:-6px}
+.scan-expiry b{font-variant-numeric:tabular-nums;color:#231d24}
+.scan-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.scan-links button,.checkout-chains button{display:flex;gap:7px;align-items:center;justify-content:center;font-size:13.5px;font-weight:600;min-height:40px}
+.scan-links button{padding:0 14px;border:1px solid #dfd9db;border-radius:10px;background:white;color:#211d24}
 .scan-checkout small{word-break:break-all;max-width:100%}
 .checkout-chains{display:grid;gap:8px;padding:14px;border-radius:14px;background:#f8f6f5}
 .checkout-chains>div{display:flex;gap:6px;flex-wrap:wrap}

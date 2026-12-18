@@ -1,6 +1,6 @@
 import { SolanaPayButton } from "@/components/SolanaPayButton";
 import { isSolana } from "@shared/settlement";
-import { ScanCheckout, ScanButton } from "@/components/ScanCheckout";
+import { ScanCheckout, PayMethodTabs, defaultPayMethod, type PayMethod } from "@/components/ScanCheckout";
 import { TokenLogo } from "@/components/TokenLogo";
 import type { CheckoutBrand } from "@shared/checkoutBrand";
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -96,8 +96,8 @@ function Information({ title, children, loading = false }: { title: string; chil
   </main></CheckoutFrame>;
 }
 
-function PaymentActions({scan, payment, storageKey, unavailable, receipt, refresh }: {
-  scan:()=>void; payment: PublicPayment; storageKey: string; unavailable?: string | null; receipt: string | null; refresh: () => void;
+function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: {
+  payment: PublicPayment; storageKey: string; unavailable?: string | null; receipt: string | null; refresh: () => void;
 }) {
   const { address, chainId } = useAccount();
   const { switchChainAsync } = useSwitchChain();
@@ -332,7 +332,6 @@ function PaymentActions({scan, payment, storageKey, unavailable, receipt, refres
   </section>;
 
   return <form onSubmit={pay} className="checkout-form">
-    <div><p className="checkout-kicker">Payment method</p><h2>Pay by wallet</h2></div>
     <div className="checkout-network"><div>{payment.currency==="USDC"||payment.currency==="EURC"?<TokenLogo currency={payment.currency} size={28}/>:<Wallet size={19} />}<span>{payment.currency}<small>{payment.chainName || "Arc"}</small></span></div>
       {payment.isTest && <span className="checkout-test">Test mode</span>}</div>
     {!attempt && !solPending && !working && payment.currency==="USDC" && <section className="checkout-chains">
@@ -365,7 +364,6 @@ function PaymentActions({scan, payment, storageKey, unavailable, receipt, refres
             {attempt?.merchantHash ? "Sign payment confirmation" : attempt?.feeHash ? "Resume payment" : `Pay ${money(payment.totalAmount ?? payment.amount, payment.currency)}`} <ArrowRight size={18} /></>}</button>;
       }}
     </ConnectWalletButtonCustom>}
-    {!attempt && !solPending && !working && <ScanButton onClick={scan}/>}
 
     <p className="checkout-help">{payment.isTest ? "Use testnet funds for this payment." : "Review the details in your wallet before signing."} {!sol && "Your wallet may ask for separate transfer approvals and a final confirmation signature. Network fees may apply."}</p>
   </form>;
@@ -373,8 +371,11 @@ function PaymentActions({scan, payment, storageKey, unavailable, receipt, refres
 
 function CheckoutContent({ id }: { id: string }) {
   const wallet = useWalletProviderReady();
-  const [scan,setScan]=useState(false);
   const key = `railor-pay:checkout:${id}`;
+  // Like a UPI checkout: the QR is open on desktop, the wallet button on phones.
+  // A payment already started in this browser resumes on the wallet tab.
+  const [method,setMethod]=useState<PayMethod>(()=>readAttempt(key)?"wallet":defaultPayMethod());
+  const scan = method==="scan";
   const paymentQuery = useQuery<PublicPayment>({
     queryKey: [`/api/payments/${encodeURIComponent(id)}`],
     retry: false,
@@ -458,10 +459,14 @@ function CheckoutContent({ id }: { id: string }) {
         {!brand && <Link href="/customer">Manage subscriptions <ArrowRight size={14} /></Link>}
       </div> : payment.status === "pending" && !wallet.isReady ? <div className="checkout-result" role="status"><Loader2 className="animate-spin" aria-hidden />
         <h2>Confirming payment</h2><p>This page updates automatically.</p></div>
-      : scan && !unavailable && payment.status==="created" ? <ScanCheckout id={id} name={displayName} amount={money(total,payment.currency)} network={payment.chainName||"Arc"} offline={paymentQuery.isRefetchError} back={()=>setScan(false)}/>
-      : wallet.isReady ? <PaymentActions scan={()=>setScan(true)} payment={payment} storageKey={key} unavailable={unavailable} receipt={receipt} refresh={() => void paymentQuery.refetch()} />
-      : <div className="checkout-result"><CircleAlert aria-hidden /><h2>Wallet unavailable</h2><p>Reload the checkout to try connecting again.</p></div>}
-      {!wallet.isReady && !unavailable && !scan && payment.status==="created" && <ScanButton onClick={()=>setScan(true)}/>}
+      : payment.status === "pending" && scan ? <div className="checkout-result" role="status"><Loader2 className="animate-spin" aria-hidden />
+        <h2>Confirming payment</h2><p>We saw your transfer. This page updates automatically.</p></div>
+      : <>
+      {!unavailable && payment.status==="created" && <PayMethodTabs value={method} onChange={setMethod}/>}
+      {scan && !unavailable && payment.status==="created" ? <ScanCheckout id={id} name={displayName} amount={money(total,payment.currency)} network={payment.chainName||"Arc"} offline={paymentQuery.isRefetchError} expiresAt={payment.expiresAt} useWallet={()=>setMethod("wallet")}/>
+      : wallet.isReady ? <PaymentActions payment={payment} storageKey={key} unavailable={unavailable} receipt={receipt} refresh={() => void paymentQuery.refetch()} />
+      : <div className="checkout-result"><CircleAlert aria-hidden /><h2>Wallet unavailable</h2><p>Reload the checkout to try connecting again, or scan the QR with your phone.</p></div>}
+      </>}
       <footer className="checkout-footer flex-wrap">
         <LockKeyhole size={14} /><a href={`mailto:${brand?.email || details.supportEmail || "support@railor.xyz"}`}>Get payment help</a>
         <a href="/legal/privacy" target="_blank" rel="noopener">Privacy</a>
