@@ -1,4 +1,5 @@
 import { TokenLogo } from "@/components/TokenLogo";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -85,22 +86,12 @@ export default function DashboardPaymentDetails() {
       <div className="flex h-screen w-full">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header 
-            className="flex items-center justify-between gap-4 px-6 border-b border-border bg-background/80 backdrop-blur-sm flex-shrink-0"
-            style={{ height: 'var(--app-header-height)' }}
-          >
-            <div className="flex items-center gap-4">
-              <SidebarTrigger />
-              <Button variant="ghost" size="sm" onClick={() => setLocation("/dashboard/payments")}>
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back
-              </Button>
-              <div>
-                <h1 className="text-xl font-semibold">Payment Details</h1>
-                <p className="text-sm text-muted-foreground">Payment ID: {payment.id}</p>
-              </div>
-            </div>
-          </header>
+          <DashboardHeader title="Payment details" subtitle={`Payment ID: ${payment.id}`} showSearch={false} rightContent={
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setLocation("/dashboard/transactions")}>
+              <ArrowLeft className="w-3 h-3 mr-1.5" />
+              All transactions
+            </Button>
+          } />
 
           <main className="flex-1 overflow-auto p-4 lg:p-6">
             <div className="max-w-4xl mx-auto space-y-6">

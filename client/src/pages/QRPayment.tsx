@@ -15,12 +15,13 @@ export default function QRPayment() {
   const [amount, setAmount] = useState(params.get("amount") ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const qrCodeId = params.get("id") || params.get("qrCodeId") || undefined;
   const fixedAmount = params.has("amount");
   const requestedCurrency = params.get("currency") || "USDC";
   const currency = currencies.includes(requestedCurrency) ? requestedCurrency : "USDC";
   const validWallet = /^0x[0-9a-f]{40}$/i.test(merchantId);
   const { data: merchant, isLoading } = useQuery<{ business_name?: string }>({
-    queryKey: ["/api/merchant/public", merchantId],
+    queryKey: ["/api/merchant/public", merchantId + (qrCodeId ? "?qr=" + encodeURIComponent(qrCodeId) : "")],
     enabled: validWallet,
     retry: false,
   });
@@ -40,7 +41,7 @@ export default function QRPayment() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ amount: value, currency, qrCodeId: params.get("id") || params.get("qrCodeId") || undefined }),
+        body: JSON.stringify({ amount: value, currency, qrCodeId }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.id) throw new Error(result?.error || "Could not open checkout. Please try again.");

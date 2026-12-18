@@ -104,6 +104,7 @@ export default function DashboardQRCodes() {
   const { isPremium } = useMerchantPremium();
   const { testMode } = useTestMode();
   const { merchant } = useAuth();
+  const recipient = merchant?.receivingAddress || merchant?.walletAddress;
   const { logoUrl } = useMerchantProfile();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -290,7 +291,7 @@ export default function DashboardQRCodes() {
 
   const onSubmit = (data: CreateQRCodeFormData) => {
     // Check if merchant has wallet address before creating QR code
-    if (!merchant?.walletAddress) {
+    if (!recipient) {
       toast({
         title: "Wallet Address Required",
         description: "Please set your wallet address in Settings before creating QR codes.",
@@ -304,7 +305,7 @@ export default function DashboardQRCodes() {
   const getQRCodeURL = (qrCode: QRCodeData) => {
     const baseUrl = window.location.origin;
     // Use merchant wallet address for QR code URL
-    const merchantWallet = merchant?.walletAddress;
+    const merchantWallet = recipient;
     if (!merchantWallet) {
       // Return a placeholder URL if wallet address is not set
       return `${baseUrl}/qr/invalid`;
@@ -437,7 +438,7 @@ export default function DashboardQRCodes() {
             rightContent={
               <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger asChild>
-                  <Button disabled={!merchant?.walletAddress}>
+                  <Button disabled={!recipient}>
                     <Plus className="w-4 h-4 mr-2" />
                     Create QR code
                   </Button>
@@ -449,7 +450,7 @@ export default function DashboardQRCodes() {
                       Set a price or let customers enter an amount when they scan.
                     </DialogDescription>
                   </DialogHeader>
-                  {!merchant?.walletAddress && (
+                  {!recipient && (
                     <Alert variant="destructive" className="mb-4">
                       <AlertCircle className="h-4 w-4" />
                       <AlertDescription>
@@ -776,22 +777,6 @@ export default function DashboardQRCodes() {
 
           <main className="flex-1 overflow-auto p-4 lg:p-6">
             <div className="max-w-7xl mx-auto space-y-6">
-              {!merchant?.walletAddress && (
-                <Alert variant="destructive" className="mb-6">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    Wallet address is required to create and use QR codes. Please set your wallet address in{" "}
-                    <button
-                      type="button"
-                      onClick={() => setLocation("/dashboard/settings")}
-                      className="underline font-semibold"
-                    >
-                      Settings
-                    </button>
-                    .
-                  </AlertDescription>
-                </Alert>
-              )}
               {!isLoading && filteredQRCodes.length === 0 ? (
                 <Card className="bg-card/50 backdrop-blur-sm">
                   <CardContent className="flex flex-col items-center justify-center py-16 px-4">

@@ -1,3 +1,4 @@
+import { receivingAddress } from "../services/receivingAddress.js";
 import { CheckoutError } from "../services/checkoutSpec.js";
 import { publicOrigin } from "../lib/publicOrigin.js";
 /**
@@ -72,23 +73,8 @@ export function registerPaymentRoutes(app: Express) {
           return res.status(400).json({error:"Choose an API key matching the requested payment mode."});
         }
 
-        // Get merchant wallet - use provided, or merchant's walletAddress, or try to get from profile
-        let merchantWallet = result.data.paymentChainId===101 || result.data.paymentChainId===103 ? result.data.solanaWallet : result.data.merchantWallet;
-        if (!merchantWallet) {
-          merchantWallet = req.merchant.walletAddress || undefined;
-          
-          // If still no wallet, try to get default wallet from merchant profile
-          if (!merchantWallet && req.merchant.walletAddress) {
-            try {
-              const profile = await storage.getMerchantProfile(req.merchant.walletAddress);
-              // For now, use merchant.walletAddress as default
-              // In future, could use profile.defaultWallet if that field exists
-              merchantWallet = req.merchant.walletAddress;
-            } catch (error) {
-              // Silently fail
-            }
-          }
-        }
+        const solana = result.data.paymentChainId === 101 || result.data.paymentChainId === 103;
+        const merchantWallet = solana ? result.data.solanaWallet : result.data.merchantWallet || await receivingAddress(req.merchant);
 
         if (!merchantWallet) {
           return res.status(400).json({ 
@@ -191,8 +177,8 @@ export function registerPaymentRoutes(app: Express) {
       if (payment.merchantWallet) {
         try {
           // Normalize wallet address to lowercase for lookup
-          const normalizedWallet = payment.merchantWallet.toLowerCase();
-          merchantProfile = await storage.getMerchantProfile(normalizedWallet);
+          const identity = (await storage.getMerchant(payment.merchantId))?.walletAddress;
+          if (identity) merchantProfile = await storage.getMerchantProfile(identity.toLowerCase());
         } catch (error) {
           // Silently fail if profile doesn't exist
           console.error("Error fetching merchant profile:", error);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { EmptyState } from "@/components/EmptyState";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -184,7 +185,13 @@ export default function DashboardWebhooks() {
                       <Loader2 className="w-6 h-6 animate-spin" />
                     </div>
                   ) : subscriptions.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-8">No webhook subscriptions</p>
+                    <EmptyState
+                      icon={Webhook}
+                      title="No webhook endpoints"
+                      description="Add your server's URL to get a signed request each time a payment confirms or fails."
+                      action={{ label: "Add endpoint", onClick: () => setCreateDialogOpen(true) }}
+                      compact
+                    />
                   ) : (
                     <Table>
                       <TableHeader>

@@ -96,7 +96,7 @@ export function DashboardSidebar(){
       </SidebarContent>
       <SidebarFooter>
         <Link href={verifyPath} onClick={()=>setOpenMobile(false)} className="verify-nav"><ShieldIcon/>Verification
-          <small data-done={!!data?.activated}>{data?.isVerified?"Verified":data?.activated?"Active":data?"Set up":"View"}</small>
+          <small data-done={!!data?.activated}>{data?.isVerified?"Verified":data?.activated?"Active":"Set up"}</small>
         </Link>
         <Link href="/dashboard/settings" aria-current={path==="/dashboard/settings"?"page":undefined}><Settings/>Settings</Link>
         {isReady&&<Account/>}

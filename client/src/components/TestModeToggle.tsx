@@ -32,7 +32,7 @@ export function TestModeToggle({ forceDemo = false }: TestModeToggleProps) {
       />
       <Label htmlFor="test-mode" className={`cursor-pointer ${disabled ? "cursor-not-allowed opacity-50" : ""}`}>
         <Badge variant="outline" className={`text-[10px] h-5 px-1.5 font-medium border-border/30 rounded-md ${effectiveTestMode ? "text-muted-foreground bg-muted/20" : "text-foreground bg-primary/10"}`}>
-          {effectiveTestMode ? "Demo" : "Live"}
+          {effectiveTestMode ? "Test" : "Live"}
         </Badge>
       </Label>
     </div>

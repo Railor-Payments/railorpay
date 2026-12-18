@@ -4,7 +4,7 @@
  */
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertCircle } from "lucide-react";
+import { Clock } from "lucide-react";
 import { isTestnetMode } from "@/config/features";
 
 interface MainnetWarningProps {
@@ -20,15 +20,15 @@ export function MainnetWarning({ feature, className }: MainnetWarningProps) {
   }
   
   return (
-    <Alert className={`border-blue-500/20 bg-blue-500/10 ${className || ""}`}>
-      <AlertCircle className="h-4 w-4 text-blue-600" />
-      <AlertTitle className="text-sm font-semibold text-blue-600">
-        Active on mainnet launch
+    <Alert className={`border-[#efd9ae] bg-[#fdf3e1] text-[#7a4b06] ${className || ""}`}>
+      <Clock className="h-4 w-4 !text-[#7a4b06]" />
+      <AlertTitle className="text-sm font-semibold">
+        Preview only until mainnet
       </AlertTitle>
-      <AlertDescription className="text-sm text-blue-600/90">
-        {feature 
-          ? `This feature (${feature}) will activate on mainnet launch.`
-          : "This feature will activate on mainnet launch."}
+      <AlertDescription className="text-sm text-[#7a4b06]/90">
+        {feature
+          ? `You can set up ${feature.toLowerCase()} now to try it. Nothing is charged until Arc mainnet launches.`
+          : "You can try this now. It starts working for real when Arc mainnet launches."}
       </AlertDescription>
     </Alert>
   );

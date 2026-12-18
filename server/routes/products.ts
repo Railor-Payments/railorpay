@@ -1,3 +1,4 @@
+import { receivingAddress } from "../services/receivingAddress.js";
 import type { RequestHandler as Handler } from "express";
 const route =
   (fn: Handler): Handler =>
@@ -182,7 +183,7 @@ export function registerProductRoutes(app: Express) {
         isTest,
         item.solanaWallet ?? undefined,
       );
-      const merchantWallet = fields.solanaWallet || merchant.walletAddress;
+      const merchantWallet = fields.solanaWallet || await receivingAddress(merchant);
       if (!merchantWallet)
         return res
           .status(409)

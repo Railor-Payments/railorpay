@@ -1,4 +1,5 @@
 import { quickstart } from "@/lib/quickstart";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { useState } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -46,19 +47,7 @@ export default function DashboardIntegrations() {
       <div className="flex h-screen w-full">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header 
-            className="flex items-center justify-between gap-4 px-6 border-b border-border bg-card flex-shrink-0"
-            style={{ height: 'var(--app-header-height)' }}
-          >
-            <div className="flex items-center gap-3">
-              <SidebarTrigger className="h-6 w-6" />
-              <h1 className="text-base font-semibold leading-tight">Integrations</h1>
-            </div>
-            <div className="flex items-center gap-2">
-              <StatusIndicator />
-              <TestModeToggle />
-            </div>
-          </header>
+          <DashboardHeader title="Integrations" subtitle="Connect Railor Pay to the tools you use" showSearch={false} />
 
           <main className="flex-1 overflow-auto bg-background">
             <div className="max-w-[1200px] mx-auto px-6 py-8">

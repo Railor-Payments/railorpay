@@ -1,4 +1,5 @@
 import { TokenLogo } from "@/components/TokenLogo";
+import { EmptyState } from "@/components/EmptyState";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -282,10 +283,12 @@ export default function DashboardInvoices() {
                       <Loader2 className="w-6 h-6 animate-spin" />
                     </div>
                   ) : invoices.length === 0 ? (
-                    <div className="text-center py-12">
-                      <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                      <p className="text-muted-foreground">No invoices yet</p>
-                    </div>
+                    <EmptyState
+                      icon={FileText}
+                      title="No invoices yet"
+                      description="Bill a client in USDC or EURC. They get a pay link, and the invoice marks itself paid when the transfer confirms."
+                      action={{ label: "Create invoice", onClick: () => setOpen(true) }}
+                    />
                   ) : (
                     <Table>
                       <TableHeader>

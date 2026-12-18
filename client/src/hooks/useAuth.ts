@@ -14,6 +14,7 @@ export interface AuthMerchant {
   name: string;
   apiKey: string;
   walletAddress?: string | null;
+  receivingAddress?: string | null;
 }
 
 export interface AuthData {

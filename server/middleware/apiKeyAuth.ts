@@ -1,3 +1,4 @@
+import { receivingAddress } from "../services/receivingAddress.js";
 import type { Request, Response, NextFunction } from "express";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -58,7 +59,7 @@ export async function requireApiKey(
       (req.body?.solanaWallet ||
         (req.body?.merchantWallet &&
           String(req.body.merchantWallet).toLowerCase() !==
-            record.merchant.walletAddress?.toLowerCase()))
+            (await receivingAddress(record.merchant))?.toLowerCase()))
     )
       return res
         .status(403)

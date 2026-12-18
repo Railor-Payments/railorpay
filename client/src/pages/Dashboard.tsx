@@ -11,6 +11,7 @@ import { PaymentsTable } from "@/components/PaymentsTable";
 import { CreatePaymentDialog } from "@/components/CreatePaymentDialog";
 import { TestModeToggle } from "@/components/TestModeToggle";
 import { NotificationDropdown } from "@/components/NotificationDropdown";
+import { WorkspaceAlerts } from "@/components/WorkspaceAlerts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -235,13 +236,13 @@ export default function Dashboard() {
               )}
             </div>
           </header>
+          <WorkspaceAlerts />
           <main className="overview">
             <div className="overview-body">
               <div className="overview-heading">
                 <h1>Overview</h1>
                 <CreatePaymentDialog/>
               </div>
-              {!testMode && <p role="status" className="text-orange-800">Live payments use real funds.</p>}
               <section className="pay-summary" aria-label="Payment metrics">
                 <div className="pay-lead">
                   <span>Confirmed volume</span>

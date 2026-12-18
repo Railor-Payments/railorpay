@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -133,19 +134,7 @@ export default function DashboardFees() {
       <div className="flex h-screen w-full">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header 
-            className="flex items-center justify-between gap-4 px-6 border-b border-border/50 bg-background/95 backdrop-blur-sm flex-shrink-0"
-            style={{ height: 'var(--app-header-height)' }}
-          >
-            <div className="flex items-center gap-3">
-              <SidebarTrigger className="h-6 w-6" />
-              <h1 className="text-base font-semibold leading-tight">Fees & Splits</h1>
-            </div>
-            <div className="flex items-center gap-2">
-              <StatusIndicator />
-              <TestModeToggle />
-            </div>
-          </header>
+          <DashboardHeader title="Fees & Splits" subtitle="What Railor Pay and your own rules charge per payment" showSearch={false} />
 
           <main className="flex-1 overflow-auto p-4 lg:p-6">
             <div className="max-w-7xl mx-auto">

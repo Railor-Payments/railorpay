@@ -34,7 +34,7 @@ require("node:test").test(
             );
             b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
               contents:
-                'export const requireDb=()=>globalThis.testdb, rateLimit=(_q,_s,n)=>n(),publicOrigin=()=>"http://localhost",createPayment=async data=>({...data,id:"demo",status:"created"});export class CheckoutError extends Error {}',
+                'export const requireDb=()=>globalThis.testdb, db=new Proxy({},{get:(_,k)=>globalThis.testdb[k]}), pool={}, rateLimit=(_q,_s,n)=>n(),publicOrigin=()=>"http://localhost",createPayment=async data=>({...data,id:"demo",status:"created"});export class CheckoutError extends Error {}',
             }));
           },
         },

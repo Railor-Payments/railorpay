@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { useQuery } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -48,26 +49,12 @@ export default function DashboardPayments() {
       <div className="flex h-screen w-full" data-testid="page-dashboard-payments">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header 
-            className="flex items-center justify-between gap-4 px-6 border-b border-border/50 bg-background/95 backdrop-blur-sm flex-shrink-0"
-            style={{ height: 'var(--app-header-height)' }}
-          >
-            <div className="flex items-center gap-3">
-              <SidebarTrigger data-testid="button-sidebar-toggle" className="h-6 w-6" />
-              <div>
-                <h1 className="text-base font-semibold leading-tight">Transactions</h1>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <GasPriceDisplay />
-              <StatusIndicator />
-              <TestModeToggle />
-              <Button variant="outline" size="sm" onClick={handleExportCSV} className="h-7 text-xs">
-                <Download className="w-3 h-3 mr-1.5" />
-                Export CSV
-              </Button>
-            </div>
-          </header>
+          <DashboardHeader title="Transactions" subtitle="Every payment, payout and top-up" showSearch={false} rightContent={
+            <Button variant="outline" size="sm" onClick={handleExportCSV} className="h-7 text-xs">
+              <Download className="w-3 h-3 mr-1.5" />
+              Export CSV
+            </Button>
+          } />
 
           <main className="flex-1 overflow-auto p-4 lg:p-6">
             <div className="max-w-7xl mx-auto">

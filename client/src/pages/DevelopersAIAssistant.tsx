@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
 import { Card, CardContent } from "@/components/ui/card";
@@ -233,9 +234,7 @@ export default function DevelopersAIAssistant() {
         <div className="flex h-screen w-full">
           <DashboardSidebar />
           <div className="flex-1 flex flex-col">
-            <header className="h-16 border-b flex items-center px-6">
-              <SidebarTrigger />
-            </header>
+            <DashboardHeader title="AI assistant" subtitle="Premium" showSearch={false} />
             <main className="flex-1 overflow-auto p-6">
               <div className="max-w-2xl mx-auto mt-20">
                 <Card className="border-2">

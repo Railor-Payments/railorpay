@@ -7,6 +7,7 @@ import { NotificationDropdown } from "@/components/NotificationDropdown";
 import { StatusIndicator } from "@/components/StatusIndicator";
 import { TestModeToggle } from "@/components/TestModeToggle";
 import { GasPriceDisplay } from "@/components/GasPriceDisplay";
+import { WorkspaceAlerts } from "@/components/WorkspaceAlerts";
 
 interface DashboardHeaderProps {
   title: string;
@@ -23,7 +24,7 @@ export function DashboardHeader({
   title,
   subtitle,
   rightContent,
-  showGasPrice = true,
+  showGasPrice = false,
   showSearch = true,
   onSearchChange,
   searchValue: controlledSearchValue,
@@ -56,16 +57,17 @@ export function DashboardHeader({
   }, []);
 
   return (
+    <>
     <header
       className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 border-b border-border bg-card flex-shrink-0"
       style={{ height: 'var(--app-header-height)' }}
     >
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <SidebarTrigger className="h-6 w-6 flex-shrink-0" />
-        <div className="min-w-0">
+        <div className="min-w-[88px]">
           <h1 className="text-sm sm:text-base font-semibold leading-tight truncate">{title}</h1>
           {subtitle && (
-            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5 truncate">
+            <p className="hidden sm:block text-xs text-muted-foreground mt-0.5 truncate">
               {subtitle}
             </p>
           )}
@@ -125,11 +127,17 @@ export function DashboardHeader({
               </>
             )}
             <div className="hidden lg:block"><StatusIndicator /></div>
-            <TestModeToggle />
-            {rightContent}
+            <div className="max-sm:[&_label]:hidden"><TestModeToggle /></div>
+            {rightContent && (
+              <div className="flex items-center gap-1 sm:gap-2 max-sm:[&_button]:h-8 max-sm:[&_button]:px-2.5 max-sm:[&_button]:text-xs max-sm:[&_svg]:mr-1">
+                {rightContent}
+              </div>
+            )}
           </>
         )}
       </div>
     </header>
+    <WorkspaceAlerts />
+    </>
   );
 }

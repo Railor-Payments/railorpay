@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { EmptyState } from "@/components/EmptyState";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -212,17 +214,7 @@ export default function DashboardSubscriptions() {
       <div className="flex h-screen w-full">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header
-            className="flex items-center justify-between gap-4 px-6 border-b border-border/50 bg-background/95 backdrop-blur-sm flex-shrink-0"
-            style={{ height: 'var(--app-header-height)' }}
-          >
-            <div className="flex items-center gap-3">
-              <SidebarTrigger className="h-6 w-6" />
-              <h1 className="text-base font-semibold leading-tight">Subscriptions</h1>
-            </div>
-            <div className="flex items-center gap-2">
-              <StatusIndicator />
-              <TestModeToggle />
+          <DashboardHeader title="Subscriptions" subtitle="Recurring USDC billing" showSearch={false} rightContent={<>
               <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                 <DialogTrigger asChild>
                   <Button size="sm" className="h-7 text-xs">
@@ -381,8 +373,7 @@ export default function DashboardSubscriptions() {
                   </div>
                 </DialogContent>
               </Dialog>
-            </div>
-          </header>
+          </>} />
 
           <main className="flex-1 overflow-auto p-4 lg:p-6">
             <div className="max-w-7xl mx-auto space-y-4">
@@ -392,10 +383,13 @@ export default function DashboardSubscriptions() {
               {isLoading ? (
                 <div className="text-center py-12 text-muted-foreground">Loading subscriptions...</div>
               ) : filteredSubscriptions.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground">
-                  <Repeat className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                  <p>No subscriptions yet</p>
-                  <p className="text-sm mt-2">Create your first subscription to get started</p>
+                <div className="rounded-xl border bg-card">
+                  <EmptyState
+                    icon={Repeat}
+                    title="No subscriptions yet"
+                    description="Bill a customer monthly or yearly in USDC. They approve once from their wallet."
+                    action={{ label: "Create subscription", onClick: () => setCreateOpen(true) }}
+                  />
                 </div>
               ) : (
                 <div className="grid gap-4">

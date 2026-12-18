@@ -1,4 +1,5 @@
 import { TokenLogo } from "@/components/TokenLogo";
+import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, ExternalLink, Copy, RefreshCw, FileCheck, ArrowLeftRight, Zap, Share2, Loader2, Link2 } from "lucide-react";
+import { MoreHorizontal, ExternalLink, Copy, RefreshCw, FileCheck, ArrowLeftRight, Zap, Share2, Loader2, Link2, CreditCard } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocation } from "wouter";
 import type { Payment } from "@shared/schema";
@@ -127,9 +128,15 @@ export const PaymentsTable = memo(function PaymentsTable({ hideHeading, payments
       </div>)}
       <div className="overflow-x-auto bg-card dark:bg-transparent">
         {filteredPayments.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-muted-foreground text-sm">No payments found</p>
-          </div>
+          <EmptyState
+            icon={CreditCard}
+            title={payments.length === 0 ? "No payments yet" : "No payments match"}
+            description={payments.length === 0
+              ? "Share a payment link or QR code. Each payment shows up here the moment it is sent, then confirms on-chain."
+              : "Try another status filter or clear the search."}
+            action={payments.length === 0 ? { label: "Create payment link", href: "/dashboard/payment-links" } : undefined}
+            compact
+          />
         ) : (
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-card dark:bg-transparent">

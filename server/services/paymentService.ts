@@ -9,6 +9,7 @@ import { db, requireDb } from "../db.js";
 import { payments, paymentAuditLogs, paymentTransferClaims, ledgerEntries } from "../../shared/schema.js";
 import { eq, and, lt, isNotNull, or, inArray, sql } from "drizzle-orm";
 import { dispatchWebhook } from "./webhookService.js";
+import { notifyPaymentOutcome } from "./merchantNotifications.js";
 import { verifyTransaction, getExplorerLink, verifyCheckoutTransfers } from "./arcService.js";
 import { recordPaymentProofOnChain } from "./contractService.js";
 import { parseUnits, verifyMessage } from "viem";
@@ -551,6 +552,14 @@ export async function confirmPayment(
       }),
     ]);
 
+    void notifyPaymentOutcome("confirmed", {
+      merchantId: payment.merchantId,
+      id: updatedPayment.id,
+      amount: updatedPayment.amount,
+      currency: updatedPayment.currency,
+      isTest: payment.isTest,
+    });
+
     // Record payment proof on-chain (non-blocking)
     recordPaymentProofOnChain(updatedPayment).catch((error) => {
       console.error("Failed to record payment proof on-chain:", error);
@@ -741,6 +750,15 @@ export async function failPayment(paymentId: string, reason?: string) {
         },
       }),
     ]);
+
+    void notifyPaymentOutcome("failed", {
+      merchantId: payment.merchantId,
+      id: updatedPayment.id,
+      amount: updatedPayment.amount,
+      currency: updatedPayment.currency,
+      isTest: payment.isTest,
+      reason,
+    });
 
     // Send email notification to merchant (non-blocking)
     const { sendPaymentFailedEmail } = await import("./emailService.js");

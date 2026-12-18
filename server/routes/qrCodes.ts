@@ -1,3 +1,4 @@
+import { receivingAddress } from "../services/receivingAddress.js";
 import { destinations, settlementFields } from "../../shared/settlement.js";
 import { solanaOwner,solanaFee } from "../services/solanaReceipt.js";
 import { parseUnits } from "viem";
@@ -43,11 +44,13 @@ export function registerQRCodeRoutes(app: Express) {
       return res.status(400).json({ error: "Invalid QR payment details." });
     }
     try {
-      const merchant = await storage.getMerchantByWalletAddress(req.params.wallet.toLowerCase());
-      if (!merchant?.walletAddress) return res.status(404).json({ error: "Unknown recipient." });
       const { amount, currency, qrCodeId } = input.data;
       const code = qrCodeId ? await storage.getQRCode(qrCodeId) : null;
-      if (qrCodeId && (!code || code.merchantId !== merchant.id)) return res.status(404).json({ error: "Unknown QR code." });
+      if (qrCodeId && !code) return res.status(404).json({ error: "Unknown QR code." });
+      const wallet = req.params.wallet.toLowerCase();
+      const merchant = code ? await storage.getMerchant(code.merchantId) : await storage.getMerchantByWalletAddress(wallet);
+      const recipient = merchant && await receivingAddress(merchant);
+      if (!merchant || !recipient || recipient.toLowerCase() !== wallet) return res.status(404).json({ error: "Unknown recipient." });
       const saved=code?await storage.getGlobalConfig("qr-settlement:"+code.id):null;
       const route=routeSchema.parse(saved?JSON.parse(saved.value):{destination:code?"USDC":currency});
       const fields=settlementFields(route.destination,code?.isTest??true,route.solanaWallet);
@@ -60,7 +63,7 @@ export function registerQRCodeRoutes(app: Express) {
       if (!isTest && (merchant.status !== "verified" || getArcChainConfig().chainId === 5042002)) {
         return res.status(409).json({ error: "Live payments are unavailable for this QR code." });
       }
-      const payment = await createPayment({ merchantId: merchant.id, merchantWallet: route.destination==="USDC_SOLANA" ? fields.solanaWallet || "" : merchant.walletAddress,
+      const payment = await createPayment({ merchantId: merchant.id, merchantWallet: route.destination==="USDC_SOLANA" ? fields.solanaWallet || "" : recipient,
         amount, ...fields, isTest, description: code?.description ?? undefined });
       return res.status(201).json({ id: payment.id, checkoutUrl: `${publicOrigin()}/checkout/${payment.id}` });
     } catch (error) {
@@ -104,7 +107,7 @@ export function registerQRCodeRoutes(app: Express) {
 
       const { amountType, amount, description, expiresInMinutes, isTest } = result.data;
 
-      if (!merchant.walletAddress) return res.status(409).json({error:"Connect your receiving wallet first."});
+      if (!await receivingAddress(merchant)) return res.status(409).json({error:"Set a receiving address first."});
       if (isTest === false && (merchant.status !== "verified" || getArcChainConfig().chainId !== 5042)) {
         return res.status(409).json({error:"Live QR codes require a verified merchant and Arc mainnet."});
       }

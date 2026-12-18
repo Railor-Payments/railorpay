@@ -1,4 +1,6 @@
 import { TokenLogo } from "@/components/TokenLogo";
+import { EmptyState } from "@/components/EmptyState";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { useQuery } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -12,7 +14,7 @@ import type { Payment } from "@shared/schema";
 import type { TreasuryBalance } from "@shared/schema";
 import { useTestMode } from "@/hooks/useTestMode";
 import { apiRequest } from "@/lib/queryClient";
-import { RefreshCw, ArrowLeftRight, AlertCircle } from "lucide-react";
+import { RefreshCw, ArrowLeftRight, AlertCircle, Wallet } from "lucide-react";
 import { useState } from "react";
 
 const currencyInfo: Record<string, { color: string; symbol: string }> = {
@@ -78,23 +80,7 @@ export default function DashboardTreasury() {
       <div className="flex h-screen w-full" data-testid="page-dashboard-treasury">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header 
-            className="flex items-center justify-between gap-4 px-6 border-b border-border/50 bg-background/95 backdrop-blur-sm flex-shrink-0"
-            style={{ height: 'var(--app-header-height)' }}
-          >
-            <div className="flex items-center gap-3">
-              <SidebarTrigger className="h-6 w-6" />
-              <div>
-                <h1 className="text-base font-semibold leading-tight">Balances</h1>
-                <p className="text-[11px] text-muted-foreground mt-0.5">View balances and activity on Arc</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <GasPriceDisplay />
-              <StatusIndicator />
-              <TestModeToggle />
-            </div>
-          </header>
+          <DashboardHeader title="Balances" subtitle="View balances and activity on Arc" showSearch={false} />
 
           <main className="flex-1 overflow-auto p-4 lg:p-6">
             <div className="max-w-7xl mx-auto space-y-6">
@@ -176,9 +162,13 @@ export default function DashboardTreasury() {
                 </CardHeader>
                 <CardContent>
                   {filteredPayments.length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground">
-                      No recent payments
-                    </div>
+                    <EmptyState
+                      icon={Wallet}
+                      title="No activity yet"
+                      description="Confirmed payments add to these balances."
+                      action={{ label: "Create payment link", href: "/dashboard/payment-links" }}
+                      compact
+                    />
                   ) : (
                     <div className="space-y-3">
                       {filteredPayments.slice(0, 5).map((payment) => (

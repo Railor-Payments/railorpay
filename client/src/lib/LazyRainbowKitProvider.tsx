@@ -35,7 +35,7 @@ export function LazyRainbowKitProvider({ children }: LazyRainbowKitProviderProps
         // All wallet libs imported ONLY inside this async function
         const [
           { WagmiProvider, http },
-          { RainbowKitProvider, getDefaultConfig },
+          { RainbowKitProvider, getDefaultConfig, lightTheme },
           { mainnet, sepolia, base, baseSepolia },
         ] = await Promise.all([
           import("wagmi"),
@@ -140,7 +140,7 @@ export function LazyRainbowKitProvider({ children }: LazyRainbowKitProviderProps
         const Providers = ({ children: providerChildren }: { children: ReactNode }) => (
           <WagmiProvider config={wagmiConfig}>
             <QueryClientProvider client={queryClient}>
-              <RainbowKitProvider>
+              <RainbowKitProvider theme={lightTheme({ accentColor: '#5a0124', accentColorForeground: '#ffffff', borderRadius: 'medium', fontStack: 'system' })}>
                 {providerChildren}
               </RainbowKitProvider>
             </QueryClientProvider>

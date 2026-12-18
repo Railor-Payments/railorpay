@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -255,18 +256,7 @@ export default function DashboardPremium() {
       <div className="flex h-screen w-full">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header 
-            className="flex items-center justify-between gap-4 px-6 border-b border-border/50 bg-background/95 backdrop-blur-sm flex-shrink-0"
-            style={{ height: 'var(--app-header-height)' }}
-          >
-            <div className="flex items-center gap-3">
-              <SidebarTrigger className="h-6 w-6" />
-              <div>
-                <h1 className="text-base font-semibold leading-tight">Premium</h1>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Manage your Premium subscription</p>
-              </div>
-            </div>
-          </header>
+          <DashboardHeader title="Premium" subtitle="Manage your Premium subscription" showSearch={false} />
 
           <main className="flex-1 overflow-auto p-4 lg:p-6">
             <div className="max-w-4xl mx-auto space-y-6">

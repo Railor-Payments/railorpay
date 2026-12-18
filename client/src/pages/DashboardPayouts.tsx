@@ -1,4 +1,5 @@
 import { TokenLogo } from "@/components/TokenLogo";
+import { EmptyState } from "@/components/EmptyState";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -232,11 +233,13 @@ export default function DashboardPayouts() {
                 <div className="text-center py-12 text-muted-foreground">Loading payouts...</div>
               ) : payouts.length === 0 ? (
                 <Card>
-                  <CardContent className="flex flex-col items-center justify-center py-16 px-4">
-                    <ArrowDownToLine className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p className="text-lg font-semibold mb-2">No payouts yet</p>
-                    <p className="text-sm text-muted-foreground">Withdraw funds from your balance</p>
-                  </CardContent>
+                  <EmptyState
+                    icon={ArrowDownToLine}
+                    title="No payouts yet"
+                    description="Customer payments already land in your receiving address. Use payouts only to move a balance to another wallet you own."
+                    action={{ label: "Withdraw funds", onClick: () => setCreateOpen(true) }}
+                    secondary={{ label: "See balances", href: "/dashboard/treasury" }}
+                  />
                 </Card>
               ) : (
                 <Card>

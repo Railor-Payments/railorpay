@@ -573,7 +573,7 @@ export function registerAdminRoutes(app: Express) {
   app.get("/api/admin/config", requireAdmin, async (req, res) => {
     try {
       const configs = await storage.getAllGlobalConfig();
-      res.json(configs);
+      res.json(configs.filter(config => !config.key.startsWith("receiving-address:")));
     } catch (error) {
       console.error("Get config error:", error);
       res.status(500).json({ error: "Failed to get config" });
@@ -583,6 +583,7 @@ export function registerAdminRoutes(app: Express) {
   // Update config
   app.put("/api/admin/config/:key", requireAdmin, async (req, res) => {
     try {
+      if (req.params.key.startsWith("receiving-address:")) return res.sendStatus(403);
       const result = updateConfigSchema.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ error: result.error.errors[0].message });

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DashboardHeader } from "@/components/DashboardHeader";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -141,17 +142,7 @@ export default function DashboardInvites() {
       <div className="flex h-screen w-full">
         <DashboardSidebar />
         <div className="flex flex-col flex-1 overflow-hidden">
-          <header className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 border-b border-border bg-background flex-shrink-0" style={{ height: 'var(--app-header-height)' }}>
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-              <SidebarTrigger className="h-6 w-6 flex-shrink-0" />
-              <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-semibold leading-tight truncate">Refer & Earn</h1>
-              </div>
-            </div>
-            <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-              <GasPriceDisplay />
-            </div>
-          </header>
+          <DashboardHeader title="Refer & Earn" subtitle="Invite merchants and earn Premium time" showSearch={false} />
 
           <main className="flex-1 overflow-y-auto p-4 sm:p-6">
             <div className="max-w-7xl mx-auto space-y-6">

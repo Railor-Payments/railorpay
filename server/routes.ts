@@ -1,6 +1,8 @@
 import { countReferral } from "./aeoReferral.js";
 import { registerProductRoutes } from "./routes/products.js";
-import { merchants as merchantTable } from "../shared/schema.js";
+import { globalConfig, merchants as merchantTable } from "../shared/schema.js";
+import { receivingAddress, receivingKey } from "./services/receivingAddress.js";
+import { parseReceivingAddress } from "../shared/receivingAddress.js";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { registerIdentityRoutes } from "./routes/identity.js";
 import { checkoutBrandSchema, parseBrand, defaultBrand } from "../shared/checkoutBrand.js";
@@ -335,6 +337,9 @@ export async function registerRoutes(
         const workspace = challenge.linkTo;
         const linked = await db.transaction(async tx => {
           await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${normalizedAddress}))`);
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${receivingKey(workspace)}))`);
+          const [saved] = await tx.select().from(globalConfig).where(eq(globalConfig.key, receivingKey(workspace)));
+          if (saved && saved.value.toLowerCase() !== normalizedAddress) return false;
           const existing = await tx.select({id:merchantTable.id}).from(merchantTable).where(eq(merchantTable.walletAddress, normalizedAddress));
           if (existing.length) return false;
           const updated = await tx.update(merchantTable).set({walletAddress:normalizedAddress})
@@ -726,7 +731,8 @@ export async function registerRoutes(
       merchant: merchant ? {
         id: merchant.id,
         name: merchant.name,
-        walletAddress: merchant.walletAddress
+        walletAddress: merchant.walletAddress,
+        receivingAddress: await receivingAddress(merchant)
       } : null,
     });
   });
@@ -739,7 +745,31 @@ export async function registerRoutes(
     const merchant = await storage.getMerchant(req.session.merchantId);
     if(!merchant)return res.status(404).json({error:"Merchant not found"});
     const {apiKey,webhookSecret,...workspace}=merchant;
-    res.json(workspace);
+    res.json({...workspace, receivingAddress: await receivingAddress(merchant)});
+  });
+
+  app.post("/api/merchant/receiving-address", requireAuth, requireMerchant, async (req, res) => {
+    const address = parseReceivingAddress(req.body?.address);
+    if (!req.is("application/json") || !address || req.body.confirmed !== true) {
+      return res.status(400).json({error:"Confirm a valid, non-zero EVM address."});
+    }
+    const workspace = req.session.merchantId!;
+    const key = receivingKey(workspace);
+    try {
+      const saved = await db.transaction(async tx => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+        const [owner] = await tx.select({id:merchantTable.id}).from(merchantTable).where(and(
+          eq(merchantTable.id, workspace), eq(merchantTable.userId, req.session.userId!), isNull(merchantTable.walletAddress)
+        ));
+        if (!owner) return false;
+        const rows = await tx.insert(globalConfig).values({key, value: address}).onConflictDoNothing().returning({id:globalConfig.id});
+        return rows.length === 1;
+      });
+      if (!saved) return res.status(409).json({error:"A receiving address is already set or the workspace is unavailable. Refresh to check."});
+      return res.status(201).json({receivingAddress:address});
+    } catch {
+      return res.status(503).json({error:"Could not save the address. Please try again."});
+    }
   });
 
   // Get merchant by wallet address (public endpoint for QR payments)
@@ -1074,8 +1104,13 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Merchant profile not found" });
       }
 
-      // Get merchant by wallet address
+      // A manually supplied destination cannot borrow another merchant's profile.
       const merchant = await storage.getMerchantByWalletAddress(normalizedWallet);
+      if (req.query.qr) {
+        const id = z.string().uuid().safeParse(req.query.qr);
+        const code = id.success ? await storage.getQRCode(id.data) : null;
+        if (!code || code.merchantId !== merchant?.id) return res.status(404).json({error:"Merchant profile not found"});
+      }
       if (!merchant) {
         return res.status(404).json({ error: "Merchant not found" });
       }
@@ -1531,8 +1566,8 @@ export async function registerRoutes(
     if (payment.merchantWallet) {
       try {
         // Normalize wallet address to lowercase for lookup
-        const normalizedWallet = (payment.paymentChainId === 101 || payment.paymentChainId === 103 ? (await storage.getMerchant(payment.merchantId))?.walletAddress || "" : payment.merchantWallet).toLowerCase();
-        merchantProfile = await storage.getMerchantProfile(normalizedWallet);
+        const normalizedWallet = (await storage.getMerchant(payment.merchantId))?.walletAddress?.toLowerCase();
+        if (normalizedWallet) merchantProfile = await storage.getMerchantProfile(normalizedWallet);
         if (merchantProfile) {
           console.log(`Found merchant profile for ${normalizedWallet}:`, merchantProfile.businessName);
         } else {
@@ -1619,7 +1654,8 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Merchant not found" });
       }
 
-      if (!merchant.walletAddress) {
+      const recipient = await receivingAddress(merchant);
+      if (!recipient) {
         return res.status(400).json({ error: "Merchant wallet address not set. Please configure your wallet address in settings." });
       }
 
@@ -1652,7 +1688,7 @@ export async function registerRoutes(
         estimatedFees,
         description,
         customerEmail,
-        merchantWallet: paymentChainId === 101 || paymentChainId === 103 ? data.solanaWallet || "" : merchant.walletAddress,
+        merchantWallet: paymentChainId === 101 || paymentChainId === 103 ? data.solanaWallet || "" : recipient,
         expiresInMinutes,
         isTest: isTest !== undefined ? isTest : true, // Default to test mode only if not provided
         gasSponsored: gasSponsored || false,
