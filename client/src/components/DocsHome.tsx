@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, Code2, Copy, Home, Search, Sparkles, Webhook, X } from "lucide-react";
+import { ArrowRight, BookOpen, Code2, Copy, Home, LayoutDashboard, Search, Sparkles, Webhook, X } from "lucide-react";
+import { AI_SETUP_PROMPT } from "@/lib/aiSetupPrompt";
 import { ArcAskBar } from "./ArcAskBar";
 import { PaymentArt, examples } from "./PaymentArt";
 import "./docs-home.css";
@@ -21,6 +22,7 @@ export function DocsHeader({home,section,active}:{home:boolean;section?:string;a
       <nav aria-label="Developer resources">
         <a href="#home" aria-current={home?"page":undefined}><Home/> Home</a>
         <a href="#introduction" aria-current={section==="Getting started"?"page":undefined}><BookOpen/> Quickstart</a>
+        <a href="#account-setup" aria-current={section==="Using Railor Pay"?"page":undefined}><LayoutDashboard/> Guides</a>
         <a href="#payments" aria-current={section==="Payments API"?"page":undefined}><Code2/> Payments API</a>
         <a href="#webhooks" aria-current={section==="Webhooks and fulfillment"?"page":undefined}><Webhook/> Webhooks</a>
         <a href="#error-codes" aria-current={active==="error-codes"?"page":undefined}>Error codes</a>
@@ -29,6 +31,15 @@ export function DocsHeader({home,section,active}:{home:boolean;section?:string;a
     </div>
   </header>;
 }
+
+const manual = [
+  ["account-setup","Set up your account","Sign in, add a receiving address, go live.","getting-started"],
+  ["payment-links-guide","Payment links","Create a checkout and share it anywhere.","links"],
+  ["invoices-guide","Invoices","Bill a client with a Pay button.","invoice-page"],
+  ["checkout-guide","Your checkout","What your customer sees and pays.","checkout"],
+  ["transactions-guide","Payments and refunds","Track every payment and refund one.","transactions"],
+  ["notifications-guide","Alerts","Know what needs attention.","bell"],
+];
 
 type Props = {
   entries: { id: string; title: string; keywords: string }[];
@@ -81,6 +92,22 @@ export function DocsHome({entries,copy,label}:Props) {
       </div>
     </section>
     <div className="dev-width">
+      <section className="dev-prompt" aria-labelledby="dev-prompt-title">
+        <div>
+          <span><Sparkles size={15}/> Fastest setup</span>
+          <h2 id="dev-prompt-title">Add Railor Pay with one prompt</h2>
+          <p>Paste it into Claude Code, Cursor, Codex or ChatGPT inside your project. It installs the SDK, adds checkout and a verified webhook, and asks you to put your key in <code>.env</code>.</p>
+        </div>
+        <div>
+          <button onClick={()=>copy(AI_SETUP_PROMPT,"ai-setup")}><Copy size={16}/><span aria-live="polite">{label("ai-setup","Copy setup prompt")}</span></button>
+          <a href="#ai-setup">Read the prompt <ArrowRight size={14}/></a>
+        </div>
+      </section>
+      <h2>Run your business</h2>
+      <p>Step-by-step guides for the dashboard, with example screens.</p>
+      <div className="dev-manual">{manual.map(([id,title,copyText,shot])=>
+        <a key={id} href={"#"+id}><img src={"/docs/screens/"+shot+".webp"} alt="" loading="lazy"/><b>{title} <ArrowRight size={14}/></b><small>{copyText}</small></a>
+      )}</div>
       <h2>Start an integration</h2>
       <p>Open a guide or copy a prompt for your coding assistant.</p>
       <div className="dev-guides">{examples.filter(e=>e.kind!=="qr").map(item=>

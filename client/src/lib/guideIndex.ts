@@ -29,6 +29,6 @@ export function publishGuides(source: string) {
   }
   return {
     "llms.txt": index.join("\n"),
-    "llms-full.txt": source.replace(/\]\(#/g, "](" + base).replace(/ \{#[\w-]+\}/g, ""),
+    "llms-full.txt": source.replace(/\]\(#/g, "](" + base).replace(/\]\(\//g, "](https://pay.railor.xyz/").replace(/ \{#[\w-]+\}/g, ""),
   };
 }

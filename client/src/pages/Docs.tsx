@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Copy, Search } from "lucide-react";
 import { DocsHeader, DocsHome } from "@/components/DocsHome";
 import { Footer } from "@/components/Footer";
 import { ArcAskBar } from "@/components/ArcAskBar";
+import { DocScreen } from "@/components/DocScreen";
 import { parseGuides } from "@/lib/guideIndex";
 import source from "@/lib/pay-guides.md?raw";
 import "./docs.css";
@@ -43,7 +44,8 @@ export default function Docs() {
   }, []);
   const [runtime, setRuntime] = useState("Node.js");
   const quickstart = active === "introduction";
-  const reader = guide && ["Getting started", "Payments API"].includes(guide.section);
+  const manual = guide?.section === "Using Railor Pay";
+  const reader = guide && ["Getting started", "Using Railor Pay", "Payments API"].includes(guide.section);
   const endpoint = reader && guide.body.match(/^`(GET|POST) ([^`]+)`/);
   const samples = endpoint && wide ? Array.from(guide.body.matchAll(/^```(\w+)\n([\s\S]*?)\n```/gm)) : [];
   const prose = samples.reduce((body, sample) => body.replace(sample[0], ""), guide?.body ?? "");
@@ -134,12 +136,14 @@ export default function Docs() {
               const intro = hasSdk ? text.slice(0,text.indexOf("**Node.js**")) : "";
               const example = hasSdk ? (runtime === "Node.js" ? text.slice(text.indexOf("**Node.js**"),text.indexOf("**Python**")) : text.slice(text.indexOf("**Python**"))) : text;
               return <section key={i} id={"chapter-"+i} className={reader ? "reader-part" : undefined}>
-              {i>0 && <h2>{quickstart && <span>{i}</span>}{heading}</h2>}
+              {i>0 && <h2>{(quickstart || manual) && <span>{i}</span>}{heading}</h2>}
               {hasSdk && <><p>{intro}</p><div className="sdk-switch" role="group" aria-label="Choose SDK">
                 {["Node.js","Python"].map(lang => <button key={lang} aria-pressed={runtime===lang} onClick={()=>setRuntime(lang)}>{lang}</button>)}
               </div></>}
               <Markdown components={{
               h4: ({children}) => <h2>{children}</h2>,
+              img: ({src, alt, title}) => src ? <DocScreen src={src} alt={alt ?? ""} label={title ?? undefined}/> : null,
+              p: ({children, node}) => node?.children.length === 1 && (node.children[0] as {tagName?: string}).tagName === "img" ? <>{children}</> : <p>{children}</p>,
               pre: ({children}) => <div className="guide-code">{children}</div>,
               code: ({className, children, node}) => {
                 if (!className) return <code>{children}</code>;

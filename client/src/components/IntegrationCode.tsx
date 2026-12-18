@@ -37,8 +37,8 @@ export function IntegrationCode() {
       try { await navigator.clipboard.writeText(examples[language]); setCopied("Copied"); }
       catch { setCopied("Select the code to copy"); }
     }} className="pay-code-copy" aria-label="Copy code">{copied === "Copied" ? <Check size={15}/> : <Copy size={15}/>} {copied==="Copied"?"Copied":"Copy"}</button>
-    {language !== "cURL" && <div className="sdk-install"><span>Install once</span><code>{language==="Python"?"pip install ./railorpay-0.5.0-py3-none-any.whl":"npm install ./railorpay-0.5.0.tgz"}</code></div>}
+    {language !== "cURL" && <div className="sdk-install"><span>Install once</span><code>{language==="Python"?"pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl":"npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz"}</code></div>}
     <pre tabIndex={0} aria-label={language + " checkout example"}><code key={language}>{examples[language].split("\n").map((line, i) => <span style={{display:"block",width:"fit-content"}} className={line.includes("checkout(") ? "sdk-call" : ""} key={i}>{line}</span>)}</code></pre>
-    <div className="pay-code-footer">{language === "cURL" ? <Link href="/docs">API reference</Link> : <a download href={language==="Python"?"/sdk/railorpay-0.5.0-py3-none-any.whl":"/sdk/railorpay-0.5.0.tgz"}>Download {language} SDK ↓</a>}<span role="status">{copied}</span></div>
+    <div className="pay-code-footer">{language === "cURL" ? <Link href="/docs">API reference</Link> : <a download href={language==="Python"?"/sdk/railorpay-0.5.0-py3-none-any.whl":"/sdk/railorpay-0.5.1.tgz"}>Download {language} SDK ↓</a>}<span role="status">{copied}</span></div>
   </div>;
 }

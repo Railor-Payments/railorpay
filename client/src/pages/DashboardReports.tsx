@@ -102,8 +102,10 @@ export default function DashboardReports() {
   });
 
   // Calculate success rate
-  const successRate = filteredPayments.length > 0
-    ? (confirmedPayments.length / filteredPayments.length) * 100
+  // Only finished payments count: open links and transfers still in flight are neither a success nor a failure yet.
+  const finishedPayments = filteredPayments.filter((p) => p.status !== "created" && p.status !== "pending");
+  const successRate = finishedPayments.length > 0
+    ? (finishedPayments.filter((p) => p.status === "confirmed" || p.status === "refunded").length / finishedPayments.length) * 100
     : 0;
 
   // Total volume

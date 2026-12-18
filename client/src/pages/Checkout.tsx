@@ -412,7 +412,6 @@ function CheckoutContent({ id }: { id: string }) {
     <button type="button" className="checkout-action" onClick={() => void paymentQuery.refetch()}>Try again</button></Information>;
 
   const savedAmounts = amountsForReceipt(payment);
-  const fee = payment.platformFeeInfo ?? savedAmounts;
   const displayName = payment.merchantProfile?.businessName || shortAddress(payment.merchantWallet) || "Merchant";
   const total = payment.totalAmount ?? savedAmounts?.totalAmount ?? payment.amount;
   const merchantFeeAmount = payment.merchantFeeAmount ?? savedAmounts?.merchantFeeAmount;
@@ -443,11 +442,9 @@ function CheckoutContent({ id }: { id: string }) {
       </li>)}</ul>}
       {details.items.length === 0 && details.images.length > 0 && <div className="checkout-images">{details.images.slice(0, 8).map((url, index) => <img src={url} alt="" key={index} width="56" height="56" loading="lazy" />)}</div>}
       <dl className="checkout-totals">
-        <div><dt>Subtotal</dt><dd>{money(payment.amount, payment.currency)}</dd></div>
-        {merchantFeeAmount && Number(merchantFeeAmount) > 0 && <div><dt>Merchant surcharge</dt><dd>{money(merchantFeeAmount, payment.currency)}</dd></div>}
-        {fee && <>
-          <div><dt>{brand ? "Processing fee" : "Railor Pay fee"}{payment.platformFeeInfo && ` · ${payment.platformFeeInfo.rate}%`}</dt><dd>{money(fee.feeAmount, payment.currency)}</dd></div>
-          <div><dt>Merchant receives</dt><dd>{money(fee.netMerchantAmount, payment.currency)}</dd></div>
+        {merchantFeeAmount && Number(merchantFeeAmount) > 0 && <>
+          <div><dt>Subtotal</dt><dd>{money(payment.amount, payment.currency)}</dd></div>
+          <div><dt>Surcharge</dt><dd>{money(merchantFeeAmount, payment.currency)}</dd></div>
         </>}
         <div><dt>{confirmed ? "Paid" : "You pay"}</dt><dd>{money(total, payment.currency)}</dd></div>
       </dl>

@@ -1,11 +1,12 @@
 {
   "name": "railorpay",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Official Railor Pay JavaScript SDK for accepting stablecoin payments",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "index.mjs"
   ],
   "license": "MIT",
   "keywords": [
@@ -19,7 +20,6 @@
     "blockchain"
   ],
   "homepage": "https://pay.railor.xyz",
-
   "scripts": {
     "build": "tsc",
     "prepublishOnly": "npm run build"
@@ -27,8 +27,15 @@
   "devDependencies": {
     "typescript": "^5.0.0"
   },
-
   "engines": {
     "node": ">=18.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
   }
 }

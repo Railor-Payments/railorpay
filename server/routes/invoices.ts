@@ -10,6 +10,11 @@ import { eq, and } from "drizzle-orm";
 import { storage } from "../storage.js";
 import { getExplorerLink } from "../services/arcService.js";
 
+export const INVOICE_CHECKOUT_MINUTES = 30 * 24 * 60;
+const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c]!);
+const openCheckout = (status?: string, expiresAt?: Date | null) =>
+  (status === "created" || status === "pending") && (!expiresAt || new Date(expiresAt) > new Date());
+
 export function registerInvoiceRoutes(app: Express) {
   // Helper: Get invoice by payment ID
   app.get("/api/invoices/by-payment/:paymentId", async (req, res) => {
@@ -76,10 +81,7 @@ export function registerInvoiceRoutes(app: Express) {
         payment = await storage.getPayment(invoice.paymentId);
       }
 
-      // Calculate platform fee (if available)
-      const platformFee = payment?.platformFee ? parseFloat(payment.platformFee) : 0;
       const grossAmount = parseFloat(invoice.amount);
-      const netAmount = payment?.netMerchantAmount ? parseFloat(payment.netMerchantAmount) : grossAmount - platformFee;
 
       const html = `
 <!DOCTYPE html>
@@ -87,7 +89,7 @@ export function registerInvoiceRoutes(app: Express) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Invoice ${invoice.invoiceNumber}</title>
+  <title>Invoice ${esc(invoice.invoiceNumber)}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -206,6 +208,11 @@ export function registerInvoiceRoutes(app: Express) {
     .status.sent { background: #d1ecf1; color: #0c5460; }
     .status.failed { background: #f8d7da; color: #721c24; }
     .status.overdue { background: #f8d7da; color: #721c24; }
+    .pay { margin-top: 28px; text-align: center; }
+    .pay button { width: 100%; max-width: 360px; border: 0; border-radius: 10px; background: #5a0124; color: #fff; font-family: inherit; font-weight: 600; font-size: 16px; padding: 16px; cursor: pointer; }
+    .pay button:hover { background: #730530; }
+    .pay p { margin-top: 10px; color: #666; font-size: 13px; }
+    @media print { .pay { display: none; } }
     .footer {
       margin-top: 40px;
       padding-top: 20px;
@@ -237,28 +244,28 @@ export function registerInvoiceRoutes(app: Express) {
   <div class="invoice-container">
     <div class="header">
       <div class="merchant-info">
-        <h1>${merchantProfile?.businessName || merchant?.name || "Merchant"}</h1>
-        ${merchantProfile?.addressLine1 ? `<p>${merchantProfile.addressLine1}</p>` : ""}
-        ${merchantProfile?.city && merchantProfile?.state ? `<p>${merchantProfile.city}, ${merchantProfile.state} ${merchantProfile.postalCode || ""}</p>` : ""}
+        <h1>${esc(merchantProfile?.businessName || merchant?.name || "Merchant")}</h1>
+        ${merchantProfile?.addressLine1 ? `<p>${esc(merchantProfile.addressLine1)}</p>` : ""}
+        ${merchantProfile?.city && merchantProfile?.state ? `<p>${esc(merchantProfile.city)}, ${esc(merchantProfile.state)} ${esc(merchantProfile.postalCode)}</p>` : ""}
       </div>
       <div class="invoice-number">
         <h2>Invoice</h2>
-        <div class="number">${invoice.invoiceNumber}</div>
-        <div class="status ${invoice.status}">${invoice.status}</div>
+        <div class="number">${esc(invoice.invoiceNumber)}</div>
+        <div class="status ${esc(invoice.status)}">${esc(invoice.status)}</div>
       </div>
     </div>
 
     <div class="details">
       <div class="detail-section">
         <h3>Bill To</h3>
-        ${invoice.customerName ? `<p><strong>${invoice.customerName}</strong></p>` : ""}
-        <p>${invoice.customerEmail}</p>
+        ${invoice.customerName ? `<p><strong>${esc(invoice.customerName)}</strong></p>` : ""}
+        <p>${esc(invoice.customerEmail)}</p>
       </div>
       <div class="detail-section">
         <h3>Invoice Details</h3>
         <p><strong>Date:</strong> ${new Date(invoice.createdAt).toLocaleDateString()}</p>
         ${invoice.dueDate ? `<p><strong>Due Date:</strong> ${new Date(invoice.dueDate).toLocaleDateString()}</p>` : ""}
-        ${payment?.txHash ? `<p class="tx-hash"><strong>Transaction:</strong> <a href="${getExplorerLink(payment.txHash)}" target="_blank">${payment.txHash}</a></p>` : ""}
+        ${payment?.txHash ? `<p class="tx-hash"><strong>Transaction:</strong> <a href="${esc(getExplorerLink(payment.txHash, payment.isTest, payment.paymentChainId))}" target="_blank" rel="noopener">${esc(payment.txHash)}</a></p>` : ""}
       </div>
     </div>
 
@@ -272,35 +279,25 @@ export function registerInvoiceRoutes(app: Express) {
         </thead>
         <tbody>
           <tr>
-            <td>${invoice.description || "Payment"}</td>
-            <td class="text-right">${grossAmount.toFixed(2)} ${invoice.currency}</td>
+            <td>${esc(invoice.description || "Payment")}</td>
+            <td class="text-right">${grossAmount.toFixed(2)} ${esc(invoice.currency)}</td>
           </tr>
-          ${platformFee > 0 ? `
-          <tr>
-            <td>Platform Fee</td>
-            <td class="text-right">-${platformFee.toFixed(2)} ${invoice.currency}</td>
-          </tr>
-          ` : ""}
         </tbody>
       </table>
     </div>
 
     <div class="total-section">
-      ${platformFee > 0 ? `
-      <div class="total-row">
-        <span>Subtotal:</span>
-        <span>${grossAmount.toFixed(2)} ${invoice.currency}</span>
-      </div>
-      <div class="total-row">
-        <span>Platform Fee:</span>
-        <span>-${platformFee.toFixed(2)} ${invoice.currency}</span>
-      </div>
-      ` : ""}
       <div class="total-row total">
-        <span>Total:</span>
-        <span>${(platformFee > 0 ? netAmount : grossAmount).toFixed(2)} ${invoice.currency}</span>
+        <span>Total due:</span>
+        <span>${grossAmount.toFixed(2)} ${esc(invoice.currency)}</span>
       </div>
     </div>
+
+    ${invoice.status !== "paid" && invoice.status !== "cancelled" ? `
+    <form class="pay" method="post" action="/invoice/${esc(invoice.id)}/pay">
+      <button type="submit">Pay ${grossAmount.toFixed(2)} ${esc(invoice.currency)}</button>
+      <p>Opens Railor Pay checkout. ${payment?.isTest === false ? "" : "Test invoice · Arc Testnet, no real money moves."}</p>
+    </form>` : ""}
 
     <div class="footer">
       <p>This invoice was generated by Railor Pay</p>
@@ -316,6 +313,38 @@ export function registerInvoiceRoutes(app: Express) {
     } catch (error) {
       console.error("Invoice detail error:", error);
       res.status(500).send("Error loading invoice");
+    }
+  });
+
+  // Buyer pays an invoice: reuse its open checkout, or open a fresh one in the same mode.
+  app.post("/invoice/:id/pay", async (req, res) => {
+    try {
+      const [invoice] = await requireDb().select().from(invoices).where(eq(invoices.id, req.params.id)).limit(1);
+      if (!invoice) return res.status(404).send("Invoice not found");
+      if (invoice.status === "paid" || invoice.status === "cancelled") return res.redirect(303, `/invoice/${invoice.id}`);
+      const previous = invoice.paymentId ? await storage.getPayment(invoice.paymentId) : undefined;
+      if (previous && openCheckout(previous.status, previous.expiresAt)) return res.redirect(303, `/pay/${previous.id}`);
+      if (!previous) {
+        return res.status(409).type("text/plain").send("This invoice has no checkout. Ask the merchant to send a new invoice.");
+      }
+      const { createPayment } = await import("../services/paymentService.js");
+      const payment = await createPayment({
+        merchantId: invoice.merchantId,
+        amount: invoice.amount,
+        currency: previous.currency,
+        settlementCurrency: previous.settlementCurrency,
+        paymentChainId: previous.paymentChainId ?? undefined,
+        description: previous.description ?? undefined,
+        customerEmail: invoice.customerEmail,
+        merchantWallet: previous.merchantWallet ?? "",
+        expiresInMinutes: INVOICE_CHECKOUT_MINUTES,
+        isTest: previous.isTest,
+      });
+      await storage.updateInvoice(invoice.id, { paymentId: payment.id });
+      res.redirect(303, `/pay/${payment.id}`);
+    } catch (error) {
+      console.error("Invoice pay error:", error);
+      res.status(500).type("text/plain").send("Could not open checkout. Please try again.");
     }
   });
 

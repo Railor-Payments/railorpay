@@ -260,39 +260,29 @@ export function PaymentProofRecord({ payment }: PaymentProofRecordProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileCheck className="w-5 h-5 text-muted-foreground" />
-          On-chain Receipt
-        </CardTitle>
-        <CardDescription>Record payment proof on-chain</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Record this payment as an on-chain verified receipt. This creates a permanent, tamper-proof record on the blockchain.
-        </p>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <FileCheck className="w-4 h-4 text-muted-foreground" />
+            On-chain receipt <span className="text-xs font-normal text-muted-foreground">Optional</span>
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            {isConnected ? "Store a permanent proof of this payment on-chain." : "Connect your wallet to store a permanent proof of this payment on-chain."}
+          </p>
+        </div>
         <Button
+          variant="outline"
+          size="sm"
           onClick={handleRecordProof}
           disabled={!isConnected || isRecording || isConfirming || generateHashMutation.isPending}
-          className="w-full"
         >
           {isRecording || isConfirming || generateHashMutation.isPending ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               {generateHashMutation.isPending ? "Preparing..." : isRecording ? "Recording..." : "Confirming..."}
             </>
-          ) : (
-            <>
-              <FileCheck className="w-4 h-4 mr-2" />
-              Record On-chain Receipt
-            </>
-          )}
+          ) : "Record receipt"}
         </Button>
-        {!isConnected && (
-          <p className="text-xs text-muted-foreground text-center">
-            Connect your wallet to record proof
-          </p>
-        )}
       </CardContent>
     </Card>
   );

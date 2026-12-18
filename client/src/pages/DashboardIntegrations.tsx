@@ -84,7 +84,7 @@ export default function DashboardIntegrations() {
                     {/* Code Block - Secondary */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-muted-foreground"><a href="/sdk/railorpay-0.5.0.tgz" download>Download Node.js SDK ↓</a></span>
+                        <span className="text-xs font-medium text-muted-foreground"><a href="/sdk/railorpay-0.5.1.tgz" download>Download Node.js SDK ↓</a></span>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -168,7 +168,7 @@ export default function DashboardIntegrations() {
                           </div>
                           <div className="bg-[#f8fafc] border border-[#e4e7ec] rounded-[10px] p-3.5">
                             <pre className="text-[13px] font-mono leading-relaxed overflow-x-auto">
-                              <code className="text-foreground">{`npm install ./railorpay-0.5.0.tgz\n\n${quickstart.JavaScript}`}</code>
+                              <code className="text-foreground">{`npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz\n\n${quickstart.JavaScript}`}</code>
                             </pre>
                           </div>
                         </div>
@@ -189,7 +189,7 @@ export default function DashboardIntegrations() {
                           </div>
                           <div className="bg-[#f8fafc] border border-[#e4e7ec] rounded-[10px] p-3.5">
                             <pre className="text-[13px] font-mono leading-relaxed overflow-x-auto">
-                              <code className="text-foreground">{`pip install ./railorpay-0.5.0-py3-none-any.whl\n\n${quickstart.Python}`}</code>
+                              <code className="text-foreground">{`pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl\n\n${quickstart.Python}`}</code>
                             </pre>
                           </div>
                         </div>

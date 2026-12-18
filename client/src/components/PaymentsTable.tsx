@@ -39,21 +39,21 @@ interface PaymentsTableProps {
 
 // Status labels mapping (theme-independent)
 const statusLabels: Record<string, string> = {
-  created: "Pending",
+  created: "Open",
   pending: "Pending",
   confirmed: "Success",
   failed: "Failed",
   refunded: "Refunded",
-  expired: "Failed",
+  expired: "Expired",
 };
 
 // Status type mapping for semantic classes
-const statusTypes: Record<string, "success" | "failed" | "error" | "pending"> = {
+const statusTypes: Record<string, "success" | "failed" | "error" | "pending" | "muted"> = {
   created: "pending",
   pending: "pending",
   confirmed: "success",
   failed: "failed",
-  expired: "failed",
+  expired: "muted",
   refunded: "pending",
 };
 
@@ -189,11 +189,12 @@ export const PaymentsTable = memo(function PaymentsTable({ hideHeading, payments
                           pending: { bg: '#854d0e', text: '#fde047', border: 'rgba(253, 224, 71, 0.5)' },
                           failed: { bg: '#b91c1c', text: '#fca5a5', border: 'rgba(252, 165, 165, 0.6)' },
                           error: { bg: '#b91c1c', text: '#fca5a5', border: 'rgba(252, 165, 165, 0.6)' },
+                          muted: { bg: '#e7e5e4', text: '#57534e', border: '#d6d3d1' },
                         };
                         const statusType = statusTypes[payment.status] || 'pending';
                         const colors = statusStyles[statusType];
 
-                        if (payment.status === "failed" || payment.status === "expired") {
+                        if (payment.status === "failed") {
                           return (
                             <span
                               className="inline-flex items-center whitespace-nowrap text-[10px] h-6 px-2.5 font-medium border rounded-full cursor-pointer"
@@ -207,7 +208,7 @@ export const PaymentsTable = memo(function PaymentsTable({ hideHeading, payments
                                 setLocation(`/dashboard/payments/${payment.id}`);
                               }}
                             >
-                              failed (click to know more)
+                              Failed · details
                             </span>
                           );
                         }

@@ -46,7 +46,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Link2, Copy, ExternalLink, Loader2, Share2, Twitter, Image as ImageIcon, X, Upload } from "lucide-react";
+import { Plus, Link2, Copy, Code2, ExternalLink, Loader2, Share2, Twitter, Image as ImageIcon, X, Upload } from "lucide-react";
 import { useMerchantPremium } from "@/hooks/useMerchantPremium";
 import { useAdmin } from "@/hooks/useAdmin";
 import { SiInstagram, SiDiscord, SiFacebook } from "react-icons/si";
@@ -82,6 +82,16 @@ const createPaymentLinkSchema = z.object({
 });
 
 type CreatePaymentLinkFormData = z.infer<typeof createPaymentLinkSchema>;
+
+const linkStatus: Record<string, [string, string]> = {
+  created: ["Open", "border-sky-200 bg-sky-50 text-sky-800"],
+  pending: ["Awaiting transfer", "border-amber-200 bg-amber-50 text-amber-800"],
+  confirmed: ["Paid", "border-emerald-200 bg-emerald-50 text-emerald-800"],
+  failed: ["Failed", "border-red-200 bg-red-50 text-red-700"],
+  expired: ["Expired", "border-stone-200 bg-stone-100 text-stone-600"],
+  refunded: ["Refunded", "border-violet-200 bg-violet-50 text-violet-800"],
+};
+const isOpenLink = (status: string) => status === "created" || status === "pending";
 
 export default function DashboardPaymentLinks() {
   const { testMode } = useTestMode();
@@ -285,6 +295,14 @@ export default function DashboardPaymentLinks() {
       title: "Copied",
       description: "Payment link copied to clipboard",
     });
+  };
+
+  // Pay button for any website: a plain link, so it needs no script and works in site builders.
+  const copyEmbedButton = (payment: Payment) => {
+    const label = `Pay ${parseFloat(payment.amount)} ${payment.currency}`;
+    const html = `<a href="${getPaymentLink(payment.id)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#5a0124;color:#fff;font:600 15px/1.2 system-ui,sans-serif;text-decoration:none">${label}</a>`;
+    navigator.clipboard.writeText(html);
+    toast({ title: "Pay button copied", description: "Paste the HTML into your website, Notion embed or site builder." });
   };
 
   const getPaymentLink = (paymentId: string) => {
@@ -685,27 +703,12 @@ export default function DashboardPaymentLinks() {
                               </TableCell>
                               <TableCell>{payment.description || "no description"}</TableCell>
                               <TableCell>
-                                <Badge
-                                  className={
-                                    payment.status === "confirmed"
-                                      ? "bg-green-500 text-white border-transparent"
-                                      : payment.status === "expired"
-                                      ? "bg-red-500 text-white border-transparent"
-                                      : undefined
-                                  }
-                                  variant={
-                                    payment.status === "confirmed" || payment.status === "expired"
-                                      ? "outline"
-                                      : payment.status === "failed"
-                                      ? "destructive"
-                                      : "secondary"
-                                  }
-                                >
-                                  {payment.status}
+                                <Badge variant="outline" className={linkStatus[payment.status]?.[1] ?? ""}>
+                                  {linkStatus[payment.status]?.[0] ?? payment.status}
                                 </Badge>
                               </TableCell>
                               <TableCell>
-                                <Button
+                                {isOpenLink(payment.status) ? <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => copyPaymentLink(payment.id)}
@@ -713,13 +716,15 @@ export default function DashboardPaymentLinks() {
                                 >
                                   <Link2 className="w-4 h-4" />
                                   Copy link
-                                </Button>
+                                </Button> : <Button variant="ghost" size="sm" onClick={() => setLocation(`/dashboard/payments/${payment.id}`)}>
+                                  View payment
+                                </Button>}
                               </TableCell>
                               <TableCell className="text-muted-foreground">
                                 {new Date(payment.createdAt).toLocaleDateString()}
                               </TableCell>
                               <TableCell>
-                                <DropdownMenu>
+                                {isOpenLink(payment.status) ? <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
                                     <Button
                                       variant="ghost"
@@ -731,6 +736,10 @@ export default function DashboardPaymentLinks() {
                                     </Button>
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onClick={() => copyEmbedButton(payment)}>
+                                      <Code2 className="w-4 h-4 mr-2" />
+                                      Copy pay button (HTML)
+                                    </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => shareToTwitter(payment)}>
                                       <Twitter className="w-4 h-4 mr-2" />
                                       Share on Twitter
@@ -748,7 +757,7 @@ export default function DashboardPaymentLinks() {
                                       Share on Facebook
                                     </DropdownMenuItem>
                                   </DropdownMenuContent>
-                                </DropdownMenu>
+                                </DropdownMenu> : <span className="text-xs text-muted-foreground">Closed</span>}
                               </TableCell>
                             </TableRow>
                           ))}

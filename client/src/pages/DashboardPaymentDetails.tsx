@@ -1,6 +1,7 @@
 import { TokenLogo } from "@/components/TokenLogo";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { useParams } from "wouter";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
@@ -37,7 +38,9 @@ export default function DashboardPaymentDetails() {
     enabled: !!id,
   });
 
-  const { data: refunds = [] } = useQuery<Refund[]>({
+  const [refundError, setRefundError] = useState("");
+  const [refundTx, setRefundTx] = useState<Record<string, string>>({});
+  const { data: refunds = [], refetch: refetchRefunds } = useQuery<Refund[]>({
     queryKey: [`/api/payments/${id}/refunds`],
     enabled: !!id,
   });
@@ -48,7 +51,20 @@ export default function DashboardPaymentDetails() {
     },
     onSuccess: () => {
       refetch();
+      void refetchRefunds();
+      setRefundError("");
     },
+    onError: (error: Error) => setRefundError(error.message.replace(/^\d+:\s*/, "")),
+  });
+  const completeRefund = useMutation({
+    mutationFn: async ({ refundId, txHash }: { refundId: string; txHash: string }) =>
+      apiRequest("POST", `/api/refunds/${refundId}/complete`, { txHash: txHash.trim() }),
+    onSuccess: () => {
+      refetch();
+      void refetchRefunds();
+      setRefundError("");
+    },
+    onError: (error: Error) => setRefundError(error.message.replace(/^\d+:\s*/, "")),
   });
 
   if (isLoading) {
@@ -98,7 +114,7 @@ export default function DashboardPaymentDetails() {
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <CardTitle>Payment Information</CardTitle>
+                    <CardTitle>Payment</CardTitle>
                     {getStatusBadge(payment.status)}
                   </div>
                 </CardHeader>
@@ -114,8 +130,8 @@ export default function DashboardPaymentDetails() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Status</p>
-                      <p className="text-lg">{payment.status}</p>
+                      <p className="text-sm text-muted-foreground">Customer</p>
+                      <p className="text-lg truncate">{payment.customerEmail || "Not given"}</p>
                       {(payment.status === "failed" || payment.status === "expired") && (() => {
                         let failureReason = null;
                         try {
@@ -134,23 +150,35 @@ export default function DashboardPaymentDetails() {
                         ) : null;
                       })()}
                     </div>
+                    {payment.platformFee && payment.netMerchantAmount && (
+                      <div className="col-span-2 grid grid-cols-2 gap-4 rounded-lg bg-muted/50 p-3">
+                        <div>
+                          <p className="text-sm text-muted-foreground">Railor Pay fee</p>
+                          <p className="text-sm">{parseFloat(payment.platformFee).toLocaleString("en-US", { minimumFractionDigits: 2 })} {payment.currency}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-muted-foreground">You receive</p>
+                          <p className="text-sm font-semibold">{parseFloat(payment.netMerchantAmount).toLocaleString("en-US", { minimumFractionDigits: 2 })} {payment.currency}</p>
+                        </div>
+                      </div>
+                    )}
                     {payment.payerWallet && (
                       <div>
-                        <p className="text-sm text-muted-foreground">Payer Wallet</p>
-                        <p className="text-sm font-mono">{payment.payerWallet}</p>
+                        <p className="text-sm text-muted-foreground">Paid from</p>
+                        <p className="text-sm font-mono break-all">{payment.payerWallet}</p>
                       </div>
                     )}
                     {payment.merchantWallet && (
                       <div>
-                        <p className="text-sm text-muted-foreground">Merchant Wallet</p>
-                        <p className="text-sm font-mono">{payment.merchantWallet}</p>
+                        <p className="text-sm text-muted-foreground">Paid to</p>
+                        <p className="text-sm font-mono break-all">{payment.merchantWallet}</p>
                       </div>
                     )}
                     {payment.txHash && (
                       <div className="col-span-2">
-                        <p className="text-sm text-muted-foreground mb-2">Transaction Hash</p>
+                        <p className="text-sm text-muted-foreground mb-2">Transaction</p>
                         <div className="flex items-center gap-2">
-                          <p className="text-sm font-mono">{payment.txHash}</p>
+                          <p className="text-sm font-mono break-all">{payment.txHash}</p>
                           <a
                             href={getExplorerLink(payment.txHash)}
                             target="_blank"
@@ -176,7 +204,7 @@ export default function DashboardPaymentDetails() {
                     </div>
                     {payment.settlementTime && (
                       <div>
-                        <p className="text-sm text-muted-foreground">Settlement Time</p>
+                        <p className="text-sm text-muted-foreground">Settled in</p>
                         <p className="text-sm">{payment.settlementTime}s</p>
                       </div>
                     )}
@@ -210,7 +238,7 @@ export default function DashboardPaymentDetails() {
                         <input
                           type="text"
                           name="amount"
-                          defaultValue={payment.amount}
+                          defaultValue={String(parseFloat(payment.amount))}
                           className="w-full mt-1 px-3 py-2 border rounded-md"
                           required
                         />
@@ -233,6 +261,8 @@ export default function DashboardPaymentDetails() {
                           "Create Refund"
                         )}
                       </Button>
+                      <p className="text-xs text-muted-foreground">Railor Pay does not hold your funds. After you create the refund, send the amount from your wallet and record the transfer below.</p>
+                      {refundError && <p role="alert" className="text-sm text-destructive">{refundError}</p>}
                     </form>
                   </CardContent>
                 </Card>
@@ -272,6 +302,20 @@ export default function DashboardPaymentDetails() {
                           )}
                           {refund.reason && (
                             <p className="text-sm text-muted-foreground mt-2">{refund.reason}</p>
+                          )}
+                          {!refund.txHash && refund.status !== "completed" && (
+                            <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={e => {
+                              e.preventDefault();
+                              completeRefund.mutate({ refundId: refund.id, txHash: refundTx[refund.id] ?? "" });
+                            }}>
+                              <label className="sr-only" htmlFor={"refund-tx-" + refund.id}>Refund transaction hash</label>
+                              <input id={"refund-tx-" + refund.id} required pattern="0x[a-fA-F0-9]{64}" placeholder="Refund transaction hash (0x…)"
+                                value={refundTx[refund.id] ?? ""} onChange={e => setRefundTx({ ...refundTx, [refund.id]: e.target.value })}
+                                className="flex-1 rounded-md border px-3 py-2 font-mono text-sm" />
+                              <Button type="submit" variant="outline" disabled={completeRefund.isPending}>
+                                {completeRefund.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Record transfer"}
+                              </Button>
+                            </form>
                           )}
                         </div>
                       ))}

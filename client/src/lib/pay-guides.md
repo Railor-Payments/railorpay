@@ -20,12 +20,12 @@ Keep the key on your server. Never paste it into browser code or share it in a s
 
 #### Install the SDK and create a checkout
 
-Download the package for your runtime. Run the install command from the folder containing the download.
+Install the package for your runtime from your project folder. Prefer an AI assistant? Copy the [one-prompt setup](#ai-setup) instead.
 
-**Node.js** · [Download JavaScript SDK](https://pay.railor.xyz/sdk/railorpay-0.5.0.tgz)
+**Node.js**
 
 ```bash
-npm install ./railorpay-0.5.0.tgz
+npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz
 ```
 
 Save this as `checkout.mjs` and run `node checkout.mjs` on the server.
@@ -36,10 +36,10 @@ const url = await checkout("100.00");
 console.log(url);
 ```
 
-**Python** · [Download Python SDK](https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl)
+**Python**
 
 ```bash
-python -m pip install ./railorpay-0.5.0-py3-none-any.whl
+python -m pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl
 ```
 
 Save this as `checkout.py` and run `python checkout.py` on the server.
@@ -59,6 +59,44 @@ To test the full flow, approve the transfer with a funded test wallet. Open [Tra
 #### Connect a real order
 
 The helper returns only a URL. For a production order, [create a payment](#create-payment) with an idempotency key, store its ID next to your order and send only the checkout URL to your frontend. Opening the URL does not confirm payment.
+
+### Set up with one prompt {#ai-setup}
+
+Let an AI coding assistant add Railor Pay to your project. Copy the prompt below, or choose **Copy setup prompt** on [API access](https://pay.railor.xyz/developers/api-keys), and paste it into Claude Code, Cursor, Codex or ChatGPT from inside your project.
+
+#### The prompt
+
+```text
+Add Railor Pay stablecoin checkout (USDC/EURC) to this project.
+
+Reference: https://pay.railor.xyz/llms-full.txt (read it before writing code).
+
+1. Install the SDK for this project's server language:
+   - Node.js: npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz
+   - Python: pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl
+2. Read the key from the RAILOR_PAY_SECRET_KEY environment variable on the server only.
+   Add RAILOR_PAY_SECRET_KEY= to .env.example, make sure .env is git-ignored, and ask me to paste my pay_ key into .env myself.
+   Never hardcode, log, commit or send the key to the browser.
+3. Add a server route that creates a checkout for an order:
+   - Node.js: import RailorPay from "railorpay"; const pay = new RailorPay(process.env.RAILOR_PAY_SECRET_KEY);
+     const payment = await pay.payments.create({ amount: "25.00", currency: "USDC", description: "Order #123", customerEmail });
+   - Python: pay = railorpay.RailorPay(os.environ["RAILOR_PAY_SECRET_KEY"]); payment = pay.payments.create(amount="25.00", currency="USDC", description="Order #123")
+   Calculate the amount on the server. Save payment.id with the order, then redirect the buyer to payment.checkout_url.
+4. Add a webhook route for Railor Pay events. Verify the x-arc-signature header (hex HMAC-SHA256 of the raw request body, using the webhook secret from RAILOR_PAY_WEBHOOK_SECRET) before parsing JSON.
+   Then call pay.payments.retrieve(id) and mark the order paid only when status is "confirmed". Make the handler safe to run twice.
+5. Keep test mode: a test key uses Arc Testnet, so no real money moves.
+   When done, tell me how to run one test checkout end to end and where to add the webhook URL (https://pay.railor.xyz/developers/webhooks).
+
+Change only what this integration needs.
+```
+
+#### What happens next
+
+1. The assistant installs the SDK and adds a checkout route and a webhook route.
+2. It asks you to paste your `pay_` key into `.env`. Create a test key on [API access](https://pay.railor.xyz/developers/api-keys) and choose **Copy .env line**.
+3. Run one test checkout. Check that it appears in [Transactions](https://pay.railor.xyz/dashboard/transactions) as confirmed.
+
+The prompt never contains your key, and the key never reaches the browser. Review the change before you deploy it, like any other code.
 
 ### Choose an integration {#why-arc-pay}
 
@@ -112,6 +150,258 @@ ArcPay Systems is now Railor Pay. Move one test checkout through your integratio
 #### Rollback
 
 Keep your previous deployment configuration available until an existing customer and a new test customer can both complete checkout. If a payment status is unclear, retrieve the original payment before retrying.
+
+## Using Railor Pay
+
+### Set up your account {#account-setup}
+
+Get from a new account to your first test payment in about five minutes. You need an email address and the public address of a wallet that can receive USDC or EURC.
+
+#### Sign in
+
+Open [Sign in](https://pay.railor.xyz/login) and enter your work email. Railor Pay emails you a one-time code. You can also sign in with a password or by connecting a wallet. A wallet sign-in only proves that you own the address. It never moves funds.
+
+![Sign-in page with a work email field and wallet and password options](/docs/screens/login.webp "Sign in")
+
+#### Add a receiving address
+
+A red bar appears under the header until Railor Pay knows where to send your money. Choose **Add address**, or open **Settings → Receiving wallets**.
+
+1. Paste the public address of the wallet that should receive payments. It starts with `0x`.
+2. Choose **Review address**. Check every character against your wallet app, then confirm.
+
+You do not need to connect the wallet or sign anything. Never paste a private key or recovery phrase into any form.
+
+![Receiving wallets settings with an address field and a Review address button](/docs/screens/receive-address.webp "Receiving wallets")
+
+#### Follow the setup steps
+
+**Overview** shows four steps under **Getting started**: receiving wallet, business profile, account activation and first invoice. The next step is outlined, and completed steps show a check. The card disappears once all four are done.
+
+![Getting started card on the overview with four setup steps](/docs/screens/getting-started.webp "Getting started")
+
+Test payments work as soon as you add an address. To accept real money, link a wallet and [activate your business](https://pay.railor.xyz/activate). See [Test and live mode](#test-and-live).
+
+### Read your overview {#dashboard-overview}
+
+**Overview** answers three questions: how much you sold, whether payments are going through and what to do next.
+
+#### Check your numbers
+
+**Confirmed volume** adds up confirmed payments in the selected asset. Switch between USDC, EURC and USYC with the menu beside the total. **Transactions**, **Avg. settlement**, **Avg. payment** and **Fees earned** use the same mode and asset.
+
+![Overview with confirmed volume, transaction count, settlement time and quick links](/docs/screens/overview.webp "Overview")
+
+The chart shows daily volume for the last 30 days. **Confirmed vs failed** compares finished payments only. Open checkouts are not counted as failures.
+
+#### Start a sale
+
+Use **Create Payment** or the **Payment links**, **Invoices** and **QR codes** shortcuts below the total. **Recent payments** lists the latest activity. Choose **View all** to open [Transactions](#transactions-guide).
+
+### Test and live mode {#test-and-live}
+
+Every workspace has a test mode and a live mode. Test payments use Arc Testnet and test tokens, so no real money moves. Live payments move real USDC or EURC.
+
+#### Switch modes
+
+Use the switch in the top bar. The bar under the header always shows the current mode:
+
+- **Test mode** — grey bar. Links, invoices, QR codes and API keys created here only accept test funds.
+- **Live mode** — green bar. New checkouts accept real funds.
+
+![Header with the test switch, notification bell and the test mode bar](/docs/screens/mode-bar.webp "Mode switch")
+
+Payments, links and keys belong to the mode they were created in. A test link stays a test link after you switch. Create a new link once you are live.
+
+#### Before you go live
+
+1. Run one test payment from checkout to **Confirmed** in [Transactions](#transactions-guide).
+2. Link the wallet that should receive real funds, then complete [activation](https://pay.railor.xyz/activate).
+3. Switch to live mode and create a live API key if your server creates checkouts. See [Keys and permissions](#account-management).
+
+### Notifications and alerts {#notifications-guide}
+
+Railor Pay tells you what needs attention in two places: the bar under the header and the bell.
+
+#### Warning bars
+
+A bar appears under the header when something blocks payments. Red means customers cannot pay you yet, for example because there is no receiving address. Amber means a step is needed before going live. Each bar has a button that opens the right page. The bar disappears when the step is done.
+
+![A red bar asking for a receiving address above the test mode bar](/docs/screens/alerts.webp "Warning bars")
+
+#### The bell
+
+The number on the bell counts unread updates plus open setup tasks. Open it to see:
+
+- **To do** — the setup steps that still block payments.
+- **Payment received** — the amount, the payer's email and the payment reference.
+- **Payment did not complete** — the amount and the reason, such as an expired checkout or a transfer that was never sent.
+
+![Notification panel with received and failed payments](/docs/screens/bell.webp "Notifications")
+
+Choose **Mark all read** to clear the count. Setup tasks stay until they are done.
+
+### Create a payment link {#payment-links-guide}
+
+A payment link is a hosted checkout page you can send in a chat, an email or a social post. Use one when you know the amount.
+
+#### Create the link
+
+1. Open [Links](https://pay.railor.xyz/dashboard/payment-links) and choose **Create payment link**.
+2. Choose where the payment settles: USDC on Arc, Base or Solana, or EURC on Arc.
+3. Enter the amount and a product name. Add up to two product images if you like.
+4. Optionally add the customer's email, an expiry in minutes and your own fee percentage. Without an expiry, the checkout closes after 30 minutes.
+5. Choose **Create payment link**.
+
+![Create Payment Link dialog with settlement choices, amount and description](/docs/screens/link-dialog.webp "Create payment link")
+
+#### Share and follow it
+
+Choose **Copy link** or **Share** on the new row. The status shows where each link stands:
+
+- **Open** — waiting for the customer.
+- **Awaiting transfer** — the customer started paying. Leave it open.
+- **Paid**, **Failed**, **Expired** or **Refunded** — the link is closed. Choose **View payment** for details.
+
+![Payment links list with Open, Paid, Failed and Expired statuses](/docs/screens/links.webp "Payment links")
+
+To put a pay button on your website, choose **Share**, then **Copy pay button (HTML)** and paste it where the button should go. It is a plain link, so it works in site builders that block scripts.
+
+A link pays once. For a price many people pay, use a [product](#products) or a [QR code](#qr-guide).
+
+### Send an invoice {#invoices-guide}
+
+An invoice gives a client a numbered bill with a **Pay** button. Use one for services, retainers and anything with a due date.
+
+#### Create the invoice
+
+1. Open [Invoices](https://pay.railor.xyz/dashboard/invoices) and choose **Create Invoice**.
+2. Enter the amount in USDC, the customer's email and, optionally, their name and a description.
+3. Choose **Create Invoice**. Railor Pay copies the invoice link to your clipboard.
+
+![Create Invoice dialog with amount, customer email, name and description](/docs/screens/invoice-dialog.webp "Create invoice")
+
+Send the link to your client. To copy it again, open **⋯** on the invoice and choose **Copy invoice link**. Premium workspaces can also email the invoice directly.
+
+#### What your client sees
+
+The invoice shows your business name, the client's details and the total due. **Pay** opens a Railor Pay checkout for the exact amount. The checkout stays open for 30 days. If it expires, the same button opens a new one.
+
+![Invoice with the business name, bill-to details, total due and a Pay button](/docs/screens/invoice-page.webp "Invoice")
+
+#### Track payment
+
+When the payment confirms, the invoice changes to **Paid** automatically. **Overdue** invoices are past their due date. If a client pays another way, choose **Mark Paid**. Railor Pay also creates a paid invoice for every confirmed payment that has a customer email, so each sale has a receipt.
+
+![Invoice list with paid, sent, overdue and draft invoices](/docs/screens/invoices.webp "Invoices")
+
+### Take payments in person {#qr-guide}
+
+A QR code opens a checkout on the customer's phone. Print it at a counter or show it on a screen.
+
+#### Create a QR code
+
+1. Open [QR codes](https://pay.railor.xyz/dashboard/qr-codes) and choose **Create QR code**.
+2. Choose **Fixed price** for one item, or **Customer chooses** for tips and donations.
+3. Add a description, such as "Coffee & pastry", and create the code.
+
+![Two QR codes, one fixed price and one open amount, with download and copy actions](/docs/screens/qr.webp "QR codes")
+
+Choose **Download** for a printable image or **Copy URL** to put the link on a sign. Test codes carry a **TEST MODE** label so nobody pays them by mistake.
+
+#### At the counter
+
+The customer scans the code, picks their network and pays from their wallet. Check that the payment shows **Success** in [Transactions](#transactions-guide) before handing over the goods. A screenshot of a wallet is not proof of payment.
+
+### What your customer sees {#checkout-guide}
+
+Every link, invoice, QR code and API checkout opens the same hosted page on `pay.railor.xyz`.
+
+#### The checkout page
+
+The left side shows your business name, the amount, the description and the fee breakdown. The right side lets the customer choose where their USDC is (Arc, Base, Solana or Ethereum), add an email for a receipt and connect a wallet. On a phone, **Scan to pay** shows a code for a wallet on another device.
+
+![Hosted checkout with the order summary on the left and wallet payment on the right](/docs/screens/checkout.webp "Checkout")
+
+The customer sees one total and pays exactly that. The 0.5% Railor Pay fee comes out of your share and shows on the payment in your dashboard, not on the checkout. Network fees are paid by the customer's wallet unless you sponsor gas.
+
+![Checkout on a phone with the amount, network choice and Connect wallet button](/docs/screens/checkout-mobile.webp "Checkout on a phone")
+
+To show your own logo and button colour, see [Brand your checkout](#branding-guide).
+
+### Track payments and refunds {#transactions-guide}
+
+[Transactions](https://pay.railor.xyz/dashboard/transactions) lists every payment in the current mode, newest first.
+
+#### Read the list
+
+Filter by **Confirmed**, **Pending** or **Failed**, or search from the top bar by email, amount or payment ID. **Settlement** links to the on-chain transfer. Choose **Export CSV** for your accounts.
+
+![Transactions list with customer, amount, status, settlement link and date](/docs/screens/transactions.webp "Transactions")
+
+Statuses mean:
+
+- **Open** — checkout created, nobody has paid yet.
+- **Pending** — a transfer was submitted and is being checked.
+- **Success** — confirmed on-chain. Safe to deliver.
+- **Failed** — the transfer did not complete. Choose the label to see why.
+- **Expired** — the checkout closed before anyone paid.
+- **Refunded** — you returned the money.
+
+#### Refund a payment
+
+Railor Pay never holds your funds, so refunds come from your own wallet.
+
+1. Open the confirmed payment and enter the refund amount and an optional reason.
+2. Choose **Create Refund**, then send that amount to the customer's wallet.
+3. Record the transfer's transaction hash so the refund shows as complete.
+
+![Payment details with amount, customer, your net after fees, wallets and transaction link](/docs/screens/payment-detail.webp "Payment details")
+
+### Customers and reports {#customers-reports}
+
+#### Customers
+
+[Customers](https://pay.railor.xyz/dashboard/customers) groups payments by email. Each row shows the number of payments, the total spent and the last payment date. A customer appears after their first payment with an email.
+
+![Customer list with payment count, total spent and last payment date](/docs/screens/customers.webp "Customers")
+
+#### Reports
+
+[Reports](https://pay.railor.xyz/dashboard/reports) shows total volume, payment count, success rate and average payment for the last 7, 30 or 90 days. **Success rate** compares finished payments only. Choose **Export Report** for a CSV.
+
+![Reports with volume and payment count charts over 30 days](/docs/screens/reports.webp "Reports")
+
+Do not add USDC and EURC together without a dated exchange rate. See [Reconcile transactions](#transactions).
+
+### Brand your checkout {#branding-guide}
+
+Show your business on checkout and receipts instead of the Railor Pay name.
+
+1. Open **Settings → Payment settings → Checkout design**.
+2. Turn on **Use my brand on checkout and receipts**.
+3. Pick a button colour and add a support email for customers.
+4. Check the preview on the right, then choose **Save checkout branding**.
+
+![Checkout design settings with a live preview of the branded pay button](/docs/screens/branding.webp "Checkout design")
+
+The logo and name come from your business profile under **Business settings**. Checkout stays on the Railor Pay domain, so customers always see a secure, known address.
+
+### API keys and webhooks in the dashboard {#developer-settings}
+
+Developers manage server access under **Developers** in the sidebar.
+
+#### API keys
+
+[API access](https://pay.railor.xyz/developers/api-keys) creates one server key per workspace. Tick only the permissions you need, then choose **Create pay_ key**. The key is shown once. Choose **Copy .env line** and paste it into your server's `.env`. A workspace has one active key, in test or live mode. Revoke the test key before you create a live one. Want an assistant to do the wiring? Use the [one-prompt setup](#ai-setup).
+
+![API access page with permission checkboxes and a code sample](/docs/screens/api-keys.webp "API access")
+
+#### Webhooks
+
+[Webhooks](https://pay.railor.xyz/developers/webhooks) sends a signed request to your server when a payment confirms or fails. Choose **Add endpoint**, enter your HTTPS URL and pick the events. **Recent events** shows each delivery and its response. To check signatures, see [Verify a signature](#verify-webhook).
+
+![Webhooks page with endpoints, recent events and the integration guide](/docs/screens/webhooks.webp "Webhooks")
 
 ## Payments API
 

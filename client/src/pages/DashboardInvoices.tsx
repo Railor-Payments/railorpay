@@ -37,7 +37,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Plus, Loader2, FileText, Download, MoreHorizontal, Eye, ExternalLink, Mail } from "lucide-react";
+import { Plus, Loader2, FileText, Download, MoreHorizontal, Eye, ExternalLink, Mail, Link2 } from "lucide-react";
+import { useTestMode } from "@/hooks/useTestMode";
 import type { Invoice } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -75,7 +76,17 @@ const invoiceStatusTypes: Record<string, "success" | "failed" | "error" | "pendi
 export default function DashboardInvoices() {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
+  const { testMode } = useTestMode();
   const queryClient = useQueryClient();
+  const copyInvoiceLink = async (id: string) => {
+    const url = `${window.location.origin}/invoice/${id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: "Invoice link copied", description: "Send it to your customer. They can pay from the invoice." });
+    } catch {
+      toast({ title: "Copy this link", description: url });
+    }
+  };
   const { premium, isPremium } = useMerchantPremium();
   const { isAdmin } = useAdmin();
   // Check if premium is active (including canceled subscriptions until expiry)
@@ -103,12 +114,13 @@ export default function DashboardInvoices() {
         ...data, 
         amount: data.amount, // Keep as string
         currency: "USDC", // Add currency explicitly
+        isTest: testMode,
         sendInvoiceEmail: data.sendInvoiceEmail || false, // Email opt-in flag
       });
       return await response.json();
     },
-    onSuccess: () => {
-      toast({ title: "Invoice Created", description: "Invoice has been created successfully." });
+    onSuccess: (invoice: Invoice) => {
+      void copyInvoiceLink(invoice.id);
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
       form.reset();
       setOpen(false);
@@ -352,6 +364,10 @@ export default function DashboardInvoices() {
                                     >
                                       <Eye className="mr-2 h-4 w-4" />
                                       View Invoice
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => void copyInvoiceLink(invoice.id)}>
+                                      <Link2 className="mr-2 h-4 w-4" />
+                                      Copy invoice link
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() => window.open(`/invoice/${invoice.id}/download`, "_blank")}

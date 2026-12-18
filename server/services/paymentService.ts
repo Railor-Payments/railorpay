@@ -497,7 +497,10 @@ export async function confirmPayment(
         const existingInvoices = await storage.getInvoices(updatedPayment.merchantId);
         const existingInvoice = existingInvoices.find(inv => inv.paymentId === updatedPayment.id);
 
-        if (!existingInvoice) {
+        if (existingInvoice && existingInvoice.status !== "paid") {
+          // A checkout opened from an invoice settles that invoice.
+          await storage.updateInvoice(existingInvoice.id, { status: "paid" });
+        } else if (!existingInvoice) {
           // Generate invoice number
           const invoiceNumber = `INV-${Date.now().toString(36).toUpperCase()}-${updatedPayment.id.slice(0, 8).toUpperCase()}`;
 

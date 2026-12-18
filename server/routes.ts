@@ -109,6 +109,7 @@ const createInvoiceSchema = z.object({
   customerName: z.string().optional(),
   description: z.string().optional(),
   dueDate: z.string().optional(),
+  isTest: z.boolean().optional(),
 });
 
 export async function registerRoutes(
@@ -1832,7 +1833,34 @@ export async function registerRoutes(
       }
 
       const { amount, currency, customerEmail, customerName, description, dueDate, sendInvoiceEmail } = result.data;
+      const isTest = result.data.isTest ?? true;
       const invoiceNumber = `INV-${Date.now().toString(36).toUpperCase()}`;
+
+      // An invoice is only useful if the customer can pay it, so attach a checkout up front.
+      const merchant = await storage.getMerchant(req.session.merchantId);
+      const recipient = merchant ? await receivingAddress(merchant) : null;
+      if (!merchant || !recipient) {
+        return res.status(400).json({ error: "Add a receiving address in Settings before sending an invoice." });
+      }
+      if (!isTest) {
+        const { isMerchantVerified } = await import("./services/badgeService.js");
+        if (!(await isMerchantVerified(req.session.merchantId)) && merchant.status !== "verified") {
+          return res.status(403).json({ error: "Complete business verification to send live invoices." });
+        }
+      }
+      const { createPayment } = await import("./services/paymentService.js");
+      const { INVOICE_CHECKOUT_MINUTES } = await import("./routes/invoices.js");
+      const checkout = await createPayment({
+        merchantId: req.session.merchantId,
+        amount,
+        currency,
+        settlementCurrency: currency,
+        description: description ? `${invoiceNumber} · ${description}` : invoiceNumber,
+        customerEmail,
+        merchantWallet: recipient,
+        expiresInMinutes: INVOICE_CHECKOUT_MINUTES,
+        isTest,
+      });
 
       const invoice = await storage.createInvoice({
         merchantId: req.session.merchantId,
@@ -1844,6 +1872,7 @@ export async function registerRoutes(
         description,
         dueDate: dueDate ? new Date(dueDate) : null,
         status: "sent",
+        paymentId: checkout.id,
       });
 
       // Send invoice email if opted in (non-blocking)
@@ -1856,6 +1885,7 @@ export async function registerRoutes(
           amount: invoice.amount,
           currency: invoice.currency,
           sendEmail: true, // Explicitly pass opt-in flag
+          kind: "sent",
         }).catch((error) => {
           console.error("Failed to send invoice email:", error);
         });

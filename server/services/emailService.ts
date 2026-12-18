@@ -463,12 +463,14 @@ export async function sendInvoiceReceiptEmail(
     amount: string;
     currency: string;
     sendEmail?: boolean; // Opt-in flag
+    kind?: "sent" | "paid";
   }
 ): Promise<void> {
   // Only send if explicitly opted in
   if (!invoice.sendEmail) {
     return;
   }
+  const esc = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
   const merchant = await storage.getMerchant(merchantId);
   const merchantProfile = merchant?.walletAddress
@@ -477,6 +479,29 @@ export async function sendInvoiceReceiptEmail(
 
   const merchantName = merchantProfile?.businessName || merchant?.name || "Merchant";
   const invoiceUrl = `${BASE_URL}/invoice/${invoice.id}`;
+
+  if (invoice.kind === "sent") {
+    const name = esc(merchantName), number = esc(invoice.invoiceNumber);
+    const amount = `${esc(String(parseFloat(invoice.amount)))} ${esc(invoice.currency)}`;
+    await sendTransactionalEmail({
+      merchantId,
+      eventType: "invoice.sent",
+      to: invoice.customerEmail,
+      payload: {
+        subject: `Invoice ${invoice.invoiceNumber} from ${merchantName}: ${parseFloat(invoice.amount)} ${invoice.currency} due`,
+        html: `
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1c1917">
+          <p style="color:#57534e;margin:0 0 6px">${name} sent you an invoice</p>
+          <h1 style="font-size:30px;margin:0 0 4px">${amount}</h1>
+          <p style="color:#57534e;margin:0 0 22px">Invoice ${number}</p>
+          <a href="${invoiceUrl}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#5a0124;color:#fff;font-weight:600;text-decoration:none">View and pay</a>
+          <p style="color:#78716c;font-size:12px;margin-top:28px">Pay with a stablecoin wallet. Sent by ${name} through Railor Pay.</p>
+        </div>
+      `,
+      },
+    });
+    return;
+  }
 
   await sendTransactionalEmail({
     merchantId,
@@ -489,12 +514,12 @@ export async function sendInvoiceReceiptEmail(
           <h2>Invoice Receipt</h2>
           <p>Thank you for your payment.</p>
           <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Invoice:</strong> ${invoice.invoiceNumber}</p>
-            <p><strong>Amount:</strong> ${invoice.amount} ${invoice.currency}</p>
+            <p><strong>Invoice:</strong> ${esc(invoice.invoiceNumber)}</p>
+            <p><strong>Amount:</strong> ${esc(invoice.amount)} ${esc(invoice.currency)}</p>
           </div>
           <p><a href="${invoiceUrl}">View Invoice</a></p>
           <p style="color: #666; font-size: 12px; margin-top: 30px;">
-            This is an automated message from ${merchantName} via Railor Pay.
+            This is an automated message from ${esc(merchantName)} via Railor Pay.
           </p>
         </div>
       `,

@@ -8,7 +8,7 @@ Official RailorPay JavaScript/TypeScript SDK for accepting stablecoin payments.
 ## Installation
 
 ```bash
-npm install ./railorpay-0.5.0.tgz
+npm install ./railorpay-0.5.1.tgz
 ```
 
 ## Quick Start

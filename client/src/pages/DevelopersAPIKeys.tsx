@@ -1,6 +1,7 @@
 import { useEffect,useRef,useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, KeyRound, ShieldCheck, ArrowUpRight } from "lucide-react";
+import { Copy, KeyRound, ShieldCheck, ArrowUpRight, Sparkles } from "lucide-react";
+import { AI_SETUP_PROMPT } from "@/lib/aiSetupPrompt";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -126,6 +127,9 @@ function AccessEditor({
                 <Button size="sm" onClick={() => copy(secret)}>
                   Copy key
                 </Button>
+                <Button size="sm" variant="outline" onClick={() => copy("RAILOR_PAY_SECRET_KEY=" + secret)}>
+                  Copy .env line
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -183,11 +187,21 @@ function AccessEditor({
         </p>
       </section>
       <section className="min-w-0 space-y-5">
+        <div className="rounded-2xl border border-[#5a0124]/20 bg-[#fbf3f5] p-6">
+          <div className="flex items-center gap-2 text-sm font-medium text-[#5a0124]"><Sparkles size={16}/> Set up with one prompt</div>
+          <h2 className="mt-2 text-xl font-semibold">Let your AI assistant add Railor Pay</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Paste this into Claude Code, Cursor, Codex or ChatGPT inside your project. It installs the SDK, adds a checkout route and a verified webhook, then asks you to put the key in <code>.env</code>. The prompt never contains your key.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button onClick={() => copy(AI_SETUP_PROMPT)}><Copy size={15} className="mr-2"/>Copy setup prompt</Button>
+            <Button variant="outline" asChild><a href="/docs#ai-setup">What it does</a></Button>
+          </div>
+        </div>
         <div className="rounded-2xl bg-[#211a20] p-6 text-white">
-          <h2 className="text-xl font-semibold">Sell your first product</h2>
+          <h2 className="text-xl font-semibold">Or write it yourself</h2>
           <p className="my-3 text-sm leading-relaxed text-white/75">
-            Enable both product permissions and checkout creation. Set
-            RAILOR_PAY_SECRET_KEY on your server.
+            Install with <code className="break-all text-orange-100">{language === "Python" ? "pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl" : "npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz"}</code>, then set RAILOR_PAY_SECRET_KEY on your server.
           </p>
           <div className="flex gap-3 border-b border-white/15 pb-3">
             {(["JavaScript", "Python"] as const).map((lang) => (

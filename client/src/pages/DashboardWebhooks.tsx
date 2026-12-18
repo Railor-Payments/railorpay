@@ -68,7 +68,7 @@ export default function DashboardWebhooks() {
     onSuccess: (data) => {
       toast({
         title: "Webhook created",
-        description: "Your webhook subscription has been created successfully.",
+        description: "Your webhook endpoint is ready.",
       });
       setCreateDialogOpen(false);
       setWebhookUrl("");
@@ -91,7 +91,7 @@ export default function DashboardWebhooks() {
     onSuccess: () => {
       toast({
         title: "Webhook deleted",
-        description: "The webhook subscription has been deleted.",
+        description: "The webhook endpoint has been deleted.",
       });
       refetch();
     },
@@ -168,7 +168,7 @@ export default function DashboardWebhooks() {
             rightContent={
               <Button onClick={() => setCreateDialogOpen(true)}>
                 <Plus className="w-4 h-4 mr-2" />
-                Add Subscription
+                Add endpoint
               </Button>
             }
           />
@@ -177,7 +177,7 @@ export default function DashboardWebhooks() {
             <div className="max-w-7xl mx-auto space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Subscriptions</CardTitle>
+                  <CardTitle>Endpoints</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {isLoading ? (
@@ -257,7 +257,7 @@ export default function DashboardWebhooks() {
                 <CardHeader>
                   <CardTitle>Recent Events</CardTitle>
                   <CardDescription>
-                    Webhook events are only created when you have an active subscription. Create a subscription above to start receiving events.
+                    Events appear once you have an active endpoint. Add one above to start receiving events.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -266,12 +266,12 @@ export default function DashboardWebhooks() {
                       <p className="text-muted-foreground">No webhook events</p>
                       {subscriptions.length === 0 && (
                         <p className="text-sm text-muted-foreground">
-                          Create a webhook subscription above to start tracking events. Events will appear here after your first payment with an active subscription.
+                          Add an endpoint above. Events appear here after your first payment.
                         </p>
                       )}
                       {subscriptions.length > 0 && (
                         <p className="text-sm text-muted-foreground">
-                          Events will appear here once payments are processed. Make sure your subscription is active and listening to the correct event types.
+                          Events will appear here once payments are processed. Make sure your endpoint is active and listens for the right event types.
                         </p>
                       )}
                     </div>
@@ -330,9 +330,9 @@ export default function DashboardWebhooks() {
                 <CardContent className="space-y-6">
                   <div className="space-y-4">
                     <div>
-                      <h3 className="font-semibold mb-2">1. Create a Webhook Subscription</h3>
+                      <h3 className="font-semibold mb-2">1. Add a webhook endpoint</h3>
                       <p className="text-sm text-muted-foreground mb-3">
-                        Use the "Add Subscription" button above to create a webhook endpoint. You'll receive a webhook secret that you'll need to verify signatures.
+                        Use the "Add endpoint" button above to register your server URL. You'll receive a webhook secret that you'll need to verify signatures.
                       </p>
                     </div>
 
@@ -485,7 +485,7 @@ Content-Type: application/json`}</pre>
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Create Webhook Subscription</DialogTitle>
+            <DialogTitle>Add webhook endpoint</DialogTitle>
             <DialogDescription>
               Configure a webhook endpoint to receive payment events
             </DialogDescription>

@@ -10,6 +10,18 @@ import { rateLimit } from "../middleware/rateLimit.js";
 import { createRefundIntent, completeRefund, getRefund, getRefundsByPayment } from "../services/refundService.js";
 import { storage } from "../storage.js";
 import { getExplorerLink } from "../services/arcService.js";
+import type { Request, Response, NextFunction } from "express";
+
+// Refunds are started from the merchant dashboard (session cookie) as well as from servers (pay_ key).
+async function merchantOrKey(req: Request, res: Response, next: NextFunction) {
+  if (req.get("Authorization") || req.get("x-api-key")) return requireApiKey(req, res, next);
+  const { userId, merchantId } = req.session ?? {};
+  if (!userId || !merchantId) return res.status(401).json({ error: "Sign in or use a pay_ key." });
+  const merchant = await storage.getMerchant(merchantId);
+  if (!merchant || merchant.userId !== userId) return res.status(401).json({ error: "Sign in again." });
+  req.merchant = merchant;
+  next();
+}
 
 const createRefundSchema = z.object({
   paymentId: z.string().min(1, "Payment ID is required"),
@@ -25,14 +37,16 @@ const completeRefundSchema = z.object({
 
 export function registerRefundRoutes(app: Express) {
   // Create refund intent
-  app.post("/api/payments/:id/refund", requireApiKey, rateLimit, async (req, res) => {
+  app.post("/api/payments/:id/refund", merchantOrKey, rateLimit, async (req, res) => {
     try {
       if (!req.merchant) {
         return res.status(401).json({ error: "Unauthorized" });
       }
 
+      const paid = await storage.getPayment(req.params.id);
       const result = createRefundSchema.safeParse({
         paymentId: req.params.id,
+        currency: paid?.merchantId === req.merchant.id ? paid.currency : undefined,
         ...req.body,
       });
 
@@ -66,7 +80,7 @@ export function registerRefundRoutes(app: Express) {
   });
 
   // Complete refund (after merchant initiates transaction)
-  app.post("/api/refunds/:id/complete", requireApiKey, rateLimit, async (req, res) => {
+  app.post("/api/refunds/:id/complete", merchantOrKey, rateLimit, async (req, res) => {
     try {
       if (!req.merchant) {
         return res.status(401).json({ error: "Unauthorized" });
@@ -125,7 +139,7 @@ export function registerRefundRoutes(app: Express) {
   });
 
   // Get refunds for a payment
-  app.get("/api/payments/:id/refunds", requireApiKey, rateLimit, async (req, res) => {
+  app.get("/api/payments/:id/refunds", merchantOrKey, rateLimit, async (req, res) => {
     try {
       if (!req.merchant) {
         return res.status(401).json({ error: "Unauthorized" });
