@@ -8,7 +8,7 @@ import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useSignMessage, useSwitchChain, useWriteContract } from "wagmi";
 import { formatUnits, isAddress, parseAbi, parseUnits, type Address, type Hash, type Hex } from "viem";
-import { ArrowRight, BadgeCheck, Check, CircleAlert, ExternalLink, Loader2, LockKeyhole, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check, CircleAlert, ExternalLink, Loader2, LockKeyhole, ShieldCheck, Wallet, Zap } from "lucide-react";
 import { ConnectWalletButtonCustom } from "@/components/ConnectWalletButton";
 import { useWalletProviderReady } from "@/lib/WalletProviderContext";
 import type { Payment } from "@shared/schema";
@@ -338,7 +338,7 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
       <strong>Where is your USDC?</strong>
       <div role="group" aria-label="USDC source">{["Arc","Solana","Base","Ethereum"].map((name,i)=>
         <button type="button" key={name} onClick={()=>{setOrigin(name);setUseUsdt(false);setError("")}} aria-pressed={origin===name}>
-          <img src={"/brand/"+["arc-icon.png","solana.png","base.svg","ethereum.png"][i]} alt=""/>{name}
+          <img src={"/brand/"+["arc-icon.png","chains/solana.svg","chains/base.svg","chains/ethereum.svg"][i]} alt=""/>{name}
         </button>)}</div>
       {bridging?<p>{sol?"Connect the EVM source wallet first.":"Connect your "+target+" receiving wallet first."} Bridge USDC from {origin}{payment.isTest?(origin==="Solana"?" Devnet":" Sepolia"):""} with Circle CCTP, then pay the merchant on {target}. {origin==="Solana"||sol?"You’ll also need Phantom or Solflare.":""} Gas and bridge fees may apply.</p>:<p>Pay directly on {payment.chainName}.</p>}
       {canSwapUsdt && origin==="Ethereum" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={useUsdt} onChange={e=>setUseUsdt(e.target.checked)}/>Swap Ethereum USDT to USDC in checkout</label>}
@@ -403,7 +403,7 @@ function CheckoutContent({ id }: { id: string }) {
   }, [confirmed, key, id]);
 
   const { data: verification } = useQuery<{ verified: boolean }>({
-    queryKey: ["/api/badges/verification", payment?.merchantWallet],
+    queryKey: ["/api/merchant/verification", payment?.merchantWallet],
     enabled: !!payment?.merchantWallet && isAddress(payment.merchantWallet),
     retry: false,
   });
@@ -434,7 +434,7 @@ function CheckoutContent({ id }: { id: string }) {
         <span>{displayName}</span>{verification?.verified && <span title="Verified merchant"><BadgeCheck size={17} aria-label="Verified merchant" /></span>}
       </div>
       <p className="checkout-kicker">{confirmed ? "Amount paid" : "Total due"}</p>
-      <h1 id="checkout-title">{formatTokenAmount(total)}<small><TokenLogo currency={payment.currency}/> {payment.currency}</small></h1>
+      <h1 id="checkout-title"><span className="checkout-figure">{formatTokenAmount(total)}</span><small className="checkout-token"><TokenLogo currency={payment.currency}/> {payment.currency}</small></h1>
       {payment.description && <p className="checkout-description">{payment.description}</p>}
       {details.items.length > 0 && <ul className="checkout-items">{details.items.map((item, index) => <li key={index}>
         <div>{(item.imageUrl || item.uploadedImageUrl) && <img src={item.imageUrl || item.uploadedImageUrl} alt="" width="36" height="36" loading="lazy" />}
@@ -449,6 +449,11 @@ function CheckoutContent({ id }: { id: string }) {
         </>}
         <div><dt>{confirmed ? "Paid" : "You pay"}</dt><dd>{money(total, payment.currency)}</dd></div>
       </dl>
+      <ul className="checkout-trust" aria-label="About this payment">
+        <li><Zap size={15} aria-hidden />Settles in seconds on {payment.chainName || "Arc"}</li>
+        <li><Wallet size={15} aria-hidden />Paid straight to {displayName}</li>
+        <li><ShieldCheck size={15} aria-hidden />No account or card needed</li>
+      </ul>
     </section>
     <section className="checkout-panel" aria-label="Payment">
       {confirmed ? <div className="checkout-result" role="status">

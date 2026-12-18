@@ -29,31 +29,6 @@ Minimal contract for recording payment receipts on-chain. Provides immutable pro
 - No funds are handled by this contract
 - All inputs are validated (non-zero addresses, non-empty paymentId, valid txHash)
 
-### MerchantBadge.sol
-Non-transferable Soulbound Token (SBT) for verified merchants. Merchants become eligible after completing verification.
-
-**Purpose**: Issue non-transferable badges to verified merchants as proof of verification status.
-
-**Roles**:
-- `owner`: Can set base URI for token metadata
-- Merchants: Can mint their own badge (one per address)
-
-**Upgradeability**: Not upgradeable (immutable contract)
-
-**Events**:
-- `MerchantBadgeMinted(address indexed merchant, uint256 indexed tokenId)`
-
-**Key Functions**:
-- `mint(address merchant)`: Merchant can mint their own badge (one per address)
-- `getBadgeTokenId(address merchant)`: Get token ID for a merchant
-- `hasBadge(address merchant)`: Check if merchant has a badge
-- `setBaseURI(string baseTokenURI)`: Owner-only function to set metadata base URI
-
-**Security Assumptions**:
-- Tokens are non-transferable (all transfer functions revert)
-- Each address can only mint one badge
-- Merchants can only mint to themselves (msg.sender == merchant)
-
 ### PaymentRegistry.sol
 Minimal payment registry for emitting payment events. Non-custodial - contract never holds funds.
 
@@ -94,12 +69,7 @@ Minimal payment registry for emitting payment events. Non-custodial - contract n
    forge script script/DeployInvoicePaymentProof.s.sol:DeployInvoicePaymentProof --rpc-url $ARC_TESTNET_RPC_URL --broadcast --verify
    ```
 
-2. **Deploy MerchantBadge**:
-   ```bash
-   forge script script/DeployMerchantBadge.s.sol:DeployMerchantBadge --rpc-url $ARC_TESTNET_RPC_URL --broadcast --verify
-   ```
-
-3. **Deploy PaymentRegistry** (optional):
+2. **Deploy PaymentRegistry** (optional):
    ```bash
    forge script script/DeployPaymentRegistry.s.sol:DeployPaymentRegistry --rpc-url $ARC_TESTNET_RPC_URL --broadcast --verify
    ```
@@ -136,12 +106,10 @@ forge test --match-test testRecordProof
 
 ### Invariants
 1. **InvoicePaymentProof**: Each paymentId can only be recorded once
-2. **MerchantBadge**: Each address can only have one badge, badges are non-transferable
-3. **PaymentRegistry**: Events are informational only, no funds are handled
+2. **PaymentRegistry**: Events are informational only, no funds are handled
 
 ### Known Limitations
 - InvoicePaymentProof requires owner to record proofs (centralized control)
-- MerchantBadge allows self-minting (merchants can mint their own badges)
 - PaymentRegistry has no access control (anyone can emit events)
 
 ### Audit Scope

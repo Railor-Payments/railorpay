@@ -10,7 +10,6 @@ config({ path: resolve(process.cwd(), ".env") });
 // Validate required VITE_ env variables at build time
 // These MUST be available when building, or the frontend will use fallback values
 const requiredViteEnvVars = [
-  "VITE_MERCHANT_BADGE_ADDRESS",
   "VITE_ARC_CHAIN_ID",
   "VITE_ARC_RPC_URL",
   "VITE_ARC_EXPLORER_URL",

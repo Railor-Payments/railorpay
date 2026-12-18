@@ -95,7 +95,7 @@ export default function WalletBridge({address,test,back,initialSource,target="Ar
   return <>
     {back && <button type="button" className="underline justify-self-start" disabled={busy} onClick={back}>← Back to checkout</button>}
     <fieldset disabled={busy||resume||!!order} onChange={()=>{setQuote("");setSignedQuote("");setSolanaAccount("");setError("")}} className="grid gap-4">
-      <label>From<span className="rp-asset-select">{!source.startsWith("Arc")&&<img className="rp-token" width="20" height="20" src={source.startsWith("Solana")?"/brand/solana.png":source.startsWith("Base")?"/brand/base.svg":"/brand/ethereum.png"} alt=""/>}<select value={source} onChange={e=>{if(e.target.value===destination)setDestination(chains.find(c=>c!==destination&&!c.startsWith("Ethereum"))!);setSource(e.target.value)}}>
+      <label>From<span className="rp-asset-select">{!source.startsWith("Arc")&&<img className="rp-token" width="20" height="20" src={source.startsWith("Solana")?"/brand/chains/solana.svg":source.startsWith("Base")?"/brand/chains/base.svg":"/brand/chains/ethereum.svg"} alt=""/>}<select value={source} onChange={e=>{if(e.target.value===destination)setDestination(chains.find(c=>c!==destination&&!c.startsWith("Ethereum"))!);setSource(e.target.value)}}>
         {chains.filter(c=>!back||c!==receiverChain).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
       </select></span></label>
       <label>To<select disabled={!!back} value={destination} onChange={e=>setDestination(e.target.value)}>

@@ -83,7 +83,7 @@ export function registerPaymentRoutes(app: Express) {
         }
 
         // Check merchant verification status (on-chain badge check)
-        const { isMerchantVerified } = await import("../services/badgeService.js");
+        const { isMerchantVerified } = await import("../services/merchantVerification.js");
         const isVerified = await isMerchantVerified(req.merchant.id);
         
         // Get updated merchant status (may have been updated by isMerchantVerified)

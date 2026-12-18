@@ -36,42 +36,6 @@ if (process.env.PAYMENT_REGISTRY_ABI) {
 
 export { PAYMENT_REGISTRY_ABI };
 
-// Merchant Badge Contract Configuration
-export const MERCHANT_BADGE_ADDRESS = process.env.MERCHANT_BADGE_ADDRESS || "";
-
-let MERCHANT_BADGE_ABI: any[] = [];
-if (process.env.MERCHANT_BADGE_ABI) {
-  try {
-    MERCHANT_BADGE_ABI = JSON.parse(process.env.MERCHANT_BADGE_ABI);
-  } catch (e) {
-    console.warn("Failed to parse MERCHANT_BADGE_ABI from env");
-  }
-} else {
-  // Try to load from file (synchronous for config)
-  try {
-    // Try multiple possible paths
-    const possiblePaths = [
-      path.join(projectRoot, "contracts", "MerchantBadge.abi.json"),
-      path.resolve("contracts", "MerchantBadge.abi.json"),
-    ];
-    
-    for (const abiPath of possiblePaths) {
-      if (fs.existsSync(abiPath)) {
-        MERCHANT_BADGE_ABI = JSON.parse(fs.readFileSync(abiPath, "utf-8"));
-        break;
-      }
-    }
-  } catch (e) {
-    // Silently fail - ABI will remain empty array
-    // Only log if it's not a file not found error
-    if ((e as any).code !== "ENOENT") {
-      console.warn("Failed to load MERCHANT_BADGE_ABI from file:", (e as any).message);
-    }
-  }
-}
-
-export { MERCHANT_BADGE_ABI };
-
 // Invoice Payment Proof Contract Configuration
 export const INVOICE_PAYMENT_PROOF_ADDRESS = process.env.INVOICE_PAYMENT_PROOF_ADDRESS || "";
 

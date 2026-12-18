@@ -42,7 +42,7 @@ export function ScanCheckout({id,amount,name,network,offline,expiresAt,useWallet
  }
  return <section className="scan-checkout" aria-label="Scan to pay">
    <div className="scan-paper">
-     <QRCodeSVG value={url} size={208} level="M" marginSize={3} title={"Scan to pay "+name}/>
+     <div className="scan-qr"><QRCodeSVG value={url} size={200} level="M" marginSize={2} title={"Scan to pay "+name}/><i aria-hidden/></div>
      <b>{amount}</b><span>to {name} · {network}</span>
    </div>
    <ol className="scan-steps">

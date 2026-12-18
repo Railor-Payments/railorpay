@@ -6,7 +6,7 @@ Formerly ArcPay Systems. The JavaScript and Python SDKs are both named **railorp
 
 ## Arc deployments
 
-The standard development configuration uses Arc Testnet (5042002). For mainnet use `npm run build:mainnet` followed by `npm run start:mainnet`. Use `npm run dev:mainnet` for local development on chain 5042. These commands use real funds in live mode. Configure the database, session, admin, WalletConnect and processing wallet settings before launch. Confirm the platform fee address on Arc and apply the payment transfer claims migration. Supply MAINNET_MERCHANT_BADGE_ADDRESS, MAINNET_PAYMENT_REGISTRY_ADDRESS and MAINNET_INVOICE_PAYMENT_PROOF_ADDRESS only after deploying the corresponding contracts.
+The standard development configuration uses Arc Testnet (5042002). For mainnet use `npm run build:mainnet` followed by `npm run start:mainnet`. Use `npm run dev:mainnet` for local development on chain 5042. These commands use real funds in live mode. Configure the database, session, admin, WalletConnect and processing wallet settings before launch. Confirm the platform fee address on Arc and apply the payment transfer claims migration. Supply MAINNET_PAYMENT_REGISTRY_ADDRESS and MAINNET_INVOICE_PAYMENT_PROOF_ADDRESS only after deploying the corresponding contracts.
 
 Hosted checkouts settle USDC on Arc, Base or Solana and EURC on Arc. Circle Bridge Kit lets customers fund their own wallets with USDC before paying. Bridging does not pay a checkout. Review the estimate and keep the tab open for wallet requests. Transfer receipts are stored in the current browser.
 
@@ -64,7 +64,6 @@ For contact delivery set RESEND_API_KEY, a verified EMAIL_FROM and PAY_CONTACT_E
 - ✅ **Webhook System** - HMAC-signed webhooks with retry logic and event tracking
 - ✅ **Refund Management** - Non-custodial refund processing
 - ✅ **On-Chain Proof Layer** - Smart contracts for payment receipts
-- ✅ **Merchant Badge SBT** - Non-transferable badges for verified merchants
 - ✅ **Rate Limiting** - API rate limiting for security
 - ✅ **Admin Portal** - Administrative interface for platform management
 - ✅ **Platform Fee Management** - Configurable platform fees and splits
@@ -107,7 +106,6 @@ For contact delivery set RESEND_API_KEY, a verified EMAIL_FROM and PAY_CONTACT_E
 - **viem** - Ethereum library for TypeScript
 
 ### Smart Contracts
-- **MerchantBadge.sol** - Non-transferable SBT for verified merchants
 - **InvoicePaymentProof.sol** - On-chain payment receipt records
 
 ## 🚀 Quick Start
@@ -194,10 +192,8 @@ See the `contracts/README.md` for smart contract deployment instructions.
 - `GET /api/premium/analytics` - Get premium analytics
 - `GET /api/premium/usage` - Get premium usage tracking
 
-### Badge Endpoints
-- `GET /api/badges/status` - Get merchant badge status
-- `GET /api/badges/eligibility` - Check badge eligibility
-- `POST /api/badges/record-mint` - Record badge mint transaction
+### Verification Endpoint
+- `GET /api/merchant/verification` - Whether the merchant can take live payments
 
 ### Proof Endpoints
 - `GET /api/payments/:id/proof` - Get payment proof status
@@ -271,9 +267,6 @@ The platform runs in full production mode with real ARC blockchain transactions.
 - Sufficient testnet/mainnet tokens for gas fees
 
 ## 📦 Smart Contracts
-
-### MerchantBadge.sol
-Non-transferable Soulbound Token (SBT) for verified merchants. Merchants become eligible after their first confirmed payment.
 
 ### InvoicePaymentProof.sol
 Minimal contract for recording payment receipts on-chain. Provides immutable proof of payment.

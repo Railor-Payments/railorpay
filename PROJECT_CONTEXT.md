@@ -91,8 +91,8 @@
   - **Important flows:** same payment API lifecycle from Python services/scripts.
 - **`src/` + `contracts/`**
   - **Purpose:** on-chain proof/SBT contract source and contract operational documentation.
-  - **Key files:** `src/InvoicePaymentProof.sol`, `src/MerchantBadge.sol`, `contracts/README.md`.
-  - **Important flows:** payment proof recording and merchant badge minting.
+  - **Key files:** `src/InvoicePaymentProof.sol`, `contracts/README.md`.
+  - **Important flows:** payment proof recording.
 - **`migrations/`**
   - **Purpose:** schema migration history for PostgreSQL/Drizzle.
   - **Important flows:** stateful DB evolution.
@@ -132,7 +132,6 @@
   - Wallet-login can consume invite code and trigger premium bonus behavior (`server/routes.ts`, invite + premium services).
 
 - **SBT / on-chain proof flow (implemented)**
-  - `MerchantBadge.sol` provides non-transferable merchant badge minting.
   - `InvoicePaymentProof.sol` records payment proof data on-chain (owner-gated write functions).
   - Backend payment confirmation path can trigger proof recording integration.
 
@@ -248,7 +247,7 @@ Primary registration: `server/routes.ts` + route modules under `server/routes/`.
 - **Where blockchain abstractions live**
   - Frontend tx execution: `client/src/pages/Checkout.tsx`.
   - Backend verification/flows: `server/services/paymentService.ts`, `server/services/bridgeService.ts`.
-  - Contracts: `src/InvoicePaymentProof.sol`, `src/MerchantBadge.sol`.
+  - Contracts: `src/InvoicePaymentProof.sol`.
 
 ## 9. SDK / Developer Experience
 - **Structure**

@@ -12,7 +12,7 @@ export function MerchantSetup() {
   const steps = [
     { icon: Wallet, title: "Receiving wallet", copy: "Verify where payments go.", href: "/dashboard/settings#wallets", query: merchant, done: linked },
     { icon: Store, title: "Business profile", copy: "Add your shop name and logo.", href: linked ? "/dashboard/settings#business" : "/dashboard/settings#wallets", query: linked ? profile : merchant, done: linked && Boolean(profile.data?.businessName) },
-    { icon: ShieldCheck, title: "Activate account", copy: "Review your merchant status.", href: activation.data?.activated ? "/dashboard/settings#badge-claim" : linked ? "/activate" : "/dashboard/settings#wallets", query: activation, done: Boolean(activation.data?.activated) },
+    { icon: ShieldCheck, title: "Activate account", copy: "Review your merchant status.", href: activation.data?.activated ? "/dashboard/settings#verification" : linked ? "/activate" : "/dashboard/settings#wallets", query: activation, done: Boolean(activation.data?.activated) },
     { icon: FileText, title: "First invoice", copy: "Bill a customer by email.", href: "/dashboard/invoices", query: invoices, done: Boolean(invoices.data?.length) },
   ];
   const completed = steps.filter(step => step.done).length;

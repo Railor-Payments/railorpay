@@ -8,3 +8,4 @@ Railor Pay uses the original Railor light and dark wordmarks and their R icon. T
 - Assistant icons (claude-color, openai, gemini-color, perplexity-color) from https://github.com/lobehub/lobe-icons via @lobehub/icons-static-svg. Brand marks belong to their respective owners.
 
 - Solana symbol from https://github.com/trustwallet/assets/tree/master/blockchains/solana/info
+- Chain tiles in chains/ (Solana, Base, Ethereum) are redrawn from each network's public brand mark on a matching rounded tile.

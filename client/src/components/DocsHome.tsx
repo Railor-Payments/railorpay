@@ -106,7 +106,7 @@ export function DocsHome({entries,copy,label}:Props) {
       <h2>Run your business</h2>
       <p>Step-by-step guides for the dashboard, with example screens.</p>
       <div className="dev-manual">{manual.map(([id,title,copyText,shot])=>
-        <a key={id} href={"#"+id}><img src={"/docs/screens/"+shot+".webp"} alt="" loading="lazy"/><b>{title} <ArrowRight size={14}/></b><small>{copyText}</small></a>
+        <a key={id} href={"#"+id}><img src={"/images/docs/"+shot+".webp"} alt="" loading="lazy"/><b>{title} <ArrowRight size={14}/></b><small>{copyText}</small></a>
       )}</div>
       <h2>Start an integration</h2>
       <p>Open a guide or copy a prompt for your coding assistant.</p>

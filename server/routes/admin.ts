@@ -265,7 +265,7 @@ export function registerAdminRoutes(app: Express) {
         .orderBy(desc(merchants.createdAt));
       
       // Compute active status for each merchant
-      const { isMerchantVerified } = await import("../services/badgeService.js");
+      const { isMerchantVerified } = await import("../services/merchantVerification.js");
       const merchantsWithStatus = await Promise.all(
         allMerchants.map(async (merchant) => {
           let isActive = false;
@@ -289,7 +289,7 @@ export function registerAdminRoutes(app: Express) {
                 walletAddresses.length <= 3
               );
               
-              // Check if verified (has badge) - only if not already verified by status
+              // Check verification - only if not already verified by status
               const isVerified = await isMerchantVerified(merchant.id);
               
               // Merchant is active if either fully activated OR verified

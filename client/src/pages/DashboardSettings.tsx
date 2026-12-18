@@ -30,12 +30,11 @@ import "./merchant-workspace.css";
 
 const sections = [
   { title: "Security", tabs: [["general","General"], ["wallets","Receiving wallets"]] },
-  { title: "Business settings", tabs: [["business","Profile"], ["badge-claim","Merchant badge"]] },
+  { title: "Business settings", tabs: [["business","Profile"], ["verification","Verification"]] },
   { title: "Payment settings", tabs: [["checkout-brand","Checkout design"], ["gas","Gas sponsorship"]] },
 ] as const;
 import { apiRequest } from "@/lib/queryClient";
 import type { Merchant } from "@shared/schema";
-import { MerchantBadgeClaim } from "@/components/MerchantBadgeClaim";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -50,6 +49,14 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import type { MerchantProfile } from "@shared/schema";
+
+function VerificationStatus() {
+  const { data, isLoading } = useQuery<{ verified: boolean }>({ queryKey: ["/api/merchant/verification"] });
+  if (isLoading) return <p className="text-sm text-muted-foreground">Checking verification…</p>;
+  return data?.verified
+    ? <div className="pay-rows"><div><i><ShieldCheck/></i><div>Verified merchant<small>You can take live payments. Customers see a verified mark on your checkout.</small></div></div></div>
+    : <div className="pay-rows"><div><i><ShieldCheck/></i><div>Not verified yet<small>Finish business activation to take live payments. It takes about two minutes and needs no on-chain transaction.</small></div><Link href="/activate">Activate</Link></div></div>;
+}
 
 interface WalletAddress {
   id: string;
@@ -233,7 +240,7 @@ export default function DashboardSettings() {
       });
       queryClient.invalidateQueries({ queryKey: ["/api/merchant/profile"] });
       // Invalidate verification status since it depends on businessName
-      queryClient.invalidateQueries({ queryKey: ["/api/badges/verification"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/merchant/verification"] });
     },
     onError: (error: Error) => {
       toast({
@@ -390,7 +397,7 @@ export default function DashboardSettings() {
                   {tab === "general" && <div className="pay-rows">
                     <div><i><AtSign/></i><div>Sign-in email<small>{email ? email.replace(/^(.).*@/, "$1•••@") : "Wallet sign-in"}</small></div></div>
                     <div><i><Wallet/></i><div>Receiving wallet<small>{merchant?.walletAddress ? merchant.walletAddress.slice(0,8)+"…"+merchant.walletAddress.slice(-6) : "No wallet linked"}</small></div><a href="#wallets">{merchant?.walletAddress ? "Manage" : "Connect"}</a></div>
-                    <div><i><ShieldCheck/></i><div>Merchant verification<small>Check your badge status</small></div><a href="#badge-claim">View</a></div>
+                    <div><i><ShieldCheck/></i><div>Merchant verification<small>Check whether you can take live payments</small></div><a href="#verification">View</a></div>
                     <div><i><Code2/></i><div>API access<small>Manage keys and permissions</small></div><Link href="/developers/api-keys">Manage</Link></div>
                   </div>}
                   {!merchant?.walletAddress && ["wallets","business","gas"].includes(tab) && <ReceivingWallet/>}
@@ -790,7 +797,7 @@ export default function DashboardSettings() {
               </Card>
 
               )}
-              {tab === "badge-claim" && <MerchantBadgeClaim/>}
+              {tab === "verification" && <VerificationStatus/>}
                 </div>}
               </div>
             </div>

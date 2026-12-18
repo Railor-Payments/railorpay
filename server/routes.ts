@@ -23,7 +23,7 @@ import { verifyMessage } from "viem";
 import { registerPaymentRoutes } from "./routes/payments.js";
 import { registerRefundRoutes } from "./routes/refunds.js";
 import { registerWebhookRoutes } from "./routes/webhooks.js";
-import { registerBadgeRoutes } from "./routes/badges.js";
+import { registerVerificationRoutes } from "./routes/verification.js";
 import { registerProofRoutes } from "./routes/proofs.js";
 import { registerQRCodeRoutes } from "./routes/qrCodes.js";
 import { registerApiKeyRoutes } from "./routes/apiKeys.js";
@@ -1027,16 +1027,7 @@ export async function registerRoutes(
         defaultGasSponsorship: defaultGasSponsorship !== undefined ? defaultGasSponsorship : existingProfile?.defaultGasSponsorship ?? false,
       });
 
-      // Check if merchant is now eligible for badge (profile completed)
-      const { isMerchantEligibleForBadge } = await import("./services/badgeService.js");
-      const { isMerchantVerified } = await import("./services/badgeService.js");
-      const eligible = await isMerchantEligibleForBadge(merchant.id);
-      const verified = await isMerchantVerified(merchant.id);
-
-      res.json({
-        ...profile,
-        badgeEligible: eligible && !verified, // Eligible but not yet verified
-      });
+      res.json(profile);
     } catch (error) {
       console.error("Profile update error:", error);
       res.status(500).json({ error: "Failed to update profile" });
@@ -1142,7 +1133,7 @@ export async function registerRoutes(
         }));
 
       // Check verification status
-      const { isMerchantVerified } = await import("./services/badgeService.js");
+      const { isMerchantVerified } = await import("./services/merchantVerification.js");
       const verified = await isMerchantVerified(merchant.id);
 
       // Return public data only
@@ -1181,8 +1172,8 @@ export async function registerRoutes(
         profile = await storage.getMerchantProfile(merchant.walletAddress);
         walletAddresses = await storage.getBusinessWalletAddresses(merchant.walletAddress);
 
-        // Also check if the merchant is verified (has minted the SBT badge)
-        const { isMerchantVerified } = await import("./services/badgeService.js");
+        // Also check if the merchant is verified
+        const { isMerchantVerified } = await import("./services/merchantVerification.js");
         isVerified = await isMerchantVerified(req.session.merchantId);
       } catch (dbError: any) {
         console.error("Get activation status error:", dbError);
@@ -1661,7 +1652,7 @@ export async function registerRoutes(
       }
 
       // Check merchant verification status (on-chain badge check)
-      const { isMerchantVerified } = await import("./services/badgeService.js");
+      const { isMerchantVerified } = await import("./services/merchantVerification.js");
       const isVerified = await isMerchantVerified(req.session.merchantId);
 
       // Get updated merchant status (may have been updated by isMerchantVerified)
@@ -1843,7 +1834,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Add a receiving address in Settings before sending an invoice." });
       }
       if (!isTest) {
-        const { isMerchantVerified } = await import("./services/badgeService.js");
+        const { isMerchantVerified } = await import("./services/merchantVerification.js");
         if (!(await isMerchantVerified(req.session.merchantId)) && merchant.status !== "verified") {
           return res.status(403).json({ error: "Complete business verification to send live invoices." });
         }
@@ -2370,7 +2361,7 @@ export async function registerRoutes(
   registerInvoiceRoutes(app);
   registerRefundRoutes(app);
   registerWebhookRoutes(app);
-  registerBadgeRoutes(app);
+  registerVerificationRoutes(app);
   registerProofRoutes(app);
   registerQRCodeRoutes(app);
   registerApiKeyRoutes(app);

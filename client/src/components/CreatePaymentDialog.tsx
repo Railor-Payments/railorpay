@@ -92,7 +92,7 @@ export function CreatePaymentDialog({ merchantId }: CreatePaymentDialogProps) {
 
   // Check merchant verification status
   const { data: verificationStatus, isLoading: isCheckingVerification } = useQuery<{ verified: boolean }>({
-    queryKey: ["/api/badges/verification"],
+    queryKey: ["/api/merchant/verification"],
     refetchInterval: 30000, // Refetch every 30s
   });
 

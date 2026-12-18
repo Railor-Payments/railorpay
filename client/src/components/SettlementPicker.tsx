@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 
 const networks = {
   USDC:["Arc","arc-icon.png"], EURC:["Arc","arc-icon.png"],
-  USDC_BASE:["Base","base.svg"], USDC_SOLANA:["Solana","solana.png"]
+  USDC_BASE:["Base","chains/base.svg"], USDC_SOLANA:["Solana","chains/solana.svg"]
 };
 export function SettlementPicker({value,choose,wallet,setWallet,test,error}:{
   value?:Destination;choose:(d:Destination)=>void;wallet?:string;setWallet:(s:string)=>void;test:boolean;error?:string;
