@@ -9,6 +9,7 @@ import { Page } from "@/components/desk/Page";
 import { Amount, Blank, CopyButton, CopyLine, Facts, Pane, Status } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useProjects } from "@/hooks/useProjects";
 import { apiRequest } from "@/lib/queryClient";
 import { getExplorerLink } from "@/lib/arc";
 
@@ -21,6 +22,7 @@ function failureReason(payment: Payment): string | null {
 }
 
 export default function DashboardPaymentDetails() {
+  const { nameOf } = useProjects();
   const { id } = useParams<{ id: string }>();
 
   const { data: payment, isLoading, refetch } = useQuery<Payment>({
@@ -73,6 +75,7 @@ export default function DashboardPaymentDetails() {
       <Facts items={[
         { label: "Customer", value: payment.customerEmail || "Not given" },
         { label: "Created", value: new Date(payment.createdAt).toLocaleString() },
+        payment.projectId ? { label: "Project", value: nameOf(payment.projectId) ?? "Archived project" } : null,
         payment.platformFee && payment.netMerchantAmount ? { label: "Railor Pay fee", value: <Amount value={payment.platformFee} currency={payment.currency} logo={false} digits={6}/> } : null,
         payment.platformFee && payment.netMerchantAmount ? { label: "You receive", value: <b className="font-medium"><Amount value={payment.netMerchantAmount} currency={payment.currency} logo={false} digits={6}/></b> } : null,
         payment.settlementTime ? { label: "Settled in", value: `${payment.settlementTime}s` } : null,

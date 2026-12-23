@@ -22,6 +22,8 @@ class Payments:
         currency: Optional[str] = None,
         description: Optional[str] = None,
         customer_email: Optional[str] = None,
+        project_id: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Create a new payment (happy path - recommended for most users).
@@ -38,6 +40,8 @@ class Payments:
             currency: Payment currency (optional, defaults to "USDC")
             description: Payment description (optional)
             customer_email: Customer email address (optional)
+            project_id: Project the sale belongs to (optional; a project key fills this in)
+            idempotency_key: Your order reference. Repeating it returns the same payment (optional)
             
         Returns:
             Payment creation response with checkout_url
@@ -60,6 +64,10 @@ class Payments:
             data["description"] = description
         if customer_email is not None:
             data["customerEmail"] = customer_email
+        if project_id is not None:
+            data["projectId"] = project_id
+        if idempotency_key is not None:
+            data["idempotencyKey"] = idempotency_key
         
         # All other fields are inferred server-side
         return self.client.request("/api/payments/create", method="POST", data=data)
@@ -135,6 +143,15 @@ class Payments:
         
         return self.client.request("/api/payments/create", method="POST", data=data)
     
+    def list(self, limit: int = 50, offset: int = 0, status: Optional[str] = None, project_id: Optional[str] = None) -> Dict[str, Any]:
+        """List payments, newest first."""
+        params: Dict[str, Any] = {"limit": limit, "offset": offset}
+        if status is not None:
+            params["status"] = status
+        if project_id is not None:
+            params["projectId"] = project_id
+        return self.client.request("/api/payments", params=params)
+
     def retrieve(self, payment_id: str) -> Dict[str, Any]:
         """
         Retrieve a payment by ID.

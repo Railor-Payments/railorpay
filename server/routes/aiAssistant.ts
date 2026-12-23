@@ -231,9 +231,9 @@ function enforceArcPayRules(text: string): string {
       // Replace with correct package name
       return text.replace(
         new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'),
-        term.includes('npm') ? 'npm install ./railorpay-0.4.0.tgz' :
-        term.includes('pip') ? 'pip install ./railorpay-0.4.0-py3-none-any.whl' :
-        term.includes('yarn') ? 'yarn add ./railorpay-0.4.0.tgz' :
+        term.includes('npm') ? 'npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz' :
+        term.includes('pip') ? 'pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl' :
+        term.includes('yarn') ? 'yarn add https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz' :
         'railorpay'
       );
     }
@@ -436,7 +436,7 @@ SELF-CHECK 1: SDK NAME VALIDATION
 - Allowed npm package: railorpay ONLY
 - Allowed pip package: railorpay ONLY
 - If your response includes ANY other SDK name → STOP and correct it
-- Valid commands: npm install ./railorpay-0.4.0.tgz, pip install ./railorpay-0.4.0-py3-none-any.whl, yarn add ./railorpay-0.4.0.tgz
+- Valid commands: npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz, pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl, yarn add https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 - Invalid commands: ANY other install command
 
 SELF-CHECK 2: OUTPUT POLICY
@@ -476,12 +476,12 @@ If any self-check fails, regenerate the answer before showing it to the user.
 
 📦 OFFICIAL SDKs (DO NOT MODIFY - THESE ARE CORRECT):
 JavaScript / TypeScript (Frontend & Backend):
-- npm install ./railorpay-0.4.0.tgz
-- yarn add ./railorpay-0.4.0.tgz
+- npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
+- yarn add https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 - Import: import { ArcPayClient } from "railorpay";
 
 Python SDK:
-- pip install ./railorpay-0.4.0-py3-none-any.whl
+- pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
 - Import: from railorpay import ArcPayClient
 
 ❌ THERE IS NO PACKAGE NAMED:
@@ -554,7 +554,7 @@ EXAMPLE CORRECT RESPONSE:
 Install the Railor Pay SDK:
 
 \`\`\`bash
-npm install ./railorpay-0.4.0.tgz
+npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 \`\`\`
 
 Then import and use:
@@ -589,8 +589,8 @@ npm install arcpay-sdk  ❌ WRONG PACKAGE NAME
  * CRITICAL IMMUTABLE FACTS (MUST NEVER CHANGE):
  * - npm package name: railorpay
  * - Python package name: railorpay
- * - JS install command: npm install ./railorpay-0.4.0.tgz
- * - Python install command: pip install ./railorpay-0.4.0-py3-none-any.whl
+ * - JS install command: npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
+ * - Python install command: pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
  * - Network: ARC Network (testnet during beta)
  * - Product type: Stablecoin payment gateway
  * 
@@ -636,12 +636,12 @@ Railor Pay is currently running in public beta on ARC testnet.
 
 📦 OFFICIAL SDKs (CORRECT NAMES - DO NOT CHANGE):
 JavaScript / TypeScript (Frontend & Backend):
-- npm install ./railorpay-0.4.0.tgz
-- yarn add ./railorpay-0.4.0.tgz
+- npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
+- yarn add https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 - Import: import { ArcPayClient } from "railorpay";
 
 Python SDK:
-- pip install ./railorpay-0.4.0-py3-none-any.whl
+- pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
 - Import: from railorpay import ArcPayClient
 
 ❌ INCORRECT PACKAGE NAMES (NEVER USE):
@@ -729,8 +729,8 @@ Enterprise:
 - Never guess - always use confirmed information
 
 ✅ CORRECT EXAMPLES:
-Installing SDK in React: npm install ./railorpay-0.4.0.tgz
-Installing SDK in Python: pip install ./railorpay-0.4.0-py3-none-any.whl
+Installing SDK in React: npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
+Installing SDK in Python: pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
 
 ❌ INCORRECT EXAMPLES (NEVER DO THIS):
 npm install arcpay-sdk (WRONG)

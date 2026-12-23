@@ -1,3 +1,4 @@
+import { sdk } from "@shared/sdk";
 import { useState } from "react";
 import { ArrowUpRight, Download } from "lucide-react";
 import { Link } from "wouter";
@@ -11,8 +12,8 @@ import supabaseHandler from "../../../integrations/supabase-edge-function.ts?raw
 import supabaseSql from "../../../integrations/supabase-schema.sql?raw";
 
 const sdks = {
-  node: { name: "Node.js", install: "npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz", code: quickstart.JavaScript, file: "/sdk/railorpay-0.5.1.tgz" },
-  python: { name: "Python", install: "pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl", code: quickstart.Python, file: "/sdk/railorpay-0.5.0-py3-none-any.whl" },
+  node: { name: "Node.js", install: sdk.node.install, code: quickstart.JavaScript, file: sdk.node.file },
+  python: { name: "Python", install: sdk.python.install, code: quickstart.Python, file: sdk.python.file },
 };
 
 const stores = {

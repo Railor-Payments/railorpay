@@ -10,6 +10,7 @@ import type { Payment } from "@shared/schema";
 import { destinations, settlementFields } from "@shared/settlement";
 import { SettlementPicker } from "@/components/SettlementPicker";
 import { Page } from "@/components/desk/Page";
+import { ProjectPick } from "@/components/desk/ProjectPick";
 import { AmountInput, ImagePick, showProblems } from "@/components/desk/fields";
 import { Amount, Blank, CopyButton, Failed, Pane, RowsWait, Status, useNew } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { useAdmin } from "@/hooks/useAdmin";
 import { useMerchantPremium } from "@/hooks/useMerchantPremium";
 import { useTestMode } from "@/hooks/useTestMode";
 import { useToast } from "@/hooks/use-toast";
+import { problemOf } from "@/lib/problem";
 import { apiRequest } from "@/lib/queryClient";
 
 const createPaymentLinkSchema = z.object({
@@ -39,6 +41,7 @@ const createPaymentLinkSchema = z.object({
     (val) => !val || (!isNaN(parseFloat(val)) && parseFloat(val) > 0),
     "Expiry must be a positive number"
   ),
+  projectId: z.string().nullable().optional(),
   merchantFeePercentage: z.string().optional().refine(
     (val) => !val || (!isNaN(parseFloat(val)) && parseFloat(val) >= 0 && parseFloat(val) <= 100),
     "Fee percentage must be between 0 and 100"
@@ -123,6 +126,7 @@ export default function DashboardPaymentLinks() {
         expiresInMinutes: data.expiresInMinutes ? parseInt(data.expiresInMinutes, 10) : undefined,
         merchantFeePercentage: data.merchantFeePercentage ? parseFloat(data.merchantFeePercentage) : undefined,
         isTest: testMode,
+        projectId: data.projectId || undefined,
         metadata: Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : undefined,
       });
       return await response.json();
@@ -153,7 +157,7 @@ export default function DashboardPaymentLinks() {
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to create payment link",
+        description: problemOf(error, "The payment link was not created."),
         variant: "destructive",
       });
     },
@@ -283,6 +287,8 @@ export default function DashboardPaymentLinks() {
               <FormControl><Input placeholder="Order 123" {...field}/></FormControl>
               <FormMessage/>
             </FormItem>}/>
+
+            <ProjectPick value={form.watch("projectId") ?? null} onChange={projectId => form.setValue("projectId", projectId)} none="No project"/>
 
             <FormField control={form.control} name="customerEmail" render={({ field }) => <FormItem>
               <FormLabel>Customer email (optional)</FormLabel>

@@ -1,8 +1,10 @@
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { estimateFees } from "./feeEstimate";
 import { payResources } from "./payResources";
+import { AI_SETUP_PROMPT } from "./aiSetupPrompt";
+import { sdk } from "../../../shared/sdk";
 
 test("resource paths are unique and all linked article and documentation anchors exist", () => {
   const paths = new Set(payResources.map(r => r.path));
@@ -35,4 +37,13 @@ test("invalid amounts, excess precision and non-integer counts have no estimated
     assert.equal(estimateFees(amount, "1"), null);
   }
   for (const count of ["", "0", "-2", "1000000", "1.5"]) assert.equal(estimateFees("100", count), null);
+});
+
+test("the docs carry the same setup prompt and SDK version as the product, and the files exist", () => {
+  const docs = readFileSync(new URL("./pay-guides.md", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  assert.ok(docs.includes("```text\n" + AI_SETUP_PROMPT + "\n```"));
+  for (const { file, install } of [sdk.node, sdk.python]) {
+    assert.ok(docs.includes(install), install);
+    assert.ok(existsSync(new URL("../../../public" + file, import.meta.url)), file);
+  }
 });

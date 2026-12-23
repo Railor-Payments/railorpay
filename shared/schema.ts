@@ -93,6 +93,7 @@ export const payments = pgTable("payments", {
   platformFee: decimal("platform_fee", { precision: 18, scale: 6 }), // Platform fee amount (0.5% of gross amount)
   netMerchantAmount: decimal("net_merchant_amount", { precision: 18, scale: 6 }), // Amount merchant receives after platform fee
   platformFeeWallet: text("platform_fee_wallet"), // Wallet address that received platform fee
+  projectId: varchar("project_id"), // Project (pay_projects) this payment belongs to, or null for the business itself
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -128,8 +129,9 @@ export const webhookEndpoints = pgTable("webhook_endpoints", {
 
 export const webhookEvents = pgTable("webhook_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  endpointId: varchar("endpoint_id").notNull().references(() => webhookEndpoints.id),
-  eventType: webhookEventTypeEnum("event_type").notNull(),
+  // Holds a webhook_subscriptions id. The name is from the retired webhook_endpoints table.
+  endpointId: varchar("endpoint_id").notNull().references(() => webhookSubscriptions.id, { onDelete: "cascade" }),
+  eventType: text("event_type").notNull(),
   payload: text("payload").notNull(),
   status: webhookEventStatusEnum("status").notNull().default("pending"),
   attempts: integer("attempts").notNull().default(0),
@@ -159,6 +161,7 @@ export const webhookSubscriptions = pgTable("webhook_subscriptions", {
   events: text("events").array().notNull(),
   secret: text("secret").notNull(),
   active: boolean("active").notNull().default(true),
+  projectId: varchar("project_id"), // Set: only this project's events. Null: every event of the business.
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -292,11 +295,10 @@ export const invoicesRelations = relations(invoices, ({ one }) => ({
 
 export const webhookEndpointsRelations = relations(webhookEndpoints, ({ one, many }) => ({
   merchant: one(merchants, { fields: [webhookEndpoints.merchantId], references: [merchants.id] }),
-  events: many(webhookEvents),
 }));
 
 export const webhookEventsRelations = relations(webhookEvents, ({ one }) => ({
-  endpoint: one(webhookEndpoints, { fields: [webhookEvents.endpointId], references: [webhookEndpoints.id] }),
+  endpoint: one(webhookSubscriptions, { fields: [webhookEvents.endpointId], references: [webhookSubscriptions.id] }),
 }));
 
 export const treasuryBalancesRelations = relations(treasuryBalances, ({ one }) => ({
@@ -802,11 +804,28 @@ export type InsertEmailConfig = typeof emailConfig.$inferInsert;
 export type EmailLog = typeof emailLogs.$inferSelect;
 export type InsertEmailLog = typeof emailLogs.$inferInsert;
 
+/** A product or website inside a business. The business keeps verification, wallet and fees. */
+export const payProjects=pgTable("pay_projects",{
+  id:varchar("id").primaryKey().default(sql`gen_random_uuid()::text`),
+  merchantId:varchar("merchant_id").notNull().references(()=>merchants.id,{onDelete:"cascade"}),
+  name:text("name").notNull(),logoUrl:text("logo_url"),
+  color:text("color").default("#231e24").notNull(),supportEmail:text("support_email"),
+  domain:text("domain"),domainToken:text("domain_token").notNull(),
+  domainVerifiedAt:timestamp("domain_verified_at",{withTimezone:true}),
+  domainMethod:text("domain_method",{enum:["dns","file"]}),
+  createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull(),
+  archivedAt:timestamp("archived_at",{withTimezone:true}),
+});
+export type PayProject=typeof payProjects.$inferSelect;
 export const payAccess=pgTable("pay_access",{
-  merchantId:varchar("merchant_id").primaryKey().references(()=>merchants.id,{onDelete:"cascade"}),
+  id:varchar("id").primaryKey().default(sql`gen_random_uuid()::text`),
+  merchantId:varchar("merchant_id").notNull().references(()=>merchants.id,{onDelete:"cascade"}),
+  projectId:varchar("project_id").references(()=>payProjects.id,{onDelete:"cascade"}),
+  name:text("name"),
   digest:text("digest").notNull().unique(),display:text("display").notNull(),
   mode:text("mode",{enum:["test","live"]}).notNull(),
   permissions:text("permissions").array().notNull(),
+  lastUsedAt:timestamp("last_used_at",{withTimezone:true}),
   createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
 });
 export const payProducts=pgTable("pay_products",{
@@ -817,5 +836,6 @@ export const payProducts=pgTable("pay_products",{
   price:decimal("price",{precision:18,scale:6}).notNull(),
   destination:text("destination",{enum:["USDC","USDC_BASE","USDC_SOLANA","EURC"]}).notNull(),
   solanaWallet:text("solana_wallet"),active:boolean("active").default(true).notNull(),
+  projectId:varchar("project_id").references(()=>payProjects.id,{onDelete:"set null"}),
   createdAt:timestamp("created_at",{withTimezone:true}).defaultNow().notNull()
 });

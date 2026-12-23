@@ -3,13 +3,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, Send, Trash2, Webhook } from "lucide-react";
 import type { WebhookEvent, WebhookSubscription } from "@shared/schema";
 import { Page } from "@/components/desk/Page";
+import { ProjectPick } from "@/components/desk/ProjectPick";
 import { Scene } from "@/components/desk/Scene";
 import { Blank, CodeBox, CopyLine, Failed, Pane, RowsWait, Status } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useProjects } from "@/hooks/useProjects";
 import { useToast } from "@/hooks/use-toast";
+import { problemOf } from "@/lib/problem";
 import { apiRequest } from "@/lib/queryClient";
 
 const eventGroups = [
@@ -50,7 +53,9 @@ x-arc-idempotency-key: <same on every retry>
     "currency": "USDC",
     "status": "confirmed",
     "txHash": "0x…",
-    "payerWallet": "0x…"
+    "payerWallet": "0x…",
+    "projectId": "<project id or null>",
+    "isTest": false
   },
   "timestamp": "2026-01-01T00:00:00.000Z"
 }`;
@@ -61,17 +66,19 @@ export default function DashboardWebhooks() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [secret, setSecret] = useState("");
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const { nameOf } = useProjects();
 
   const { data: subscriptions = [], isLoading, isError, refetch } = useQuery<WebhookSubscription[]>({
     queryKey: ["/api/webhooks/subscriptions"],
   });
 
-  const { data: events = [] } = useQuery<WebhookEvent[]>({
+  const { data: events = [], refetch: refetchEvents } = useQuery<WebhookEvent[]>({
     queryKey: ["/api/webhooks/events"],
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: { url: string; events: string[] }) => {
+    mutationFn: async (data: { url: string; events: string[]; projectId: string | null }) => {
       const response = await apiRequest("POST", "/api/webhooks/subscriptions", data);
       return await response.json() as { secret?: string };
     },
@@ -90,7 +97,7 @@ export default function DashboardWebhooks() {
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to create webhook",
+        description: problemOf(error, "The endpoint was not added."),
         variant: "destructive",
       });
     },
@@ -110,7 +117,7 @@ export default function DashboardWebhooks() {
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete webhook",
+        description: problemOf(error, "The endpoint was not deleted."),
         variant: "destructive",
       });
     },
@@ -118,19 +125,17 @@ export default function DashboardWebhooks() {
 
   const testMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest("POST", `/api/webhooks/subscriptions/${id}/test`, {});
+      const response = await apiRequest("POST", `/api/webhooks/subscriptions/${id}/test`, {});
+      return await response.json() as { success: boolean; message: string };
     },
-    onSuccess: () => {
-      toast({
-        title: "Test webhook sent",
-        description: "A test webhook has been sent to your endpoint.",
-      });
-      refetch();
+    onSuccess: ({ success, message }) => {
+      toast({ title: success ? "Test delivered" : "Test not delivered", description: message, variant: success ? "default" : "destructive" });
+      void refetchEvents();
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to send test webhook",
+        description: problemOf(error, "The test was not sent."),
         variant: "destructive",
       });
     },
@@ -161,6 +166,7 @@ export default function DashboardWebhooks() {
     createMutation.mutate({
       url: webhookUrl,
       events: selectedEvents,
+      projectId,
     });
   };
 
@@ -180,7 +186,7 @@ export default function DashboardWebhooks() {
         : isError ? <Failed retry={() => void refetch()}>Endpoints could not load.</Failed>
         : !subscriptions.length ? <Blank icon={Webhook} title="No endpoints yet" action={{ label: "Add endpoint", onClick: openCreate }}>Give us your server's address and it gets a signed request each time a payment goes through or fails.</Blank>
         : <div className="rows">{subscriptions.map(sub => <div key={sub.id} className="row hook">
-          <div><code>{sub.url}</code><p>{sub.events.join(", ")}</p></div>
+          <div><code>{sub.url}</code><p>{sub.projectId && <><b>{nameOf(sub.projectId) ?? "Archived project"}</b> · </>}{sub.events.join(", ")}</p></div>
           <Status value={sub.active ? "active" : "inactive"}/>
           <Button variant="outline" size="sm" onClick={() => testMutation.mutate(sub.id)} disabled={testMutation.isPending}><Send/>{testMutation.isPending && testMutation.variables === sub.id ? "Sending…" : "Send test"}</Button>
           <button type="button" className="desk-icon" aria-label={`Delete ${sub.url}`} onClick={() => deleteMutation.mutate(sub.id)} disabled={deleteMutation.isPending}><Trash2/></button>
@@ -218,6 +224,7 @@ export default function DashboardWebhooks() {
           : <form className="form" onSubmit={handleCreateWebhook}>
             <label className="grid gap-2 text-[.9375rem] font-medium">Address on your server
               <Input id="webhook-url" className="font-mono" placeholder="https://yourdomain.com/webhooks/railor-pay" value={webhookUrl} onChange={event => setWebhookUrl(event.target.value)}/></label>
+            <ProjectPick label="Send events from" value={projectId} onChange={setProjectId}/>
             <div className="grid gap-4">{eventGroups.map(group => <fieldset key={group.name} className="event-group">
               <legend>{group.name}<button type="button" className="pane-link" onClick={() => toggleGroup(group.events)}>{group.events.every(event => selectedEvents.includes(event)) ? "None" : "All"}</button></legend>
               <div>{group.events.map(event => <button type="button" key={event} aria-pressed={selectedEvents.includes(event)} onClick={() => toggleEvent(event)}>{event.replace(/^(payment|invoice|subscription)\./, "")}</button>)}</div>

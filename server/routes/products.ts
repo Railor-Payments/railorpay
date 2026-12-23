@@ -3,13 +3,15 @@ import type { RequestHandler as Handler } from "express";
 const route =
   (fn: Handler): Handler =>
   (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch(() =>
-      res
-        .status(503)
-        .json({
-          error:
-            "Catalog or API key storage unavailable. Check the database migration.",
-        }),
+    Promise.resolve(fn(req, res, next)).catch((error) =>
+      error instanceof ProjectError
+        ? res.status(error.status).json({ error: error.message })
+        : res
+            .status(503)
+            .json({
+              error:
+                "Catalog or API key storage unavailable. Check the database migration.",
+            }),
     );
   };
 import type { Express, Request } from "express";
@@ -20,7 +22,7 @@ import { requireDb } from "../db.js";
 import { payProducts as products } from "../../shared/schema.js";
 import { destinations, settlementFields } from "../../shared/settlement.js";
 import { rateLimit } from "../middleware/rateLimit.js";
-import { requireApiKey } from "../middleware/apiKeyAuth.js";
+import { ProjectError, projectFor, requireWorkspace } from "../middleware/workspace.js";
 import { solanaOwner } from "../services/solanaReceipt.js";
 import { createPayment } from "../services/paymentService.js";
 import { CheckoutError } from "../services/checkoutSpec.js";
@@ -45,6 +47,7 @@ const product = z
     destination: z.enum(destinations).default("USDC"),
     solanaWallet: z.string().trim().max(44).nullable().optional(),
     active: z.boolean().default(true),
+    projectId: z.string().max(64).nullable().optional(),
   })
   .strict();
 const order = z
@@ -58,6 +61,7 @@ function scope(req: Request) {
   return and(
     eq(products.merchantId, req.merchant!.id),
     eq(products.mode, req.apiKeyMode!),
+    req.apiKeyProjectId ? eq(products.projectId, req.apiKeyProjectId) : undefined,
     req.params.id ? eq(products.id, req.params.id) : undefined,
   );
 }
@@ -71,7 +75,7 @@ function validDestination(p: {
 }
 
 export function registerProductRoutes(app: Express) {
-  const auth = [rateLimit, requireApiKey];
+  const auth = [rateLimit, requireWorkspace];
   app.post(
     url,
     ...auth,
@@ -84,10 +88,14 @@ export function registerProductRoutes(app: Express) {
             error:
               "Provide a product name, positive decimal price and valid settlement details.",
           });
+      if (req.apiKeyMode === "live" && req.merchant!.status !== "verified")
+        return res.status(403).json({ error: "Verify your business first." });
+      const projectId = await projectFor(req, parsed.data.projectId);
       const [row] = await requireDb()
         .insert(products)
         .values({
           ...parsed.data,
+          projectId,
           merchantId: req.merchant!.id,
           mode: req.apiKeyMode!,
         })
@@ -103,6 +111,7 @@ export function registerProductRoutes(app: Express) {
         .object({
           limit: z.coerce.number().int().min(1).max(100).default(50),
           offset: z.coerce.number().int().min(0).default(0),
+          projectId: z.string().max(64).optional(),
         })
         .safeParse(req.query);
       if (!page.success)
@@ -110,7 +119,7 @@ export function registerProductRoutes(app: Express) {
       const items = await requireDb()
         .select()
         .from(products)
-        .where(scope(req))
+        .where(and(scope(req), page.data.projectId ? eq(products.projectId, page.data.projectId) : undefined))
         .orderBy(desc(products.createdAt), products.id)
         .limit(page.data.limit)
         .offset(page.data.offset);
@@ -136,6 +145,7 @@ export function registerProductRoutes(app: Express) {
       const changes = product.partial().safeParse(req.body);
       if (!changes.success || !Object.keys(changes.data).length)
         return res.status(400).json({ error: "Invalid product update." });
+      if (changes.data.projectId !== undefined) changes.data.projectId = await projectFor(req, changes.data.projectId);
       const row = await requireDb().transaction(async (tx) => {
         const [current] = await tx
           .select()
@@ -200,6 +210,7 @@ export function registerProductRoutes(app: Express) {
       try {
         const payment = await createPayment({
           ...fields,
+          projectId: item.projectId,
           amount,
           merchantId: merchant.id,
           merchantWallet,

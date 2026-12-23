@@ -1,0 +1,65 @@
+name: Release SDKs
+
+# Publish one SDK by pushing its tag:
+#   sdk-npm-v0.6.0     -> railorpay on npm
+#   sdk-python-v0.6.0  -> railorpay on PyPI
+#
+# One-time setup, outside this repo:
+#   npm : add a granular access token that can publish as the NPM_TOKEN secret for the first release.
+#         After it, add this workflow as a trusted publisher on the package page and delete the token.
+#   PyPI: add this workflow as a pending publisher for "railorpay", environment "pypi". No token needed.
+
+on:
+  push:
+    tags: ["sdk-npm-v*", "sdk-python-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    if: startsWith(github.ref_name, 'sdk-npm-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: railorpay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Tag must match package.json
+        run: test "sdk-npm-v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npm ci
+      - run: npm run build
+      - run: npm publish --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  python:
+    if: startsWith(github.ref_name, 'sdk-python-v')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: railorpay_py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build requests
+      - name: Tag must match the package version
+        run: test "sdk-python-v$(python -c "import railorpay; print(railorpay.__version__)")" = "${GITHUB_REF_NAME}"
+      - run: python test_railorpay.py
+      - run: python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: railorpay_py/dist

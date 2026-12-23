@@ -44,6 +44,11 @@ export async function enforceTestLiveIsolation(
         .where(eq(payments.id, paymentId))
         .limit(1);
 
+      // A project key must not learn about, or act on, another project's payments.
+      if (payment && req.apiKeyProjectId && payment.projectId !== req.apiKeyProjectId) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+
       if (payment) {
         const paymentIsTest = payment.isTest;
         const keyIsTest = mode === "test";

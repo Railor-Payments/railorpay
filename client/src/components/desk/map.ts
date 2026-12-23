@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowLeftRight, BookOpen, ChartNoAxesColumn, FileText, FlaskConical, Key, LayoutGrid, Link2, Percent, Plug, QrCode, ReceiptText, Repeat, Sparkles, Users, Wallet, Webhook, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, BookOpen, Boxes, ChartNoAxesColumn, FileText, FlaskConical, Key, LayoutGrid, Link2, Package, Percent, Plug, QrCode, ReceiptText, Repeat, Sparkles, Users, Wallet, Webhook, type LucideIcon } from "lucide-react";
 
 export type Place = { title: string; href: string; icon: LucideIcon };
 export type Group = { title: string; items: Place[] };
@@ -9,10 +9,12 @@ export const groups: Group[] = [
     { title: "Overview", icon: LayoutGrid, href: "/dashboard" },
     { title: "Transactions", icon: ReceiptText, href: "/dashboard/transactions" },
     { title: "Links", icon: Link2, href: "/dashboard/payment-links" },
+    { title: "Products", icon: Package, href: "/dashboard/products" },
     { title: "Invoices", icon: FileText, href: "/dashboard/invoices" },
     { title: "QR codes", icon: QrCode, href: "/dashboard/qr-codes" },
     { title: "Customers", icon: Users, href: "/dashboard/customers" },
     { title: "Reports", icon: ChartNoAxesColumn, href: "/dashboard/reports" },
+    { title: "Projects", icon: Boxes, href: "/dashboard/projects" },
   ] },
   { title: "Finance", items: [
     { title: "Balances", icon: Wallet, href: "/dashboard/treasury" },
@@ -43,5 +45,6 @@ export function isHere(path: string, href: string) {
   const target = href.split("#")[0];
   if (path === target) return true;
   if (target === "/dashboard/transactions") return path.startsWith("/dashboard/payments");
+  if (target === "/dashboard/projects") return path.startsWith("/dashboard/projects/");
   return false;
 }

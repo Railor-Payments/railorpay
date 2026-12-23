@@ -1,5 +1,10 @@
 import { countReferral } from "./aeoReferral.js";
 import { registerProductRoutes } from "./routes/products.js";
+import { registerProjectRoutes } from "./routes/projects.js";
+import { registerBusinessRoutes } from "./routes/businesses.js";
+import { ProjectError, projectFor, requireOwner, sessionOnly } from "./middleware/workspace.js";
+import { checkoutProject } from "./services/projectBrand.js";
+import { publicUrlProblem } from "./lib/publicHttp.js";
 import { globalConfig, merchants as merchantTable } from "../shared/schema.js";
 import { receivingAddress, receivingKey } from "./services/receivingAddress.js";
 import { parseReceivingAddress } from "../shared/receivingAddress.js";
@@ -99,6 +104,7 @@ const createPaymentSchema = z.object({
   gasSponsored: z.coerce.boolean().optional().default(false), // Gas sponsorship preference
   merchantFeePercentage: z.coerce.number().min(0).max(100).optional(), // Merchant fee percentage (0-100)
   metadata: z.string().optional(), // JSON string for additional metadata (e.g., products, productImages)
+  projectId: z.string().max(64).nullable().optional(), // Project inside the business
 });
 
 const createInvoiceSchema = z.object({
@@ -182,6 +188,7 @@ export async function registerRoutes(
   });
 
   registerIdentityRoutes(app);
+  registerBusinessRoutes(app);
   app.post("/api/auth/register", rateLimit, async (req, res) => {
     try {
       const result = registerSchema.safeParse(req.body);
@@ -1432,7 +1439,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/payments", requireAuth, async (req, res) => {
+  app.get("/api/payments", sessionOnly, requireAuth, async (req, res) => {
     try {
       if (!req.session.merchantId) {
         return res.json([]);
@@ -1548,10 +1555,7 @@ export async function registerRoutes(
       return res.status(404).json({ error: "Payment not found" });
     }
 
-    // If user is authenticated via session, verify ownership
-    if (req.session.merchantId && payment.merchantId !== req.session.merchantId) {
-      return res.status(403).json({ error: "Access denied" });
-    }
+    // Anyone with the link may open a checkout, including a merchant paying another business.
 
     // Get merchant profile if merchantWallet is available
     let merchantProfile = null;
@@ -1581,22 +1585,25 @@ export async function registerRoutes(
       }
     }
     const brand = await readBrand(payment.merchantId).catch(()=>defaultBrand);
+    const project = await checkoutProject(payment).catch(()=>null);
     const response = {
       ...payment,
       ...checkout,
-      checkoutBrand: brand.enabled && merchantProfile?.businessName ? brand : null,
+      checkoutBrand: project?.brand ?? (brand.enabled && merchantProfile?.businessName ? brand : null),
+      // The legal business stays visible next to the project's name.
+      checkoutProject: project ? { domain: project.domain, soldBy: merchantProfile?.businessName ?? null } : null,
       explorerLink: payment.txHash ? getExplorerLink(payment.txHash, payment.isTest, payment.paymentChainId) : null,
-      merchantProfile: merchantProfile ? {
-        businessName: merchantProfile.businessName,
-        logoUrl: merchantProfile.logoUrl,
-        defaultGasSponsorship: merchantProfile.defaultGasSponsorship,
+      merchantProfile: merchantProfile || project ? {
+        businessName: project?.name ?? merchantProfile!.businessName,
+        logoUrl: project ? project.logoUrl : merchantProfile!.logoUrl,
+        defaultGasSponsorship: merchantProfile?.defaultGasSponsorship ?? false,
       } : null,
     };
 
     res.json(response);
   });
 
-  app.post("/api/payments", requireAuth, async (req, res) => {
+  app.post("/api/payments", requireAuth, requireOwner, async (req, res) => {
     try {
       if (!req.session.merchantId) {
         return res.status(400).json({ error: "No merchant associated with account" });
@@ -1671,6 +1678,7 @@ export async function registerRoutes(
       const { createPayment } = await import("./services/paymentService.js");
       const payment = await createPayment({
         merchantId: req.session.merchantId,
+        projectId: await projectFor(req, data.projectId),
         amount,
         currency,
         settlementCurrency: settlementCurrency || currency,
@@ -1713,7 +1721,7 @@ export async function registerRoutes(
 
       res.json(payment);
     } catch (error) {
-      if (error instanceof CheckoutError) return res.status(error.status).json({error:error.message});
+      if (error instanceof CheckoutError || error instanceof ProjectError) return res.status(error.status).json({error:error.message});
       console.error("Create payment error:", error);
       res.status(500).json({ error: "Failed to create payment" });
     }
@@ -1945,7 +1953,7 @@ export async function registerRoutes(
   });
 
   // Webhook subscriptions (session-based for admin portal)
-  app.get("/api/webhooks/subscriptions", requireAuth, async (req, res) => {
+  app.get("/api/webhooks/subscriptions", sessionOnly, requireAuth, async (req, res) => {
     try {
       if (!req.session.merchantId) {
         return res.json([]);
@@ -1958,6 +1966,7 @@ export async function registerRoutes(
           url: sub.url,
           events: sub.events,
           active: sub.active,
+          projectId: sub.projectId,
           createdAt: sub.createdAt,
           // Don't return secret for security
         }))
@@ -1968,7 +1977,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/webhooks/subscriptions", requireAuth, async (req, res) => {
+  app.post("/api/webhooks/subscriptions", sessionOnly, requireAuth, requireOwner, async (req, res) => {
     try {
       if (!req.session.merchantId) {
         return res.status(401).json({ error: "Unauthorized" });
@@ -1984,14 +1993,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: "At least one event type is required" });
       }
 
-      try {
-        new URL(url);
-      } catch {
-        return res.status(400).json({ error: "Invalid URL" });
-      }
+      const problem = publicUrlProblem(url);
+      if (problem) return res.status(400).json({ error: problem });
 
       const subscription = await storage.createWebhookSubscription({
         merchantId: req.session.merchantId,
+        projectId: await projectFor(req, req.body.projectId),
         url,
         events,
         secret: generateWebhookSecret(),
@@ -2007,12 +2014,13 @@ export async function registerRoutes(
         secret: subscription.secret, // Return secret only on creation
       });
     } catch (error) {
+      if (error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
       console.error("Create webhook subscription error:", error);
       res.status(500).json({ error: "Failed to create webhook subscription" });
     }
   });
 
-  app.delete("/api/webhooks/subscriptions/:id", requireAuth, async (req, res) => {
+  app.delete("/api/webhooks/subscriptions/:id", sessionOnly, requireAuth, async (req, res) => {
     try {
       if (!req.session.merchantId) {
         return res.status(401).json({ error: "Unauthorized" });
@@ -2031,7 +2039,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/webhooks/events", requireAuth, async (req, res) => {
+  app.get("/api/webhooks/events", sessionOnly, requireAuth, async (req, res) => {
     if (!req.session.merchantId) {
       return res.json([]);
     }
@@ -2206,16 +2214,9 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Webhook subscription not found" });
       }
 
-      const { dispatchWebhook } = await import("./services/webhookService.js");
-      await dispatchWebhook(req.session.merchantId, "webhook.test", {
-        type: "webhook.test",
-        data: {
-          message: "This is a test webhook from Railor Pay",
-          timestamp: new Date().toISOString(),
-        },
-      });
-
-      res.json({ success: true, message: "Test webhook sent" });
+      const { sendTestWebhook } = await import("./services/webhookService.js");
+      const { delivered, reason } = await sendTestWebhook(subscription);
+      res.json({ success: delivered, message: delivered ? "Your server accepted the test." : reason });
     } catch (error) {
       console.error("Test webhook error:", error);
       res.status(500).json({ error: "Failed to send test webhook" });
@@ -2366,6 +2367,7 @@ export async function registerRoutes(
   registerQRCodeRoutes(app);
   registerApiKeyRoutes(app);
   registerProductRoutes(app);
+  registerProjectRoutes(app);
   registerBridgeRoutes(app);
 
   // Register invite routes

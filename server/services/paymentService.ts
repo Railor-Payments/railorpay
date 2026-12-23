@@ -36,6 +36,7 @@ export interface CreatePaymentRequest {
   merchantFeePercentage?: number; // Merchant fee percentage (0-100)
   idempotencyKey?: string; // Idempotency key for duplicate request prevention
   metadata?: string; // JSON string for additional metadata (e.g., product images)
+  projectId?: string | null; // Project inside the business, already checked by the caller
 }
 
 /**
@@ -81,6 +82,7 @@ export async function createPayment(request: CreatePaymentRequest) {
         settlementTime: payments.settlementTime,
         metadata: payments.metadata,
         idempotencyKey: payments.idempotencyKey,
+        projectId: payments.projectId,
         isDemo: payments.isDemo,
         isTest: payments.isTest,
         expiresAt: payments.expiresAt,
@@ -100,6 +102,9 @@ export async function createPayment(request: CreatePaymentRequest) {
       if ((existingPayment[0].paymentChainId ?? arc) !== chainId || existingPayment[0].currency !== request.currency || (sol && existingPayment[0].merchantWallet !== request.merchantWallet)) throw new CheckoutError(409, "Use a different idempotency key for this settlement route.");
       if (existingPayment[0].isTest !== (request.isTest ?? true)) {
         throw new CheckoutError(409, "Use a different idempotency key for this mode.");
+      }
+      if ((existingPayment[0].projectId ?? null) !== (request.projectId ?? null)) {
+        throw new CheckoutError(409, "Use a different idempotency key for this project.");
       }
       return existingPayment[0];
     }
@@ -190,6 +195,7 @@ export async function createPayment(request: CreatePaymentRequest) {
       customerEmail: request.customerEmail,
       merchantWallet: request.merchantWallet,
       platformFeeWallet: feeAddress,
+      projectId: request.projectId ?? null,
       isDemo: false, // Real payments only - no demo mode
       isTest: request.isTest !== undefined ? request.isTest : true, // Default to test mode only if not provided
       expiresAt,
@@ -223,6 +229,7 @@ export async function createPayment(request: CreatePaymentRequest) {
       settlementTime: payments.settlementTime,
       metadata: payments.metadata,
       idempotencyKey: payments.idempotencyKey,
+      projectId: payments.projectId,
       isDemo: payments.isDemo,
       isTest: payments.isTest,
       expiresAt: payments.expiresAt,
@@ -907,6 +914,7 @@ export async function checkPendingPayments() {
           settlementTime: payments.settlementTime,
           metadata: payments.metadata,
           idempotencyKey: payments.idempotencyKey,
+          projectId: payments.projectId,
           isDemo: payments.isDemo,
           isTest: payments.isTest,
           expiresAt: payments.expiresAt,

@@ -25,6 +25,8 @@
 .till-order h1 small, .till-big small { display: inline-flex; align-items: center; gap: 9px; font-size: 1.375rem; font-weight: 500; font-stretch: 100%; letter-spacing: -.01em; }
 .till-side .rp-token { background: #fff; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
 .till-for { margin-top: 12px; max-width: 34ch; font-size: 1.125rem; overflow-wrap: anywhere; }
+.till-site { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: .9375rem; overflow-wrap: anywhere; }
+.till-site span { display: inline-flex; align-items: center; gap: 7px; }
 
 /* The order, on a slip of paper */
 .slip { margin-top: auto; width: min(100%, 400px); color: var(--ink); background: #fff; animation: rise .9s .12s var(--ease) both; }

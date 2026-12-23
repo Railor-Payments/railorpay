@@ -14,8 +14,11 @@ class Products:
     def create(self, name: str, price: str, **fields):
         return self._client.request("/api/products", "POST", {"name": name, "price": price, **fields})
 
-    def list(self, limit: int = 50, offset: int = 0):
-        return self._client.request("/api/products", params={"limit": limit, "offset": offset})
+    def list(self, limit: int = 50, offset: int = 0, project_id: str = None):
+        params = {"limit": limit, "offset": offset}
+        if project_id:
+            params["projectId"] = project_id
+        return self._client.request("/api/products", params=params)
 
     def get(self, product_id: str):
         return self._client.request(_path(product_id))

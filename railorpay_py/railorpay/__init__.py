@@ -10,9 +10,11 @@ import os
 from .client import RailorPayClient, RailorPayError
 from .payments import Payments
 from .products import Products
+from .projects import Projects
+from .webhooks import Webhooks
 from typing import Dict, Any
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 
 class RailorPay:
@@ -29,6 +31,8 @@ class RailorPay:
         self._client = RailorPayClient(api_key, base_url)
         self.products = Products(self._client)
         self.payments = Payments(self._client)
+        self.projects = Projects(self._client)
+        self.webhooks = Webhooks(self._client)
     
     def ping(self) -> Dict[str, Any]:
         """
@@ -44,6 +48,10 @@ class RailorPay:
             "ok"
         """
         return self._client.ping()
+
+    def me(self) -> Dict[str, Any]:
+        """What this key is: its business, project, mode and permissions."""
+        return self._client.request("/api/me")
 
 
 def checkout(amount: str, currency: str = "USDC") -> str:

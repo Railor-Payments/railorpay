@@ -13,7 +13,7 @@ Create a 100 USDC checkout for a Pro upgrade on Arc Testnet. You’ll need a mer
 #### Prepare your workspace
 
 1. Open [Receiving wallets](https://pay.railor.xyz/dashboard/settings#wallets) and verify your receiving address. Use an EVM wallet on Arc Testnet.
-2. Open [API access](https://pay.railor.xyz/developers/api-keys). Select test mode and enable `payments:create` and `payments:read`.
+2. Open [API access](https://pay.railor.xyz/developers/api-keys), switch to **Test**, choose **Create key** and then **Run my app**.
 3. Save the key as `RAILOR_PAY_SECRET_KEY` in your server environment. Restart your application after updating its environment.
 
 Keep the key on your server. Never paste it into browser code or share it in a support request.
@@ -25,7 +25,7 @@ Install the package for your runtime from your project folder. Prefer an AI assi
 **Node.js**
 
 ```bash
-npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz
+npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 ```
 
 Save this as `checkout.mjs` and run `node checkout.mjs` on the server.
@@ -39,7 +39,7 @@ console.log(url);
 **Python**
 
 ```bash
-python -m pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl
+python -m pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
 ```
 
 Save this as `checkout.py` and run `python checkout.py` on the server.
@@ -72,8 +72,8 @@ Add Railor Pay stablecoin checkout (USDC/EURC) to this project.
 Reference: https://pay.railor.xyz/llms-full.txt (read it before writing code).
 
 1. Install the SDK for this project's server language:
-   - Node.js: npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz
-   - Python: pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl
+   - Node.js: npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
+   - Python: pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
 2. Read the key from the RAILOR_PAY_SECRET_KEY environment variable on the server only.
    Add RAILOR_PAY_SECRET_KEY= to .env.example, make sure .env is git-ignored, and ask me to paste my pay_ key into .env myself.
    Never hardcode, log, commit or send the key to the browser.
@@ -82,6 +82,8 @@ Reference: https://pay.railor.xyz/llms-full.txt (read it before writing code).
      const payment = await pay.payments.create({ amount: "25.00", currency: "USDC", description: "Order #123", customerEmail });
    - Python: pay = railorpay.RailorPay(os.environ["RAILOR_PAY_SECRET_KEY"]); payment = pay.payments.create(amount="25.00", currency="USDC", description="Order #123")
    Calculate the amount on the server. Save payment.id with the order, then redirect the buyer to payment.checkout_url.
+   If this project sells fixed plans, create each plan once with pay.products.create({ name, price }), keep the product id in config,
+   and start each sale with pay.products.checkout(productId, { idempotencyKey: orderId }).
 4. Add a webhook route for Railor Pay events. Verify the x-arc-signature header (hex HMAC-SHA256 of the raw request body, using the webhook secret from RAILOR_PAY_WEBHOOK_SECRET) before parsing JSON.
    Then call pay.payments.retrieve(id) and mark the order paid only when status is "confirmed". Make the handler safe to run twice.
 5. Keep test mode: a test key uses Arc Testnet, so no real money moves.
@@ -115,7 +117,7 @@ For a 100 USDC order at a 0.5% platform fee, the fee is 0.50 USDC and the mercha
 
 ### Keys and permissions {#account-management}
 
-Use one server key with only the permissions your integration needs. A key beginning with `pay_` is a secret. Never include it in a browser bundle, a mobile app, a checkout link, a support ticket or an AI prompt.
+Give each server its own key, with only the permissions it needs. A business can have up to 50 active keys. A key can also be limited to one [project](#projects), so it never sees the products or payments of another. A key beginning with `pay_` is a secret. Never include it in a browser bundle, a mobile app, a checkout link, a support ticket or an AI prompt.
 
 #### Request headers
 
@@ -129,9 +131,26 @@ The examples below read the key from the environment. The key determines the pay
 #### Permission checklist
 
 - `payments:create` creates a payment. `payments:read` retrieves it. `payments:manage` controls management actions such as expiration.
+- `payments:read` also lists payments with `GET /api/payments`.
 - `products:read` reads the catalog. `products:write` creates and edits products. A product checkout needs both `products:read` and `payments:create`.
 - `wallets:override` allows a receiving wallet override. Leave it off when using the saved merchant wallet.
-- Configure webhook delivery in the merchant dashboard. A dashboard session and an API key have different permissions.
+- `projects:read` reads projects. `projects:write` creates and edits them and verifies their domains.
+- `webhooks:manage` adds and removes webhooks. It needs a live key.
+
+A key can never create another key, open another business or change receiving wallets. Those need a signed-in person.
+
+#### Check a key
+
+`GET /api/me` works with every key. It returns the business, the project if the key has one, the mode and the permissions. Use it as the first call after a deploy.
+
+```json
+{
+  "mode": "test",
+  "permissions": ["products:read", "products:write", "payments:create", "payments:read", "projects:read"],
+  "business": { "id": "2c1f0f3e-6f0c-4a55-9a39-0f3a6c1b7d10", "name": "Acme Ltd", "verified": false },
+  "project": { "id": "7d0b2f4c-1a9e-4d7b-8c55-5b1f3f0e9a21", "name": "Acme CRM", "domain": "acme.com" }
+}
+```
 
 #### Go live
 
@@ -390,21 +409,85 @@ Show your business on checkout and receipts instead of the Railor Pay name.
 
 The logo and name come from your business profile under **Settings → Business**. Checkout stays on the Railor Pay domain, so customers always see a secure, known address.
 
+Selling more than one product? Give each its own name, logo and color with [projects](#projects).
+
 ### API keys and webhooks in the dashboard {#developer-settings}
 
 Developers manage server access under **Developers** in the sidebar.
 
 #### API keys
 
-[API access](https://pay.railor.xyz/developers/api-keys) creates one server key per workspace. Tick only the permissions you need, then choose **Create key**. The key is shown once. Choose **Copy .env line** and paste it into your server's `.env`. A workspace has one active key, in test or live mode. Revoke the test key before you create a live one. Want an assistant to do the wiring? Use the [one-prompt setup](#ai-setup).
+[API access](https://pay.railor.xyz/developers/api-keys) lists every key with its project, permissions and last use. Switch to **Test** or **Live**, choose **Create key**, name it after the server that will use it, then pick a project and what it may do. **Run my app** fits most servers: it creates products and takes payments.
 
-![API access page with permission checkboxes and a code sample](/images/docs/api-keys.webp "API access")
+The key is shown once. Choose **Copy .env line** and paste it into your server's `.env`. To replace a key without downtime, create the new one, deploy it, then revoke the old one. Want an assistant to do the wiring? Use the [one-prompt setup](#ai-setup).
+
+![API access page with a list of keys, their projects and permissions](/images/docs/api-keys.webp "API access")
 
 #### Webhooks
 
-[Webhooks](https://pay.railor.xyz/developers/webhooks) sends a signed request to your server when a payment confirms or fails. Choose **Add endpoint**, enter your HTTPS URL and pick the events. The signing secret is shown once, so save it on your server. **Recent deliveries** shows each event and its result. To check signatures, see [Verify a signature](#verify-webhook).
+[Webhooks](https://pay.railor.xyz/developers/webhooks) sends a signed request to your server when a payment confirms or fails. Choose **Add endpoint**, enter your HTTPS URL and pick the events. Pick a project to receive only that project's payments. The signing secret is shown once, so save it on your server. **Recent deliveries** shows each event and its result. To check signatures, see [Verify a signature](#verify-webhook).
 
 ![Webhooks page with endpoints and recent deliveries](/images/docs/webhooks.webp "Webhooks")
+
+### Projects {#projects}
+
+A project is one product or website inside your business. Each has its own name, logo, color, domain, products, keys and webhooks. Payments from all projects settle to the same business.
+
+#### Add a project
+
+1. Open [Projects](https://pay.railor.xyz/dashboard/projects) and choose **Add project**.
+2. Enter the name customers know and its website.
+3. Verify the domain, then set the logo and color.
+4. Choose **Create API key** on the project page. That key works for this project only.
+
+![Project page with domain verification and a checkout preview](/images/docs/project.webp "Project")
+
+#### Verify the domain
+
+Live checkouts show a project's name, logo and color only after you prove you own its domain. This stops anyone from opening a checkout under your name. Test checkouts always show the project.
+
+Publish the code from the project page in one of two ways, then choose **Check now**:
+
+- **DNS record** — a TXT record named `_railorpay.acme.com` with the value `railorpay-verify=…`. A new record can take a few minutes to be visible.
+- **File** — a text file at `https://acme.com/.well-known/railorpay.txt` with the same value.
+
+Keep the record in place. If you change the domain, verify the new one.
+
+#### Archive a project
+
+**Archive** on the project page revokes its keys, hides its products and stops its webhooks. Past payments stay in your records.
+
+#### Use the API
+
+These routes need a key for the whole business with `projects:read` or `projects:write`. A project key can read and edit its own project.
+
+- `GET /api/projects` lists projects.
+- `POST /api/projects` creates one. Send `name` and optionally `domain`, `logoUrl`, `color` and `supportEmail`. The response includes `verification.dns` and `verification.file`.
+- `PATCH /api/projects/:id` changes it.
+- `POST /api/projects/:id/verify-domain` looks for the code. HTTP 422 means it was not found, and the response repeats what to publish.
+- `DELETE /api/projects/:id` archives it.
+
+```javascript
+const project = await pay.projects.create({ name: "Acme CRM", domain: "acme.com" });
+console.log(project.verification.dns); // publish this record
+await pay.projects.verifyDomain(project.id);
+```
+
+A project with a verified domain can only be changed by a live key or a signed-in person.
+
+### Several businesses {#businesses}
+
+Use a second business when the money belongs to a different legal entity. Payments, wallets, keys, verification and reports are fully separate.
+
+![Business switcher open in the sidebar](/images/docs/businesses.webp "Business switcher")
+
+1. Open the business name at the top of the sidebar and choose **Add a business**.
+2. Enter its legal name. You land in the new business straight away.
+3. Add a receiving wallet and verify the business before going live. Use a different wallet for each business.
+
+Switch at any time from the same menu. One login can hold up to 10 businesses. API keys belong to the business they were created in.
+
+**Project or business?** Same company, another product: add a project. Another company: add a business.
 
 ## Payments API
 
@@ -485,6 +568,19 @@ curl --fail-with-body "https://pay.railor.xyz/api/payments/$PAYMENT_ID" \
 
 A response can include `txHash` and `explorerLink`. The explorer helps with investigation. A transaction hash alone is insufficient proof of payment.
 
+### List payments {#list-payments}
+
+`GET /api/payments` · Requires `payments:read`.
+
+Returns the newest payments in the key's mode. A project key returns that project's payments only.
+
+```bash
+curl --fail-with-body "https://pay.railor.xyz/api/payments?status=confirmed&limit=50" \
+  -H "Authorization: Bearer $RAILOR_PAY_SECRET_KEY"
+```
+
+Filter with `status` and `projectId`. Page with `limit`, up to 100, and `offset`. The response has an `items` array.
+
 ### Submit a wallet transfer {#submit-payment-tx}
 
 `POST /api/payments/submit-tx` · Public checkout submission.
@@ -543,7 +639,7 @@ Invalid metadata can be discarded during payment creation. Store the authoritati
 
 `POST /api/products` · Requires `products:write`.
 
-A product keeps the price on your server side of checkout. For example, sell a Pro license for 100 USDC and let the customer choose only the quantity.
+A product keeps the price on your server side of checkout. For example, sell a Pro license for 100 USDC and let the customer choose only the quantity. Prefer clicking? Add the same product under [Products](https://pay.railor.xyz/dashboard/products).
 
 ```bash
 curl --fail-with-body https://pay.railor.xyz/api/products \
@@ -552,7 +648,9 @@ curl --fail-with-body https://pay.railor.xyz/api/products \
   -d '{"name":"Pro license","price":"100.00","destination":"USDC"}'
 ```
 
-A successful request returns HTTP 201 with the product. Save its `id`. The name must be 1–150 characters. Price is a positive decimal string with up to six fractional digits. Optional fields include `description`, an HTTPS `image` URL, `active` and a Solana receiving address.
+![Products page with prices, projects and checkout links](/images/docs/products.webp "Products")
+
+A successful request returns HTTP 201 with the product. Save its `id`. The name must be 1–150 characters. Price is a positive decimal string with up to six fractional digits. Optional fields include `description`, an HTTPS `image` URL, `active`, `projectId` and a Solana receiving address. A project key fills in `projectId` by itself.
 
 #### Read or change your catalog
 
@@ -644,9 +742,9 @@ Store the original price, discount and final price on the order. Reserve single-
 
 A webhook lets your server learn about a payment even if the buyer closes the checkout tab. Use a public HTTPS endpoint that can read the original request bytes.
 
-1. Open [Webhooks](https://pay.railor.xyz/developers/webhooks) in the merchant dashboard. This setup uses your signed-in session.
+1. Open [Webhooks](https://pay.railor.xyz/developers/webhooks) in the merchant dashboard. A live key with `webhooks:manage` can do the same with `POST /api/webhooks/subscriptions`.
 2. Enter your HTTPS receiver URL and subscribe to the payment confirmation event. Store the subscription signing secret separately from your API key.
-3. Send a test delivery. Verify the signature before parsing JSON and confirm your endpoint returns a successful HTTP response.
+3. Send a test delivery. Verify the signature before parsing JSON and confirm your endpoint returns a successful HTTP response. A failed delivery is tried up to three times within a few seconds.
 4. For a real confirmation, match the payment ID against your stored order and [verify the payment](#get-payment).
 
 #### Example event fields
@@ -734,7 +832,7 @@ Group confirmed orders by token and network. Keep gross sales, platform fees and
 Inspect the HTTP status and the response body. A gateway or proxy can return plain text. Check the content type before assuming a JSON error.
 
 - **400** — check decimal strings, valid addresses, required fields and mode. Correct the payload before retrying.
-- **401** — check that the server sent its key. Dashboard-only routes require a signed-in session.
+- **401** — check that the server sent its key and that the key was not revoked. Dashboard-only routes require a signed-in session.
 - **403** — check permissions, live verification and whether the action is allowed in test mode.
 - **404** — check the object ID, merchant, mode and product availability.
 - **409** — inspect the order’s idempotency key and destination. Look up the previous payment before creating another.
@@ -774,6 +872,10 @@ For signature failures, compare the exact body bytes and the subscription secret
 If no event arrived, use the stored payment ID to [reconcile the order](#transactions). Never mark an order paid solely because the delivery endpoint returned success.
 
 ### Integration changes {#changelog}
+
+#### SDK 0.6.0
+
+A business can hold several API keys, and each key can be limited to a project. The SDKs add `projects`, `webhooks`, `payments.list` and `me`. The JavaScript SDK now throws a `RailorPayError` with a `status`. Existing keys and calls keep working.
 
 #### Railor Pay naming
 

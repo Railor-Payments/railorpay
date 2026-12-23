@@ -8,6 +8,8 @@ export interface ProductInput {
   destination?: "USDC" | "USDC_BASE" | "USDC_SOLANA" | "EURC";
   solanaWallet?: string | null;
   active?: boolean;
+  /** Project to sell it under. A project key fills this in by itself. */
+  projectId?: string | null;
 }
 export interface Product extends ProductInput {
   id: string;
@@ -22,9 +24,9 @@ export class Products {
       body: JSON.stringify(data),
     });
   }
-  list(limit = 50, offset = 0) {
+  list(limit = 50, offset = 0, projectId?: string) {
     return this.client.request<{ items: Product[] }>(
-      "/api/products?limit=" + limit + "&offset=" + offset,
+      "/api/products?limit=" + limit + "&offset=" + offset + (projectId ? "&projectId=" + encodeURIComponent(projectId) : ""),
     );
   }
   get(id: string) {

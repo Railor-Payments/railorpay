@@ -9,10 +9,14 @@ import { publicOrigin } from "../lib/publicOrigin.js";
 import type { Express } from "express";
 import { z } from "zod";
 import { requireApiKey, optionalApiKey } from "../middleware/apiKeyAuth.js";
+import { ProjectError, projectFor } from "../middleware/workspace.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import { enforceTestLiveIsolation } from "../middleware/testLiveIsolation.js";
 import { createPayment, confirmPayment, failPayment, expirePayment } from "../services/paymentService.js";
 import { storage } from "../storage.js";
+import { and, desc, eq } from "drizzle-orm";
+import { requireDb } from "../db.js";
+import { payments } from "../../shared/schema.js";
 import { getExplorerLink } from "../services/arcService.js";
 
 const createPaymentSchema = z.object({
@@ -33,6 +37,7 @@ const createPaymentSchema = z.object({
   merchantFeePercentage: z.coerce.number().min(0).max(100).optional(), // Merchant fee percentage (0-100)
   idempotencyKey: z.string().optional(), // Idempotency key for duplicate request prevention
   metadata: z.string().optional(), // JSON string for additional metadata (e.g., product images)
+  projectId: z.string().max(64).nullable().optional(), // Project inside the business
 });
 
 const confirmPaymentSchema = z.object({
@@ -115,6 +120,7 @@ export function registerPaymentRoutes(app: Express) {
 
         const payment = await createPayment({
           merchantId: req.merchant.id,
+          projectId: await projectFor(req, result.data.projectId),
           amount: result.data.amount,
           currency: result.data.currency || "USDC",
           settlementCurrency: result.data.settlementCurrency || result.data.currency,
@@ -144,16 +150,48 @@ export function registerPaymentRoutes(app: Express) {
           amount: parseFloat(payment.amount),
           currency: payment.currency,
           merchantWallet: payment.merchantWallet,
+          projectId: payment.projectId,
           expiresAt: payment.expiresAt,
           createdAt: payment.createdAt,
         });
       } catch (error) {
+        if (error instanceof ProjectError) return res.status(error.status).json({ error: error.message });
         if (error instanceof CheckoutError) return res.status(error.status).json({error:error.message});
       console.error("Create payment error:", error);
         res.status(500).json({ error: "Failed to create payment" });
       }
     }
   );
+
+  // List payments, newest first
+  app.get("/api/payments", requireApiKey, rateLimit, async (req, res) => {
+    const page = z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      offset: z.coerce.number().int().min(0).default(0),
+      status: z.enum(["created", "pending", "confirmed", "failed", "refunded", "expired"]).optional(),
+      projectId: z.string().max(64).optional(),
+    }).safeParse(req.query);
+    if (!page.success) return res.status(400).json({ error: "Invalid page or filter." });
+    try {
+      const { limit, offset, status, projectId } = page.data;
+      const items = await requireDb().select({
+        id: payments.id, amount: payments.amount, currency: payments.currency, status: payments.status,
+        description: payments.description, customerEmail: payments.customerEmail, txHash: payments.txHash,
+        platformFee: payments.platformFee, netMerchantAmount: payments.netMerchantAmount,
+        projectId: payments.projectId, isTest: payments.isTest, expiresAt: payments.expiresAt, createdAt: payments.createdAt,
+      }).from(payments).where(and(
+        eq(payments.merchantId, req.merchant!.id),
+        eq(payments.isTest, req.apiKeyMode === "test"),
+        req.apiKeyProjectId ? eq(payments.projectId, req.apiKeyProjectId) : undefined,
+        projectId ? eq(payments.projectId, projectId) : undefined,
+        status ? eq(payments.status, status) : undefined,
+      )).orderBy(desc(payments.createdAt), payments.id).limit(limit).offset(offset);
+      res.json({ items });
+    } catch (error) {
+      console.error("List payments error:", error instanceof Error ? error.message : error);
+      res.status(500).json({ error: "Failed to list payments" });
+    }
+  });
 
   // Get payment by ID
   app.get("/api/payments/:id", requireApiKey, enforceTestLiveIsolation, rateLimit, async (req, res) => {

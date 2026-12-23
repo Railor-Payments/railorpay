@@ -1,3 +1,4 @@
+import { sdk } from "@shared/sdk";
 import { quickstart } from "@/lib/quickstart";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
@@ -28,8 +29,8 @@ export function IntegrationCode() {
         catch { setCopied("Select the code to copy"); }
       }} aria-label="Copy code">{copied === "Copied" ? <Check size={15}/> : <Copy size={15}/>} {copied==="Copied"?"Copied":"Copy"}</button>
     </div>
-    {language !== "cURL" && <div className="code-install"><span>Install once</span><code tabIndex={0}>{language==="Python"?"pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl":"npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz"}</code></div>}
+    {language !== "cURL" && <div className="code-install"><span>Install once</span><code tabIndex={0}>{language==="Python"?sdk.python.install:sdk.node.install}</code></div>}
     <pre tabIndex={0} aria-label={language + " checkout example"}><code key={language}>{examples[language].split("\n").map((line, i) => <span className={line.includes("checkout(") ? "is-call" : undefined} style={{"--i":i} as React.CSSProperties} key={i}>{line}</span>)}</code></pre>
-    <div className="code-foot">{language === "cURL" ? <Link href="/docs">API reference</Link> : <a download href={language==="Python"?"/sdk/railorpay-0.5.0-py3-none-any.whl":"/sdk/railorpay-0.5.1.tgz"}>Download {language} SDK ↓</a>}<span role="status">{copied}</span></div>
+    <div className="code-foot">{language === "cURL" ? <Link href="/docs">API reference</Link> : <a download href={language==="Python"?sdk.python.file:sdk.node.file}>Download {language} SDK ↓</a>}<span role="status">{copied}</span></div>
   </div>;
 }

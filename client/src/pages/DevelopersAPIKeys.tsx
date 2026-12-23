@@ -1,20 +1,32 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
-import { labels, permissions, type Permission } from "@shared/payAccess";
+import { ArrowUpRight, KeyRound, Plus } from "lucide-react";
+import { labels, permissions, presets, type Permission } from "@shared/payAccess";
 import { Page } from "@/components/desk/Page";
-import { CodeBox, CopyButton, CopyLine, Failed, Pane, RowsWait, Status } from "@/components/desk/parts";
+import { ProjectPick } from "@/components/desk/ProjectPick";
+import { Blank, CodeBox, CopyButton, CopyLine, Failed, Pane, RowsWait, Status, useNew } from "@/components/desk/parts";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
+import { useProjects } from "@/hooks/useProjects";
 import { useTestMode } from "@/hooks/useTestMode";
 import { AI_SETUP_PROMPT } from "@/lib/aiSetupPrompt";
+import { problemOf } from "@/lib/problem";
 import { apiRequest } from "@/lib/queryClient";
+import { sdk } from "@shared/sdk";
 
 const endpoint = "/api/developers/api-keys";
 type Access = {
+  id: string;
+  name: string | null;
+  projectId: string | null;
   mode: "test" | "live";
   display: string;
   permissions: Permission[];
+  lastUsedAt: string | null;
+  createdAt: string;
 };
 const examples = {
   JavaScript:
@@ -23,104 +35,122 @@ const examples = {
     'import os, railorpay\npay = railorpay.RailorPay(os.environ["RAILOR_PAY_SECRET_KEY"])\nitem = pay.products.create(name="Studio pass", price="100.00")\nurl = pay.products.checkout(item["id"])["checkout_url"]',
 };
 
-function AccessEditor({
-  record,
-  reload,
-}: {
-  record?: Access;
-  reload: () => Promise<unknown>;
-}) {
+const allowed = (mode: Access["mode"]) => permissions.filter(scope => mode === "live" || scope !== "webhooks:manage");
+const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every(item => b.includes(item));
+
+function used(value: string | null) {
+  if (!value) return "Never used";
+  const days = Math.floor((Date.now() - Date.parse(value)) / 86_400_000);
+  return days < 1 ? "Used today" : days === 1 ? "Used yesterday" : `Used ${days} days ago`;
+}
+
+/** Ready-made choices first. The full list waits behind them. */
+function Grants({ mode, value, onChange }: { mode: Access["mode"]; value: Permission[]; onChange: (value: Permission[]) => void }) {
+  const available = allowed(mode);
+  const choices = presets.map(preset => ({ ...preset, permissions: preset.permissions.filter(scope => available.includes(scope)) }));
+  return <div className="grid gap-3">
+    <fieldset className="grid min-w-0 gap-2">
+      <legend>What it may do</legend>
+      <div className="grant-sets">{choices.map(choice => <button type="button" key={choice.id} aria-pressed={same(choice.permissions, value)} onClick={() => onChange(choice.permissions)}><b>{choice.title}</b><small>{choice.note}</small></button>)}</div>
+    </fieldset>
+    <details className="fold" open={!choices.some(choice => same(choice.permissions, value)) || undefined}>
+      <summary>Exact permissions ({value.length})</summary>
+      <div><div className="grants">{available.map(scope => <label key={scope} className="check">
+        <input type="checkbox" checked={value.includes(scope)} onChange={event => onChange(event.target.checked ? [...value, scope] : value.filter(item => item !== scope))}/>
+        <span>{labels[scope]}<small><code>{scope}</code></small></span>
+      </label>)}</div></div>
+    </details>
+  </div>;
+}
+
+type Draft = { id?: string; mode: Access["mode"]; name: string; projectId: string | null; permissions: Permission[] };
+
+function Keys() {
+  const { merchant } = useAuth();
   const { testMode } = useTestMode();
-  const mode = record?.mode ?? (testMode ? "test" : "live");
-  const [selected, setSelected] = useState<Permission[]>(
-    record?.permissions ?? [
-      "products:read",
-      "products:write",
-      "payments:create",
-      "payments:read",
-    ],
-  );
+  const { nameOf, isLoading: projectsLoading } = useProjects();
+  const query = useQuery<Access[]>({ queryKey: [endpoint], enabled: !!merchant?.id, retry: false, staleTime: 0 });
+  const [draft, setDraft] = useState<Draft>();
   const [secret, setSecret] = useState("");
-  const notice=useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    if(secret)notice.current?.scrollIntoView({block:"center",behavior:"instant"});
-  },[secret]);
-  const [message, setMessage] = useState("");
+  const [ending, setEnding] = useState<Access>();
   const [busy, setBusy] = useState(false);
-  const available = permissions.filter(
-    (p) => mode === "live" || p !== "webhooks:manage",
-  );
-  async function save(revoke = false) {
-    if (
-      busy ||
-      (revoke &&
-        !confirm(
-          "Revoke this key? Connected services will lose access immediately.",
-        ))
-    )
-      return;
-    setBusy(true);
-    setMessage("");
+  const [error, setError] = useState("");
+  const keys = query.data ?? [];
+
+  const start = () => {
+    setSecret(""); setError("");
+    setDraft({ mode: testMode ? "test" : "live", name: "", projectId: new URLSearchParams(location.search).get("project"), permissions: presets[0].permissions });
+  };
+  useNew(start);
+  const close = () => { setDraft(undefined); setSecret(""); };
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!draft) return;
+    setBusy(true); setError("");
     try {
-      const response = await apiRequest(
-        revoke ? "DELETE" : record ? "PUT" : "POST",
-        endpoint + (record || revoke ? "" : "/create"),
-        revoke
-          ? undefined
-          : {
-              mode,
-              permissions: selected.filter((p) => available.includes(p)),
-            },
-      );
-      const result = await response.json();
-      if (result.key) setSecret(result.key);
-      if (revoke) {
-        setSecret("");
-        setSelected([]);
-      }
-      setMessage(
-        revoke
-          ? "Key revoked."
-          : result.key
-            ? "Save the key now. You cannot reveal it again."
-            : "Permissions saved.",
-      );
-      await reload();
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Unable to save.");
-    } finally {
-      setBusy(false);
-    }
+      const body = { name: draft.name, permissions: draft.permissions.filter(scope => allowed(draft.mode).includes(scope)) };
+      const result = await (await (draft.id ? apiRequest("PATCH", `${endpoint}/${draft.id}`, body)
+        : apiRequest("POST", endpoint + "/create", { ...body, mode: draft.mode, projectId: draft.projectId }))).json();
+      if (result.key) setSecret(result.key); else close();
+      void query.refetch();
+    } catch (cause) { setError(problemOf(cause, "The key was not saved. Try again.")); }
+    finally { setBusy(false); }
   }
-  return <Pane title={record ? "Your server key" : "Create your server key"} note={record ? "One key per workspace. Revoke it to switch between test and live." : "You get one key per workspace."} action={<Status value={mode} label={mode === "test" ? "Test" : "Live"} tone={mode === "test" ? "wait" : "ok"}/>}>
-    <div className="form">
-      {secret ? <div ref={notice} className="key-new">
-        <b>Copy this key now. It is shown only once.</b>
-        <CopyLine text={secret} label="Copy key"/>
-        <div className="flex flex-wrap gap-2">
-          <CopyButton text={"RAILOR_PAY_SECRET_KEY=" + secret} label="Copy .env line"/>
-          <Button size="sm" variant="ghost" onClick={() => { setSecret(""); setMessage(""); }}>I saved it</Button>
-        </div>
-      </div> : record && <p className="key-old"><code>{record.display}</code></p>}
-      <fieldset disabled={busy} className="grid gap-1">
-        <legend className="mb-1.5 text-[.9375rem] font-medium">What it may do</legend>
-        <div className="grants">{available.map(scope => <label key={scope} className="check">
-          <input type="checkbox" checked={selected.includes(scope)} onChange={event => setSelected(event.target.checked ? [...selected, scope] : selected.filter(item => item !== scope))}/>
-          <span>{labels[scope]}</span>
-        </label>)}</div>
-      </fieldset>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={busy} onClick={() => save()}>{busy ? "Saving…" : record ? "Save permissions" : "Create key"}</Button>
-        {record && <Button disabled={busy} variant="ghost" onClick={() => save(true)}>Revoke key</Button>}
-        <p role="status" className="hint">{secret ? "" : message}</p>
-      </div>
-    </div>
+  async function revoke() {
+    if (!ending) return;
+    setBusy(true); setError("");
+    try { await apiRequest("DELETE", `${endpoint}/${ending.id}`); void query.refetch(); }
+    catch (cause) { setError(problemOf(cause, "The key was not revoked. Try again.")); }
+    finally { setBusy(false); setEnding(undefined); }
+  }
+
+  return <Pane title="Your keys" note="Keep keys on your server. Make one per app, so you can revoke it alone." action={<Button size="sm" onClick={start}><Plus/>Create key</Button>} flush>
+    {error && !draft && <Failed>{error}</Failed>}
+    {query.isLoading ? <RowsWait rows={2}/>
+      : query.isError ? <Failed retry={() => void query.refetch()}>API access could not load.</Failed>
+      : !keys.length ? <Blank icon={KeyRound} title="No keys yet" action={{ label: testMode ? "Create a test key" : "Create a live key", onClick: start }}>Your server uses a key to create products, start checkouts and read payments.</Blank>
+      : <div className="rows">{keys.map(key => <div key={key.id} className="row key-row">
+        <div><b>{key.name || "Unnamed key"}</b> <code>{key.display}</code>
+          <p>{key.projectId ? projectsLoading ? "One project" : `Only ${nameOf(key.projectId) ?? "an archived project"}` : "Whole business"} · {used(key.lastUsedAt)}</p></div>
+        <Status value={key.mode} label={key.mode === "test" ? "Test" : "Live"} tone={key.mode === "test" ? "wait" : "ok"} live={false}/>
+        <Button variant="outline" size="sm" onClick={() => { setError(""); setSecret(""); setDraft({ id: key.id, mode: key.mode, name: key.name ?? "", projectId: key.projectId, permissions: key.permissions }); }}>Edit</Button>
+        <Button variant="ghost" size="sm" onClick={() => setEnding(key)}>Revoke</Button>
+      </div>)}</div>}
+
+    <Dialog open={!!draft} onOpenChange={open => { if (!open) close(); }}>
+      <DialogContent className="sm:max-w-xl" onInteractOutside={event => { if (secret) event.preventDefault(); }}>
+        <DialogHeader>
+          <DialogTitle>{secret ? "Copy your key now" : draft?.id ? "Edit key" : `Create a ${draft?.mode ?? "test"} key`}</DialogTitle>
+          <DialogDescription>{secret ? "It is shown only once. Put it in your server's .env file." : draft?.id ? "Changes apply at once. The key itself stays the same." : draft?.mode === "live" ? "Payments made with it move real money." : "It only moves test funds. Turn off test mode at the top to make a live key."}</DialogDescription>
+        </DialogHeader>
+        {secret ? <div className="form">
+          <CopyLine text={secret} label="Copy key"/>
+          <div className="dlg-foot"><CopyButton text={"RAILOR_PAY_SECRET_KEY=" + secret} label="Copy .env line" size="default"/><Button type="button" onClick={close}>I saved it</Button></div>
+        </div> : draft && <form className="form" onSubmit={save}>
+          <label className="grid gap-2 text-[.9375rem] font-medium">Name (optional)
+            <Input autoFocus maxLength={60} placeholder="Website backend" value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })}/></label>
+          {!draft.id && <ProjectPick label="Works for" value={draft.projectId} onChange={projectId => setDraft({ ...draft, projectId })} hint={draft.projectId ? "It cannot see or change anything outside this project." : undefined}/>}
+          <Grants mode={draft.mode} value={draft.permissions} onChange={next => setDraft({ ...draft, permissions: next })}/>
+          {error && <p className="wrong" role="alert">{error}</p>}
+          <div className="dlg-foot">
+            <Button type="button" variant="outline" onClick={close} disabled={busy}>Cancel</Button>
+            <Button type="submit" disabled={busy || !draft.permissions.length}>{busy ? "Saving…" : draft.id ? "Save key" : "Create key"}</Button>
+          </div>
+        </form>}
+      </DialogContent>
+    </Dialog>
+
+    <AlertDialog open={!!ending} onOpenChange={open => { if (!open) setEnding(undefined); }}><AlertDialogContent>
+      <AlertDialogHeader><AlertDialogTitle>Revoke {ending?.name || ending?.display}?</AlertDialogTitle><AlertDialogDescription>Any app that uses this key loses access at once. A revoked key cannot be brought back.</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogFooter><AlertDialogCancel disabled={busy}>Keep it</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={event => { event.preventDefault(); void revoke(); }}>{busy ? "Revoking…" : "Revoke key"}</AlertDialogAction></AlertDialogFooter>
+    </AlertDialogContent></AlertDialog>
   </Pane>;
 }
 
 function BuildWithIt() {
   const [language, setLanguage] = useState<keyof typeof examples>("JavaScript");
-  const install = language === "Python" ? "pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl" : "npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz";
+  const install = useMemo(() => language === "Python" ? sdk.python.install : sdk.node.install, [language]);
   return <>
     <section className="pane prompt-pane">
       <img src="/brand/scene/line.webp" alt="" loading="lazy"/>
@@ -141,20 +171,8 @@ function BuildWithIt() {
 }
 
 export default function DevelopersAPIKeys() {
-  const { merchant } = useAuth();
-  const query = useQuery<Access[]>({
-    queryKey: [endpoint, merchant?.id],
-    queryFn: async () => (await apiRequest("GET", endpoint)).json(),
-    enabled: !!merchant?.id,
-    retry: false,
-    staleTime: 0,
-  });
   return <Page title="API access">
-    <div className="pane-pair" data-even="true" data-lean="start">
-      <div className="grid min-w-0 content-start gap-4">{query.isLoading ? <Pane flush><RowsWait/></Pane>
-        : query.isError ? <Pane flush><Failed retry={() => void query.refetch()}>API access could not load.</Failed></Pane>
-        : <AccessEditor key={merchant?.id} record={query.data?.[0]} reload={query.refetch}/>}</div>
-      <div className="grid min-w-0 content-start gap-4"><BuildWithIt/></div>
-    </div>
+    <Keys/>
+    <div className="pane-pair" data-even="true"><BuildWithIt/></div>
   </Page>;
 }

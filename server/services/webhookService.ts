@@ -3,13 +3,15 @@
  * Handles webhook delivery with HMAC signatures, retries, and non-blocking dispatch
  */
 
-import { createHmac, timingSafeEqual } from "crypto";
-import { db } from "../db.js";
-import { webhookSubscriptions, webhookEvents } from "../../shared/schema.js";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { db, requireDb } from "../db.js";
+import { payments, webhookSubscriptions, webhookEvents } from "../../shared/schema.js";
+import { keepAlive } from "../lib/keepAlive.js";
+import { BlockedAddress, publicRequest } from "../lib/publicHttp.js";
 import { eq, and, inArray, desc } from "drizzle-orm";
 
-const MAX_RETRIES = 3;
-const RETRY_DELAYS = [1000, 5000, 15000]; // 1s, 5s, 15s
+const MAX_TRIES = 3;
+const RETRY_DELAYS = [1000, 5000]; // Waits after the first and second try
 
 /**
  * Generate HMAC signature for webhook payload
@@ -44,139 +46,73 @@ export function verifyWebhookSignature(
   }
 }
 
-/**
- * Generate idempotency key for webhook event
- */
-function generateIdempotencyKey(eventType: string, data: Record<string, any>): string {
-  const { randomBytes, createHash } = require("crypto");
-  const key = `${eventType}_${JSON.stringify(data)}_${Date.now()}`;
-  return createHash("sha256").update(key).digest("hex").substring(0, 32);
+/** Which payment an event is about, whatever shape its data has. */
+function paymentIdOf(eventType: string, data: Record<string, any>): string | undefined {
+  return data.paymentId ?? data.payment?.id ?? (eventType.startsWith("payment.") ? data.id : undefined);
 }
 
-/**
- * Dispatch webhook to a single subscription (non-blocking)
- */
-async function dispatchToSubscription(
-  subscriptionId: string,
-  url: string,
-  secret: string,
-  eventType: string,
-  payload: Record<string, any>
-): Promise<void> {
-  // Add idempotency key if not present
-  if (!payload.idempotencyKey) {
-    payload.idempotencyKey = generateIdempotencyKey(eventType, payload.data || {});
-  }
-  // Add timestamp if not present
-  if (!payload.timestamp) {
-    payload.timestamp = new Date().toISOString();
-  }
-  
-  const payloadString = JSON.stringify(payload);
-  const signature = generateWebhookSignature(payloadString, secret);
+type Target = { id: string; url: string; secret: string };
 
-  if (!db) throw new Error("Database not configured");
-  // Create webhook event record
-  const [event] = await db
+/** Deliver one event to one subscription. Resolves when it was accepted or every try is used up. */
+async function deliver(subscription: Target, eventType: string, body: string, idempotencyKey: string, tries = MAX_TRIES) {
+  const [event] = await requireDb()
     .insert(webhookEvents)
-    .values({
-      endpointId: subscriptionId,
-      eventType: eventType as any,
-      payload: payloadString,
-      status: "pending",
-      attempts: 0,
-    })
-    .returning();
+    .values({ endpointId: subscription.id, eventType, payload: body, status: "pending", attempts: 0 })
+    .returning({ id: webhookEvents.id });
+  const signature = generateWebhookSignature(body, subscription.secret);
 
-  // Dispatch asynchronously (don't block)
-  dispatchWithRetry(event.id, url, payloadString, signature, 0).catch((error) => {
-    console.error(`Failed to dispatch webhook ${event.id} after retries:`, error);
-  });
-}
-
-/**
- * Retry logic for webhook delivery
- */
-async function dispatchWithRetry(
-  eventId: string,
-  url: string,
-  payload: string,
-  signature: string,
-  attempt: number
-): Promise<void> {
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-arc-signature": signature,
-        "x-arc-event-type": JSON.parse(payload).type || "unknown",
-        "x-arc-idempotency-key": JSON.parse(payload).idempotencyKey || "",
-      },
-      body: payload,
-      signal: AbortSignal.timeout(10000), // 10s timeout
-    });
-
-    const responseBody = await response.text();
-    const isSuccess = response.ok && response.status >= 200 && response.status < 300;
-
-    // Update event record
-    if (!db) throw new Error("Database not configured");
-    await db
+  for (let attempt = 1; ; attempt++) {
+    let status: number | null = null;
+    let answer = "";
+    try {
+      const response = await publicRequest(subscription.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "User-Agent": "RailorPay-Webhooks/1.0",
+          "x-arc-signature": signature,
+          "x-arc-event-type": eventType,
+          "x-arc-idempotency-key": idempotencyKey,
+        },
+        body,
+        timeout: 10000,
+        maxBytes: 1000,
+      });
+      status = response.status;
+      answer = response.body;
+    } catch (error) {
+      answer = error instanceof BlockedAddress ? error.message : "No answer from this address.";
+    }
+    const accepted = status !== null && status >= 200 && status < 300;
+    const last = accepted || attempt >= tries;
+    await requireDb()
       .update(webhookEvents)
       .set({
-        status: isSuccess ? "delivered" : "failed",
-        attempts: attempt + 1,
+        status: accepted ? "delivered" : last ? "failed" : "pending",
+        attempts: attempt,
         lastAttempt: new Date(),
-        responseCode: response.status,
-        responseBody: responseBody.substring(0, 1000), // Limit response body size
+        responseCode: status,
+        // Postgres text cannot hold a zero byte.
+        responseBody: answer.replace(/\0/g, ""),
       })
-      .where(eq(webhookEvents.id, eventId));
-
-    if (!isSuccess && attempt < MAX_RETRIES - 1) {
-      // Retry with exponential backoff
-      const delay = RETRY_DELAYS[attempt] || RETRY_DELAYS[RETRY_DELAYS.length - 1];
-      setTimeout(() => {
-        dispatchWithRetry(eventId, url, payload, signature, attempt + 1).catch(console.error);
-      }, delay);
-    }
-  } catch (error) {
-    console.error(`Webhook dispatch attempt ${attempt + 1} failed:`, error);
-
-    // Update event record
-    if (!db) throw new Error("Database not configured");
-    await db
-      .update(webhookEvents)
-      .set({
-        attempts: attempt + 1,
-        lastAttempt: new Date(),
-        responseCode: 0,
-        responseBody: error instanceof Error ? error.message : "Network error",
-      })
-      .where(eq(webhookEvents.id, eventId));
-
-    // Retry if attempts remaining
-    if (attempt < MAX_RETRIES - 1) {
-      const delay = RETRY_DELAYS[attempt] || RETRY_DELAYS[RETRY_DELAYS.length - 1];
-      setTimeout(() => {
-        dispatchWithRetry(eventId, url, payload, signature, attempt + 1).catch(console.error);
-      }, delay);
-    } else {
-      // Mark as failed after max retries
-      if (!db) throw new Error("Database not configured");
-      await db
-        .update(webhookEvents)
-        .set({
-          status: "failed",
-        })
-        .where(eq(webhookEvents.id, eventId));
-    }
+      .where(eq(webhookEvents.id, event.id));
+    if (last) return { delivered: accepted, status, reason: accepted ? undefined : status === null ? answer : `Your server answered ${status}.` };
+    await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS[attempt - 1]));
   }
 }
 
+/** One try at one endpoint, so the merchant sees the real answer right away. */
+export function sendTestWebhook(subscription: Target & { projectId?: string | null }) {
+  const idempotencyKey = randomBytes(16).toString("hex");
+  const timestamp = new Date().toISOString();
+  const body = JSON.stringify({ type: "webhook.test", data: { message: "This is a test webhook from Railor Pay", timestamp, projectId: subscription.projectId ?? null, isTest: true }, idempotencyKey, timestamp });
+  return deliver(subscription, "webhook.test", body, idempotencyKey, 1);
+}
+
 /**
- * Dispatch webhook event to all active subscriptions for a merchant
- * Non-blocking - returns immediately
+ * Send an event to every active subscription that asked for it.
+ * Returns once the event is matched. Delivery and retries carry on after the response,
+ * and keepAlive stops Vercel from freezing the function before they finish.
  */
 export async function dispatchWebhook(
   merchantId: string,
@@ -187,50 +123,52 @@ export async function dispatchWebhook(
     console.warn("Database not configured, skipping webhook dispatch");
     return;
   }
-  try {
-    // Find all active subscriptions for this merchant that listen to this event
-    const subscriptions = await db
-      .select()
-      .from(webhookSubscriptions)
-      .where(
-        and(
-          eq(webhookSubscriptions.merchantId, merchantId),
-          eq(webhookSubscriptions.active, true)
-        )
-      );
+  const work = send(merchantId, eventType, payload).catch(error => {
+    // Webhooks never block or fail the payment itself.
+    console.error("Webhook dispatch failed:", error instanceof Error ? error.message : error);
+    return [];
+  });
+  keepAlive(work.then(deliveries => Promise.all(deliveries)));
+  await work;
+}
 
-    // Filter subscriptions that listen to this event type
-    const relevantSubscriptions = subscriptions.filter((sub) =>
-      sub.events.includes(eventType)
-    );
+async function send(merchantId: string, eventType: string, payload: Record<string, any>): Promise<Promise<unknown>[]> {
+  const subscriptions = (await requireDb()
+    .select()
+    .from(webhookSubscriptions)
+    .where(and(eq(webhookSubscriptions.merchantId, merchantId), eq(webhookSubscriptions.active, true))))
+    .filter(subscription => subscription.events.includes(eventType));
+  if (!subscriptions.length) return [];
 
-    // Dispatch to all relevant subscriptions (non-blocking)
-    for (const subscription of relevantSubscriptions) {
-      dispatchToSubscription(
-        subscription.id,
-        subscription.url,
-        subscription.secret,
-        eventType,
-        payload
-      ).catch((error) => {
-        console.error(`Failed to dispatch to subscription ${subscription.id}:`, error);
-      });
-    }
-  } catch (error) {
-    console.error("Error dispatching webhook:", error);
-    // Don't throw - webhooks should never block the main flow
+  const data = { ...(payload.data ?? {}) };
+  const paymentId = paymentIdOf(eventType, data);
+  if (paymentId) {
+    const [payment] = await requireDb()
+      .select({ projectId: payments.projectId, isTest: payments.isTest })
+      .from(payments)
+      .where(and(eq(payments.id, paymentId), eq(payments.merchantId, merchantId)));
+    // Every payment event says which project it is for and whether real money moved.
+    if (payment) Object.assign(data, { projectId: payment.projectId, isTest: payment.isTest });
   }
+  const idempotencyKey: string = payload.idempotencyKey ?? randomBytes(16).toString("hex");
+  const body = JSON.stringify({ type: eventType, ...payload, data, idempotencyKey, timestamp: payload.timestamp ?? new Date().toISOString() });
+
+  return subscriptions
+    .filter(subscription => !subscription.projectId || subscription.projectId === data.projectId)
+    .map(subscription => deliver(subscription, eventType, body, idempotencyKey).catch(error => {
+      console.error(`Webhook ${subscription.id} could not be delivered:`, error instanceof Error ? error.message : error);
+    }));
 }
 
 /**
  * Get webhook events for a merchant
  */
-export async function getWebhookEvents(merchantId: string, limit: number = 100) {
+export async function getWebhookEvents(merchantId: string, limit: number = 100, projectId?: string) {
   if (!db) throw new Error("Database not configured");
   const subscriptions = await db
     .select()
     .from(webhookSubscriptions)
-    .where(eq(webhookSubscriptions.merchantId, merchantId));
+    .where(and(eq(webhookSubscriptions.merchantId, merchantId), projectId ? eq(webhookSubscriptions.projectId, projectId) : undefined));
 
   const subscriptionIds = subscriptions.map((s) => s.id);
 

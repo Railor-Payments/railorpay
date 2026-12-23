@@ -8,7 +8,7 @@ import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useSignMessage, useSwitchChain, useWriteContract } from "wagmi";
 import { formatUnits, isAddress, parseAbi, parseUnits, type Address, type Hash, type Hex } from "viem";
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Printer, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Check, ChevronDown, Printer, ShieldCheck, Wallet, Zap } from "lucide-react";
 import { ConnectWalletButtonCustom } from "@/components/ConnectWalletButton";
 import { useWalletProviderReady } from "@/lib/WalletProviderContext";
 import type { Payment } from "@shared/schema";
@@ -27,6 +27,7 @@ const hashPattern = /^0x[0-9a-f]{64}$/i;
 type PublicPayment = Pick<Payment, "id" | "amount" | "currency" | "status" | "description" | "merchantWallet" |
   "metadata" | "isTest" | "expiresAt" | "txHash" | "platformFee" | "netMerchantAmount"> & {
   checkoutBrand?: CheckoutBrand | null;
+  checkoutProject?: { domain: string | null; soldBy: string | null } | null;
   merchantProfile?: { businessName: string; logoUrl: string | null } | null;
   platformFeeInfo?: { wallet: string | null; rate: number; feeAmount: string; netMerchantAmount: string } | null;
   checkoutUnavailableReason?: string | null;
@@ -440,6 +441,10 @@ function CheckoutContent({ id }: { id: string }) {
       <p className="till-label">{confirmed ? "Amount paid" : "Total due"}{payment.isTest && <span className="till-test">Test mode</span>}</p>
       <h1 id="checkout-title" className="num"><span>{formatTokenAmount(total)}</span> <small><TokenLogo currency={payment.currency} size={26}/>{payment.currency}</small></h1>
       {payment.description && <p className="till-for">{payment.description}</p>}
+      {payment.checkoutProject && (payment.checkoutProject.domain || payment.checkoutProject.soldBy) && <p className="till-site">
+        {payment.checkoutProject.domain && <span title="The owner of this website set up this checkout"><BadgeCheck size={16} aria-hidden/>{payment.checkoutProject.domain}</span>}
+        {payment.checkoutProject.soldBy && payment.checkoutProject.soldBy !== displayName && <span>Sold by {payment.checkoutProject.soldBy}</span>}
+      </p>}
     </section>
     <section className="slip" data-open={showOrder} aria-label="Order details">
       <button type="button" className="slip-toggle" aria-expanded={showOrder} onClick={() => setShowOrder(open => !open)}>Order details <ChevronDown size={18} aria-hidden/></button>

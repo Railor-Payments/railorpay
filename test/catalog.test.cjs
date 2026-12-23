@@ -60,9 +60,9 @@ require("node:test").test(
         cols.join(",") +
         ");insert into merchants(id,user_id,status,wallet_address) values ('a','a','verified','wallet'),('b','b','verified','wallet2');",
     );
-    await db.exec(
-      fs.readFileSync("migrations/20261212_pay_catalog.sql", "utf8"),
-    );
+    await db.exec("create table payments (id varchar primary key, created_at timestamp);create table webhook_endpoints (id varchar primary key);create table webhook_subscriptions (id varchar primary key);create table webhook_events (endpoint_id varchar references webhook_endpoints(id), event_type text, created_at timestamp);");
+    for (const file of ["20261212_pay_catalog.sql", "20261224_projects.sql"])
+      await db.exec(fs.readFileSync("migrations/" + file, "utf8"));
     const app = express();
     app.use(express.json());
     app.use((req, res, next) => {
@@ -108,9 +108,8 @@ require("node:test").test(
         );
         return data;
       }
-      const { key } = await call("POST", path + "/create", access, 201);
+      const { key, id: keyId } = await call("POST", path + "/create", access, 201);
       assert.match(key, /^pay_[0-9a-f]{64}$/);
-      await call("POST", path + "/create", access, 409);
       assert(
         !JSON.stringify(await call("GET", path, undefined, 200)).includes(key),
       );
@@ -153,15 +152,12 @@ require("node:test").test(
       assert.equal((await pay.products.get(item.id)).price, "12.123456");
       await pay.products.archive(item.id);
       await call("POST", endpoint + "/checkout", {}, 404, "a", key);
-      await call(
-        "PUT",
-        path,
-        { mode: "test", permissions: ["products:read"] },
-        200,
-      );
+      await call("PATCH", path + "/" + keyId, { permissions: ["products:read"] }, 404, "b");
+      await call("PATCH", path + "/" + keyId, { permissions: ["products:read"] }, 200);
       await call("POST", "/api/products", {}, 403, "a", key);
       await call("POST", endpoint + "/checkout", {}, 403, "a", key);
-      await call("DELETE", path, undefined, 200);
+      await call("DELETE", path + "/" + keyId, undefined, 404, "b");
+      await call("DELETE", path + "/" + keyId, undefined, 200);
       await call("GET", endpoint, undefined, 401, "a", key);
       const live = await call(
         "POST",

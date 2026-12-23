@@ -198,6 +198,7 @@ export async function watchPendingPayments(): Promise<void> {
           settlementTime: payments.settlementTime,
           metadata: payments.metadata,
           idempotencyKey: payments.idempotencyKey,
+          projectId: payments.projectId,
           isDemo: payments.isDemo,
           isTest: payments.isTest,
           expiresAt: payments.expiresAt,

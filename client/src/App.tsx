@@ -31,6 +31,9 @@ const DashboardTreasury = lazy(() => import("@/pages/DashboardTreasury"));
 const DashboardPaymentDetails = lazy(() => import("@/pages/DashboardPaymentDetails"));
 const DashboardSettings = lazy(() => import("@/pages/DashboardSettings"));
 const DashboardPaymentLinks = lazy(() => import("@/pages/DashboardPaymentLinks"));
+const DashboardProducts = lazy(() => import("@/pages/DashboardProducts"));
+const DashboardProjects = lazy(() => import("@/pages/DashboardProjects"));
+const DashboardProject = lazy(() => import("@/pages/DashboardProject"));
 const DashboardQRCodes = lazy(() => import("@/pages/DashboardQRCodes"));
 const DashboardCustomers = lazy(() => import("@/pages/DashboardCustomers"));
 const DashboardReports = lazy(() => import("@/pages/DashboardReports"));
@@ -67,6 +70,9 @@ function Workspace() {
               <Switch>
                 <Route path="/dashboard"><Dashboard /></Route>
                 <Route path="/dashboard/payment-links"><DashboardPaymentLinks /></Route>
+                <Route path="/dashboard/products"><DashboardProducts /></Route>
+                <Route path="/dashboard/projects"><DashboardProjects /></Route>
+                <Route path="/dashboard/projects/:id"><DashboardProject /></Route>
                 <Route path="/dashboard/qr-codes"><DashboardQRCodes /></Route>
                 <Route path="/dashboard/transactions"><DashboardPayments /></Route>
                 <Route path="/dashboard/payments"><DashboardPayments /></Route>

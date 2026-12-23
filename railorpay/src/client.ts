@@ -4,11 +4,21 @@ export interface PingResponse {
   version?: string;
 }
 
+/** A request the server refused. `message` is its explanation, `status` the HTTP status, `body` the full answer. */
+export class RailorPayError extends Error {
+  constructor(readonly status: number, readonly body: unknown) {
+    const { error, message } = (body && typeof body === "object" ? body : {}) as { error?: unknown; message?: unknown };
+    const reason = [error, message].find(text => typeof text === "string" && text);
+    super("HTTP " + status + (reason ? ": " + reason : ""));
+    this.name = "RailorPayError";
+  }
+}
+
 export class RailorPayClient {
-  constructor(
-    private apiKey: string,
-    private baseUrl = "https://pay.railor.xyz"
-  ) { }
+  private baseUrl: string;
+  constructor(private apiKey: string, baseUrl = "https://pay.railor.xyz") {
+    this.baseUrl = baseUrl.replace(/\/+$/, "");
+  }
 
   async request<T = any>(path: string, options: RequestInit = {}): Promise<T> {
     const res = await fetch(`${this.baseUrl}${path}`, {
@@ -21,8 +31,10 @@ export class RailorPayClient {
     });
 
     if (!res.ok) {
-      const errorText = await res.text();
-      throw new Error(errorText || `HTTP ${res.status}: ${res.statusText}`);
+      const text = await res.text();
+      let body: unknown = text;
+      try { body = JSON.parse(text); } catch { /* A proxy may answer in plain text. */ }
+      throw new RailorPayError(res.status, body);
     }
 
     return res.json() as Promise<T>;

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "railorpay"
-version = "0.5.0"
-description = "Official Railor Pay Python SDK for accepting stablecoin payments"
+version = "0.6.0"
+description = "Accept USDC and EURC from your server: products, hosted checkout, projects and webhooks. Official Railor Pay SDK."
 readme = "README.md"
 requires-python = ">=3.8"
 license = {text = "MIT"}
@@ -33,6 +33,8 @@ dependencies = [
 [project.urls]
 Homepage = "https://pay.railor.xyz"
 Documentation = "https://pay.railor.xyz/docs"
+Source = "https://github.com/Railor-Payments/railorpay/tree/main/railorpay_py"
+Issues = "https://github.com/Railor-Payments/railorpay/issues"
 
 
 

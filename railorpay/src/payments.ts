@@ -14,6 +14,8 @@ export interface CreatePaymentRequest {
   expiresInMinutes?: number;
   isTest?: boolean;
   gasSponsored?: boolean;
+  projectId?: string | null;
+  idempotencyKey?: string;
 }
 
 /**
@@ -25,6 +27,10 @@ export interface SimpleCreatePaymentRequest {
   currency?: string; // Optional, defaults to USDC
   description?: string;
   customerEmail?: string;
+  /** Project the sale belongs to. A project key fills this in by itself. */
+  projectId?: string | null;
+  /** Your order reference. Repeating it returns the same payment instead of a second one. */
+  idempotencyKey?: string;
 }
 
 export interface CreatePaymentResponse {
@@ -34,7 +40,24 @@ export interface CreatePaymentResponse {
   amount: number;
   currency: string;
   merchantWallet: string;
+  projectId: string | null;
   expiresAt: string;
+  createdAt: string;
+}
+
+export interface PaymentSummary {
+  id: string;
+  amount: string;
+  currency: string;
+  status: Payment["status"];
+  description: string | null;
+  customerEmail: string | null;
+  txHash: string | null;
+  platformFee: string | null;
+  netMerchantAmount: string | null;
+  projectId: string | null;
+  isTest: boolean;
+  expiresAt: string | null;
   createdAt: string;
 }
 
@@ -56,6 +79,7 @@ export interface Payment {
   txHash?: string;
   settlementTime?: number;
   metadata?: string;
+  projectId?: string | null;
   isDemo: boolean;
   isTest: boolean;
   expiresAt?: string;
@@ -132,6 +156,8 @@ export class Payments {
         currency: data.currency || "USDC",
         description: data.description,
         customerEmail: data.customerEmail,
+        projectId: data.projectId,
+        idempotencyKey: data.idempotencyKey,
         // All other fields are inferred server-side
       })
     });
@@ -148,6 +174,13 @@ export class Payments {
       method: "POST",
       body: JSON.stringify(data)
     });
+  }
+
+  /** List payments, newest first */
+  list(options: { limit?: number; offset?: number; status?: Payment["status"]; projectId?: string } = {}): Promise<{ items: PaymentSummary[] }> {
+    const query = Object.entries(options).filter(([, value]) => value !== undefined)
+      .map(([name, value]) => name + "=" + encodeURIComponent(String(value))).join("&");
+    return this.client.request("/api/payments" + (query ? "?" + query : ""));
   }
 
   /**

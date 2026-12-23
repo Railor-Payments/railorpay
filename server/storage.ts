@@ -148,7 +148,8 @@ export class DatabaseStorage implements IStorage {
 
   async getMerchantByUserId(userId: string): Promise<Merchant | undefined> {
     this.checkDatabase();
-    const [merchant] = await db!.select().from(merchants).where(eq(merchants.userId, userId));
+    // One person can own several businesses. Signing in opens the first one they made.
+    const [merchant] = await db!.select().from(merchants).where(eq(merchants.userId, userId)).orderBy(merchants.createdAt, merchants.id).limit(1);
     return merchant;
   }
 
@@ -208,6 +209,7 @@ export class DatabaseStorage implements IStorage {
         platformFee: payments.platformFee,
         netMerchantAmount: payments.netMerchantAmount,
         platformFeeWallet: payments.platformFeeWallet,
+        projectId: payments.projectId,
         createdAt: payments.createdAt,
         updatedAt: payments.updatedAt,
       })
@@ -247,6 +249,7 @@ export class DatabaseStorage implements IStorage {
         platformFee: payments.platformFee,
         netMerchantAmount: payments.netMerchantAmount,
         platformFeeWallet: payments.platformFeeWallet,
+        projectId: payments.projectId,
         createdAt: payments.createdAt,
         updatedAt: payments.updatedAt,
       })
@@ -289,6 +292,7 @@ export class DatabaseStorage implements IStorage {
         platformFee: payments.platformFee,
         netMerchantAmount: payments.netMerchantAmount,
         platformFeeWallet: payments.platformFeeWallet,
+        projectId: payments.projectId,
         createdAt: payments.createdAt,
         updatedAt: payments.updatedAt,
       })
@@ -332,6 +336,7 @@ export class DatabaseStorage implements IStorage {
         platformFee: payments.platformFee,
         netMerchantAmount: payments.netMerchantAmount,
         platformFeeWallet: payments.platformFeeWallet,
+        projectId: payments.projectId,
         createdAt: payments.createdAt,
         updatedAt: payments.updatedAt,
       })
@@ -376,19 +381,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getWebhookEvents(merchantId: string): Promise<WebhookEvent[]> {
-    const endpoints = await this.getWebhookEndpoints(merchantId);
-    if (endpoints.length === 0) return [];
-
     this.checkDatabase();
-    const endpointIds = endpoints.map(e => e.id);
-    const allEvents: WebhookEvent[] = [];
-
-    for (const endpointId of endpointIds) {
-      const events = await db!.select().from(webhookEvents).where(eq(webhookEvents.endpointId, endpointId)).orderBy(desc(webhookEvents.createdAt));
-      allEvents.push(...events);
-    }
-
-    return allEvents.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const rows = await db!.select({ event: webhookEvents }).from(webhookEvents)
+      .innerJoin(webhookSubscriptions, eq(webhookSubscriptions.id, webhookEvents.endpointId))
+      .where(eq(webhookSubscriptions.merchantId, merchantId))
+      .orderBy(desc(webhookEvents.createdAt)).limit(100);
+    return rows.map(row => row.event);
   }
 
   async createWebhookEvent(insertEvent: InsertWebhookEvent): Promise<WebhookEvent> {

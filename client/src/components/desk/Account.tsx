@@ -11,8 +11,8 @@ import { shortAddress } from "@/lib/payment-display";
 
 /** Who is signed in, with premium, referrals and sign out behind it. */
 export function Account() {
-  const { user, merchant } = useAuth();
-  const { displayName, walletAddress, logoUrl } = useMerchantProfile();
+  const { user } = useAuth();
+  const { walletAddress } = useMerchantProfile();
   const { disconnect } = useDisconnect();
   const cache = useQueryClient();
   const [error, setError] = useState(false);
@@ -28,12 +28,13 @@ export function Account() {
   }
 
   const email = user?.email?.endsWith("@wallet.local") ? null : user?.email;
-  const name = displayName.startsWith("0x") || displayName === "Merchant" ? email ? user?.name : "My workspace" : displayName;
+  // The business has its own switch at the top. This is the person.
+  const name = email ? user?.name || email : walletAddress ? shortAddress(walletAddress) : "My account";
   return <>
     <DropdownMenu>
       <DropdownMenuTrigger className="desk-account" aria-label="Account menu">
-        {logoUrl ? <img src={logoUrl} alt=""/> : <i>{name?.[0]?.toUpperCase() || "R"}</i>}
-        <span><b>{name}</b><small>{email || (walletAddress ? shortAddress(walletAddress) : merchant?.name)}</small></span>
+        <i>{email ? name[0].toUpperCase() : <Wallet/>}</i>
+        <span><b>{name}</b><small>{email || "Signed in with a wallet"}</small></span>
         <MoreHorizontal/>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-56">

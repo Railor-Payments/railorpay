@@ -10,6 +10,7 @@ import { useMedia } from "@/components/rail/motion";
 import { useAuth } from "@/hooks/useAuth";
 import { useWalletProviderReady } from "@/lib/WalletProviderContext";
 import { Account } from "./Account";
+import { Businesses } from "./Businesses";
 import { groups, isHere, starts, type Place } from "./map";
 import "@/styles/desk.css";
 
@@ -52,6 +53,7 @@ export function Desk({ children }: { children: ReactNode }) {
           <img src="/brand/railor-pay-light.svg" alt="" width="136" height="33"/>
           <img src="/brand/railor-pay-mark.svg" alt="" width="30" height="30"/>
         </Link>
+        <Businesses/>
         <SideNav path={path} thin={thin}/>
         <SideFoot path={path}/>
       </aside>
@@ -162,6 +164,7 @@ function PhoneMenu({ path }: { path: string }) {
   let n = 0;
   return <div className="phone-menu">
     <img src="/brand/railor-pay-light.svg" alt="Railor Pay" width="128" height="31"/>
+    <Businesses/>
     <nav aria-label="All sections">
       {groups.map(group => <div key={group.title || "main"}>
         {group.title && <p>{group.title}</p>}

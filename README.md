@@ -349,9 +349,9 @@ Before releasing live checkout, verify wallet connections and RPC access for all
 
 References: [Circle CCTP domains](https://developers.circle.com/cctp/supported-domains) and [USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses).
 
-## Catalog API (0.5.0)
+## Catalog API and projects (0.6.0)
 
-Apply migrations/20261212_pay_catalog.sql to the Railor Pay database before switching the API. Create one server-only pay_ key under /developers/api-keys. Legacy Arc keys do not authorize this API. Switching modes requires revocation and reissue. Keep RAILOR_PAY_SECRET_KEY private. Enable products:read, products:write and payments:create to use this example.
+Apply migrations/20261212_pay_catalog.sql and then migrations/20261224_projects.sql to the Railor Pay database before deploying this code. Both can be run again safely. Create server-only pay_ keys under /developers/api-keys: up to 50 per business, each optionally limited to one project. Legacy Arc keys do not authorize this API. A key is either test or live. Keep RAILOR_PAY_SECRET_KEY private. Enable products:read, products:write and payments:create to use this example.
 
 ```js
 import RailorPay from "railorpay";
@@ -368,3 +368,7 @@ url = pay.products.checkout(item["id"])["checkout_url"]
 ```
 
 Use products.list(), products.get(id), products.update and products.archive(id). A product defaults to USDC on Arc. Other destinations are USDC_BASE, USDC_SOLANA (requires solanaWallet) and EURC on Arc. Product prices are decimal strings with up to six fractional digits. Checkout snapshots price and quantity. Archiving stops future links. Existing checkout links remain payable until closed or expired. Require payments:read to check a payment before fulfillment. Keys do not authorize payouts or refunds.
+
+### SDK releases
+
+`railorpay/` is the npm package and `railorpay_py/` the PyPI package, both named `railorpay`. The site also serves the files from `public/sdk/`, and every install command in the product reads `shared/sdk.ts`. To release, raise the version in both packages, then push the tag `sdk-npm-vX.Y.Z` or `sdk-python-vX.Y.Z`. `.github/workflows/sdk-release.yml` lists the one-time setup.

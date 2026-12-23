@@ -712,3 +712,26 @@ a.row:hover, button.row:hover { background: var(--hover); }
   .figures dd { font-size: 1.1875rem; }
   .ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Businesses, projects and their keys */
+.desk-business { flex: none; padding: 0 12px 10px; }
+.desk-business .desk-account { margin-top: 0; }
+.phone-menu .desk-business { padding: 0; margin: 16px 0 4px; }
+.desk-business-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desk-account > i svg { width: 17px; height: 17px; stroke-width: 1.7; }
+.desk[data-nav="thin"] .desk-side .desk-business { padding: 0 8px 10px; }
+.project-mark { display: grid; place-items: center; width: 40px; height: 40px; flex: none; overflow: hidden; color: #fff; font-style: normal; font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 18%, transparent); }
+.project-mark img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.project-row > div:first-child { display: flex; align-items: center; gap: 14px; }
+.project-row > div:first-child > span { min-width: 0; }
+.project-row:hover { background: var(--hover); }
+.project-domain { font-size: 1.375rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.key-row code { font-size: .875rem; color: var(--text-3); }
+.grant-sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px; }
+.grant-sets button { display: grid; align-content: start; gap: 1px; padding: 12px 14px; border: 1px solid var(--line); text-align: left; transition: background-color var(--fast), border-color var(--fast); }
+.grant-sets button:hover { border-color: var(--line-2); background: var(--hover); }
+.grant-sets button[aria-pressed="true"] { border-color: var(--solid); box-shadow: inset 0 0 0 1px var(--solid); }
+.grant-sets b { font-size: .9375rem; font-weight: 500; }
+.grant-sets small { font-size: .875rem; color: var(--text-3); }
+.fold .grants { border-top: 0; }
+.fold .grants .check:last-child { border-bottom: 0; padding-bottom: 0; }

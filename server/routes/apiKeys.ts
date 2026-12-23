@@ -1,147 +1,139 @@
-import type { RequestHandler as Handler } from "express";
-const route =
-  (fn: Handler): Handler =>
-  (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch(() =>
-      res
-        .status(503)
-        .json({
-          error:
-            "Catalog or API key storage unavailable. Check the database migration.",
-        }),
-    );
-  };
 import { randomBytes } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { requireDb } from "../db.js";
-import { merchants, payAccess } from "../../shared/schema.js";
+import { payAccess, payProjects } from "../../shared/schema.js";
 import { permissions } from "../../shared/payAccess.js";
 import { requireApiKey, digestKey } from "../middleware/apiKeyAuth.js";
+import { ProjectError, projectFor, requireOwner } from "../middleware/workspace.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 
-const settings = z
+const MAX_KEYS = 50;
+const route =
+  (fn: RequestHandler): RequestHandler =>
+  (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch((error) =>
+      error instanceof ProjectError
+        ? res.status(error.status).json({ error: error.message })
+        : res.status(503).json({ error: "API key storage unavailable. Check the database migration." }),
+    );
+  };
+
+const granted = z.array(z.enum(permissions)).min(1).max(permissions.length).transform((list) => Array.from(new Set(list)));
+const creation = z
   .object({
     mode: z.enum(["test", "live"]),
-    permissions: z.array(z.enum(permissions)).max(permissions.length),
+    permissions: granted,
+    name: z.string().trim().max(60).optional(),
+    projectId: z.string().max(64).nullable().optional(),
   })
   .strict()
-  .refine(
-    (v) => v.mode === "live" || !v.permissions.includes("webhooks:manage"),
-  );
+  .refine((v) => v.mode === "live" || !v.permissions.includes("webhooks:manage"));
+const change = z.object({ name: z.string().trim().max(60).optional(), permissions: granted.optional() }).strict()
+  .refine((v) => v.name !== undefined || v.permissions !== undefined);
 const view = {
+  id: payAccess.id,
+  name: payAccess.name,
+  projectId: payAccess.projectId,
   display: payAccess.display,
   mode: payAccess.mode,
   permissions: payAccess.permissions,
+  lastUsedAt: payAccess.lastUsedAt,
   createdAt: payAccess.createdAt,
 };
 const path = "/api/developers/api-keys";
-const owner: RequestHandler = async (req, res, next) => {
-  res.set("Cache-Control", "no-store");
-  if (!req.session?.merchantId || !req.session.userId)
-    return res.status(401).json({ error: "Sign in first." });
-  try {
-    const [merchant] = await requireDb()
-      .select()
-      .from(merchants)
-      .where(
-        and(
-          eq(merchants.id, req.session.merchantId),
-          eq(merchants.userId, req.session.userId),
-        ),
-      );
-    if (!merchant)
-      return res.status(403).json({ error: "Merchant owner access required." });
-    req.merchant = merchant;
-    next();
-  } catch {
-    res.status(503).json({ error: "Merchant unavailable." });
-  }
-};
+
 export function registerApiKeyRoutes(app: Express) {
   app.get(
     path,
-    owner,
+    requireOwner,
     rateLimit,
     route(async (req, res) => {
-      const [record] = await requireDb()
-        .select(view)
-        .from(payAccess)
-        .where(eq(payAccess.merchantId, req.merchant!.id));
-      res.json(record ? [record] : []);
+      res.json(await requireDb().select(view).from(payAccess)
+        .where(eq(payAccess.merchantId, req.merchant!.id)).orderBy(desc(payAccess.createdAt)));
     }),
   );
   app.post(
     path + "/create",
-    owner,
+    requireOwner,
     rateLimit,
     route(async (req, res) => {
-      const parsed = settings.safeParse(req.body);
+      const parsed = creation.safeParse(req.body);
       if (!parsed.success)
         return res
           .status(400)
           .json({ error: "Check the selected mode and permissions." });
-      if (parsed.data.mode === "live" && req.merchant!.status !== "verified")
+      const { mode, name } = parsed.data;
+      if (mode === "live" && req.merchant!.status !== "verified")
         return res.status(403).json({ error: "Verify your business first." });
+      const projectId = await projectFor(req, parsed.data.projectId);
+      const [{ total }] = await requireDb().select({ total: count() }).from(payAccess).where(eq(payAccess.merchantId, req.merchant!.id));
+      if (total >= MAX_KEYS) return res.status(409).json({ error: "Revoke a key you no longer use before creating another." });
       const key = "pay_" + randomBytes(32).toString("hex");
       const [created] = await requireDb()
         .insert(payAccess)
         .values({
-          ...parsed.data,
+          mode,
+          permissions: parsed.data.permissions,
+          name: name || null,
+          projectId,
           merchantId: req.merchant!.id,
           digest: digestKey(key),
           display: "pay_…" + key.slice(-6),
         })
-        .onConflictDoNothing()
         .returning(view);
-      if (!created)
-        return res
-          .status(409)
-          .json({
-            error:
-              "This workspace already has a key. Revoke it before creating another.",
-          });
       res.status(201).json({ ...created, key });
     }),
   );
-  app.put(
-    path,
-    owner,
+  app.patch(
+    path + "/:id",
+    requireOwner,
     rateLimit,
     route(async (req, res) => {
-      const parsed = settings.safeParse(req.body);
+      const parsed = change.safeParse(req.body);
       if (!parsed.success)
         return res.status(400).json({ error: "Invalid permissions." });
+      const mine = and(eq(payAccess.id, req.params.id), eq(payAccess.merchantId, req.merchant!.id));
+      const [current] = await requireDb().select(view).from(payAccess).where(mine);
+      if (!current) return res.status(404).json({ error: "Key not found." });
+      if (current.mode === "test" && parsed.data.permissions?.includes("webhooks:manage"))
+        return res.status(400).json({ error: "Webhooks need a live key." });
       const [updated] = await requireDb()
         .update(payAccess)
-        .set({ permissions: parsed.data.permissions })
-        .where(
-          and(
-            eq(payAccess.merchantId, req.merchant!.id),
-            eq(payAccess.mode, parsed.data.mode),
-          ),
-        )
+        .set({ ...(parsed.data.name === undefined ? {} : { name: parsed.data.name || null }), ...(parsed.data.permissions ? { permissions: parsed.data.permissions } : {}) })
+        .where(mine)
         .returning(view);
-      if (!updated)
-        return res
-          .status(409)
-          .json({ error: "Key unavailable or mode changed." });
       res.json(updated);
     }),
   );
   app.delete(
-    path,
-    owner,
+    path + "/:id",
+    requireOwner,
     rateLimit,
     route(async (req, res) => {
-      await requireDb()
+      const [gone] = await requireDb()
         .delete(payAccess)
-        .where(eq(payAccess.merchantId, req.merchant!.id));
+        .where(and(eq(payAccess.id, req.params.id), eq(payAccess.merchantId, req.merchant!.id)))
+        .returning({ id: payAccess.id });
+      if (!gone) return res.status(404).json({ error: "Key not found." });
       res.json({ revoked: true });
     }),
   );
   app.get("/api/test", requireApiKey, rateLimit, (req, res) =>
     res.json({ status: "ok", mode: req.apiKeyMode }),
   );
+  /** What the calling key is: its business, project, mode and permissions. */
+  app.get("/api/me", requireApiKey, rateLimit, route(async (req, res) => {
+    const [project] = req.apiKeyProjectId
+      ? await requireDb().select({ id: payProjects.id, name: payProjects.name, domain: payProjects.domain }).from(payProjects).where(eq(payProjects.id, req.apiKeyProjectId))
+      : [];
+    res.json({
+      mode: req.apiKeyMode,
+      permissions: req.apiKey!.permissions,
+      key: { name: req.apiKey!.name, display: req.apiKey!.display },
+      business: { id: req.merchant!.id, name: req.merchant!.name, verified: req.merchant!.status === "verified" },
+      project: project ?? null,
+    });
+  }));
 }
