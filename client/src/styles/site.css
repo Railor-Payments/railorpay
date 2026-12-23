@@ -12,7 +12,7 @@
 .nav-logo img { grid-area: 1 / 1; width: 145px; height: 38px; object-fit: contain; object-position: 0 50%; transition: opacity var(--mid); }
 .nav-logo img + img { opacity: 0; }
 .nav-links { display: flex; gap: 4px; }
-.nav-links > a:not(.btn) { position: relative; padding: 10px 13px; font-size: .9375rem; font-weight: 500; }
+.nav-links > a:not(.btn) { position: relative; white-space: nowrap; padding: 10px 13px; font-size: .9375rem; font-weight: 500; }
 .nav-links > a:not(.btn)::after { content: ""; position: absolute; inset: auto 13px 5px; height: 2px; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); transform: scaleX(0); transform-origin: left; transition: transform var(--mid) var(--ease); }
 .nav-links > a:not(.btn):hover::after, .nav-links > a[aria-current]::after { transform: none; }
 .nav-login { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; background: var(--ink); color: #fff; font-size: .9375rem; font-weight: 500; border-radius: var(--r); transition: background-color var(--mid), color var(--mid); }
@@ -64,7 +64,7 @@
 .foot-legal a:hover { color: #fff; }
 .foot-note { max-width: 66rem; margin-top: 18px; font-size: .8125rem; line-height: 1.6; color: #8d9aab; }
 
-@media (max-width: 899px) {
+@media (max-width: 1019px) {
   .nav-bar { height: 60px; gap: 10px; }
   .nav-logo { position: relative; z-index: 2; }
   .nav-logo img { width: 126px; }

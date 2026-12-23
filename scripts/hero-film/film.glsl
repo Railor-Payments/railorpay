@@ -8,11 +8,12 @@ uniform vec2 res, jitter;
 uniform float t;              // loop phase, 0..1
 uniform float hz, f, h, figZ; // horizon (0 top..1 bottom), lens, eye height, walker distance
 uniform vec4 coin;            // radius, centre height, distance, half thickness
+uniform float bare;           // 1 leaves only sky and water, with the sun already down
 uniform float calm;           // 0..1, thins clouds where the headline sits
 uniform sampler2D grad;       // sky colour by height, sampled from the still artwork
 
 const float T = 12., D = 16.8, PI = 3.14159265, TAU = 6.2831853;
-const vec3 SUN = vec3(.052, .013, 1.);
+vec3 SUN;
 float gTurn, gOut, gHit;      // coin angle, how far the sun is out, coin flash
 
 float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
@@ -80,7 +81,7 @@ vec3 soft(vec3 d){ // the sky as rough metal sees it
 // ---------- Coin ----------
 float hitCoin(vec3 ro, vec3 rd, out vec3 n, out vec3 q){
   vec3 c = vec3(0., coin.y, coin.z), p = ro - c, r = rd; p.xz = rot(gTurn) * p.xz; r.xz = rot(gTurn) * r.xz;
-  float R = coin.x, H = coin.w, best = 1e9; n = vec3(0);
+  float R = coin.x, H = coin.w, best = 1e9; n = vec3(0); if (bare > .5) return best;
   float tz = (-sign(r.z) * H - p.z) / r.z; vec3 a = p + r * tz;
   if (tz > 0. && dot(a.xy, a.xy) < R * R) { best = tz; n = vec3(0, 0, -sign(r.z)); q = a; }
   float A = dot(r.xy, r.xy), B = dot(p.xy, r.xy), C = dot(p.xy, p.xy) - R * R, disc = B * B - A * C;
@@ -172,7 +173,7 @@ vec3 normalOf(vec3 p, float e, bool man){
 }
 // Marches the thin slab the line lives in, and a box around the walker.
 float trace(vec3 ro, vec3 rd, float far, out float id){
-  float best = 1e9; id = 0.;
+  float best = 1e9; id = 0.; if (bare > .5) return best;
   float a = 0., b = far;
   if (abs(rd.y) > 1e-5) { float t0 = (.2 - ro.y) / rd.y, t1 = (-.03 - ro.y) / rd.y; a = max(0., min(t0, t1)); b = min(far, max(t0, t1)); } 
   if (abs(rd.x) > 1e-6) { float u0 = (-1.5 - ro.x) / rd.x, u1 = (1.5 - ro.x) / rd.x; a = max(a, min(u0, u1)); b = min(b, max(u0, u1)); } else if (abs(ro.x) > 1.5) b = -1.;
@@ -244,9 +245,11 @@ vec3 water(vec3 p, vec3 rd, float s){
 }
 
 void main(){
+  SUN = bare > .5 ? vec3(0., -.012, 1.) : vec3(.052, .013, 1.);
   gTurn = PI * (t - .5 / PI * .55 * sin(TAU * t) * 1.); // slower near face-on, half a turn per loop
   float half_ = coin.x * abs(cos(gTurn)) + coin.w * abs(sin(gTurn)), edge = SUN.x * coin.z;
   gOut = smoothstep(edge * 1.25, edge * .7, half_);
+  if (bare > .5) gOut = .55;
   gHit = 0.; for (int i = 0; i < 3; i++){ float k = t * T - (i == 0 ? .5 : i == 1 ? 4.4 : 8.6) - 2.45; if (k > 0.) gHit += (1. - exp(-k * 14.)) * exp(-k * 2.6); }
   gHit *= smoothstep(1., .97, t);
   vec2 v = vec2(gl_FragCoord.x, res.y - gl_FragCoord.y); v = (v + jitter) / res;

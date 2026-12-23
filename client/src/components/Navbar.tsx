@@ -6,6 +6,7 @@ const links = [
   ["/#videos", "How it works"],
   ["/#product", "Product"],
   ["/#integration", "SDKs"],
+  ["/#compare", "Compare"],
   ["/#why", "Why us"],
   ["/pricing", "Pricing"],
   ["/docs", "Developers"],
@@ -25,7 +26,7 @@ export function Navbar({ over = false }: { over?: boolean }) {
   }, []);
   useEffect(() => {
     if (!open) return;
-    const wide = window.matchMedia("(min-width: 900px)");
+    const wide = window.matchMedia("(min-width: 1020px)");
     function dismiss(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);

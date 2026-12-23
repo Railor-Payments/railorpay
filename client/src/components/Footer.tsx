@@ -9,7 +9,7 @@ const assistants = [
   ["Perplexity", "https://www.perplexity.ai/search?q=", "perplexity-color"],
 ];
 const columns: [string, [string, string][]][] = [
-  ["Payments", [["/#product", "Features"], ["/#why", "Why Railor Pay"], ["/#transfers", "Checkout demo"], ["/#white-label", "White-label checkout"], ["/pricing", "Pricing"], ["/tools/payment-fee-calculator", "Fee calculator"]]],
+  ["Payments", [["/#product", "Features"], ["/#why", "Why Railor Pay"], ["/#transfers", "Checkout demo"], ["/#white-label", "White-label checkout"], ["/#compare", "Compare gateways"], ["/pricing", "Pricing"], ["/tools/payment-fee-calculator", "Fee calculator"]]],
   ["Developers", [["/docs", "API reference"], ["/#integration", "SDKs"], ["/#videos", "Walkthroughs"], ["/guides/accept-usdc-payments", "Accept USDC"], ["/llms.txt", "Markdown index"]]],
   ["Merchants", [["/login", "Sign in"], ["/dashboard", "Dashboard"], ["/dashboard/bridge", "Bridge USDC"], ["/compare/nowpayments", "Compare NOWPayments"]]],
   ["Network", [["https://www.railor.xyz", "Railor"], ["https://docs.arc.io", "Arc"], ["https://developers.circle.com/cctp", "Circle CCTP"]]],

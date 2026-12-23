@@ -51,12 +51,12 @@ export default function Landing() {
         <p><span><img src="/brand/circle.svg" alt="" width="30" height="30"/></span><b>Circle CCTP</b> for USDC transfers</p>
       </div></section>
       <HowItWorks/>
+      <FeeComparison/>
       <DemoGallery/>
       <section className="band" id="transfers"><div className="wrap">
         <div className="head"><h2 data-reveal-lines><span>Try the checkout.</span></h2><p>Choose an order, set a price and follow a simulated payment through to the receipt.</p></div>
         <CheckoutFilm/>
       </div></section>
-      <FeeComparison/>
       <section id="integration" className="build dark">
         <img src="/brand/scene/switch.webp" alt="" loading="lazy" width="1920" height="1080"/>
         <div className="wrap">

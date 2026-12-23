@@ -1,5 +1,6 @@
-// Renders the hero film to public/brand/scene. Needs ffmpeg on PATH and a local Chromium.
-// node scripts/hero-film/render.mjs <wide|tall> [still <phase> <out.png>]
+// Renders the hero film. Needs ffmpeg on PATH and a local Chromium.
+// node scripts/hero-film/render.mjs <wide|tall> <master.mkv>
+// node scripts/hero-film/render.mjs <wide|tall|horizon> still <phase> <out.png>   (horizon.webp is phase .72)
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFile, writeFile } from "node:fs/promises";
@@ -8,8 +9,9 @@ const here = new URL(".", import.meta.url);
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || "playwright");
 
 const scenes = {
-  wide: { w: 1920, h: 1320, u: { hz: .6745, f: .8, h: 1.09, figZ: 25, calm: 1, coin: [40.7, 16.8, 400, 3.2] }, out: "rails", poster: "rails.webp" },
-  tall: { w: 864, h: 1536, u: { hz: .4155, f: .8, h: 1.7, figZ: 30, calm: 0, coin: [50.5, 30.9, 400, 3.8] }, out: "rails-m", poster: "rails-m.webp" },
+  wide: { w: 1920, h: 1320, u: { hz: .6745, f: .8, h: 1.09, figZ: 25, calm: 1, bare: 0, coin: [40.7, 16.8, 400, 3.2] } },
+  tall: { w: 864, h: 1536, u: { hz: .4155, f: .8, h: 1.7, figZ: 30, calm: 0, bare: 0, coin: [50.5, 30.9, 400, 3.8] } },
+  horizon: { w: 1920, h: 1200, u: { hz: .66, f: .85, h: 1.3, figZ: 25, calm: .6, bare: 1, coin: [40, 16, 400, 3] } },
 };
 const [name = "wide", mode, phase, file] = process.argv.slice(2);
 const scene = scenes[name], frames = 360, fps = 30;
@@ -85,7 +87,7 @@ if (mode === "still") {
   for (const [i, p] of phase.split(",").entries()) await writeFile(file.replace("#", i), await frame(Number(p)));
   console.log(name, w + "x" + h, ((Date.now() - began) / 1000 / phase.split(",").length).toFixed(1) + "s a frame");
 } else {
-  // Lossless master first; encode.mjs settings can then be tuned without rendering again.
+  // Lossless master. For the web: libx264, preset slow, crf 26 wide and 28 tall, yuv420p, aq-mode 3, faststart, no audio.
   const from = Number(process.env.FROM || 0), to = Number(process.env.TO || frames);
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-i", "-", "-c:v", "libx264rgb", "-qp", "0", "-preset", "ultrafast", mode], { stdio: ["pipe", "inherit", "inherit"] });
   for (let i = from; i < to; i++) { if (!ff.stdin.write(await frame(i / frames))) await once(ff.stdin, "drain"); if (i % 30 === 0) console.log(name, i); }

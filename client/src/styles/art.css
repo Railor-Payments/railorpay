@@ -12,7 +12,7 @@
 .art-tokens i[data-on] { color: var(--ink); box-shadow: inset 0 0 0 2px var(--sky-700); }
 .art-page em { display: grid; place-items: center; height: 46px; background: var(--sky-700); color: #fff; font-style: normal; font-weight: 500; }
 .art-checkout { background: linear-gradient(var(--sky-200), #fff) }
-.tile .art-checkout { background: url(/brand/scene/dusk-s.webp) 50% 62% / cover; margin-top: 26px; min-height: 340px; }
+.tile .art-checkout { background: url(/brand/scene/rails-s.webp) 50% 62% / cover; margin-top: 26px; min-height: 340px; }
 .art-swatches { position: absolute; right: 7%; bottom: 26px; display: grid; gap: 6px; padding: 8px; background: #fff; }
 .art-swatches i { width: 26px; height: 26px; background: var(--ink); }
 .art-swatches i:nth-child(2) { background: var(--sky-700); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); }
