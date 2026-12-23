@@ -1,6 +1,5 @@
 /* Public website frame: page width, grid lines, navigation, headings, footer. */
 .site { overflow-x: clip; background: var(--bg); color: var(--text); }
-.site main { display: block; }
 .wrap { width: min(100% - 2 * var(--gutter), var(--page)); margin-inline: auto; }
 .skip { position: fixed; top: 10px; left: 10px; padding: 12px 18px; background: var(--ink); color: #fff; }
 .skip:not(:focus) { position: absolute; }

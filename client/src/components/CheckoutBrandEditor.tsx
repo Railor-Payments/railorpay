@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { brandForeground, defaultBrand, type CheckoutBrand } from "@shared/checkoutBrand";
@@ -7,15 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { TokenLogo } from "./TokenLogo";
+import { Track } from "./rail/Track";
 
 const endpoint="/api/merchant/checkout-brand";
 const swatches=["#0a0d14","#1f4fd8","#0f766e","#15803d","#b5471f","#b91c1c","#a21caf","#6d28d9","#92600a","#475569"];
-/** The standard pay button, for shops without their own brand. */
-const plain="#0a0d14";
 
 export function CheckoutBrandEditor({name,logo}:{name?:string;logo?:string|null}) {
   const saved=useQuery<CheckoutBrand>({queryKey:[endpoint]});
   const [draft,setDraft]=useState<CheckoutBrand>();
+  // Trying a colour or an email shows it at once, even before the brand is switched on.
+  const [trying,setTrying]=useState(false);
   const brand=draft ?? saved.data ?? defaultBrand;
   const save=useMutation({
     mutationFn: async (value:CheckoutBrand) => {
@@ -30,9 +31,9 @@ export function CheckoutBrandEditor({name,logo}:{name?:string;logo?:string|null}
   const update=(changes:Partial<CheckoutBrand>)=>{
     save.reset();
     setDraft({...brand,...changes});
+    setTrying(changes.enabled===undefined);
   };
-  const active=brand.enabled && name;
-  const color=active?brand.color:plain;
+  const look=brand.enabled||trying;
   const note=saved.isError?"Couldn’t load checkout branding.":brand.enabled&&!name?"Save your business name first.":save.isSuccess?"Checkout branding saved.":save.isError?"Couldn’t save branding. Check your support email and retry.":"";
   return <Pane id="checkout-brand" title="Checkout design" note="Puts your name and logo on payment pages and web receipts. The address stays on Railor Pay.">
     <div className="brand-edit">
@@ -50,16 +51,19 @@ export function CheckoutBrandEditor({name,logo}:{name?:string;logo?:string|null}
         </fieldset>
         <p className={saved.isError||save.isError?"wrong":"hint"} role="status">{note}</p>
       </form>
-      <figure className="brand-view" aria-label="Checkout preview">
-        <div className="brand-side"><img src="/brand/scene/signal-off.webp" alt=""/>
-          <div>{active?<>{logo&&<img src={logo} width="28" height="28" alt=""/>}<b>{name}</b></>:<img src="/brand/railor-pay-light.svg" width="96" height="24" alt="Railor Pay"/>}</div>
+      <figure className="brand-view" aria-label="Checkout preview" style={look?{"--brand":brand.color,"--on-brand":brandForeground(brand.color)} as CSSProperties:undefined}>
+        <div className="brand-side" data-brand={look}>
+          {look?<Track count={26} wide/>:<img src="/brand/scene/signal-off.webp" alt=""/>}
+          <div>{look?<>{logo&&<img src={logo} width="28" height="28" alt=""/>}<b>{name||"Your business"}</b></>:<img src="/brand/railor-pay-light.svg" width="96" height="24" alt="Railor Pay"/>}</div>
           <p>100.00 <small>USDC</small></p>
         </div>
         <div className="brand-pay">
-          <span><TokenLogo currency="USDC" size={18}/>USDC on Arc</span><i/><i/>
-          <strong style={{backgroundColor:color,color:brandForeground(color)}}>Pay 100.00 USDC</strong>
-          <small>{active&&brand.email?brand.email:"support@railor.xyz"}</small>
+          <span><TokenLogo currency="USDC" size={18}/>USDC on Arc</span>
+          <div><em>Scan QR</em><em data-on="true">Pay with wallet</em></div>
+          <strong>Pay 100.00 USDC</strong>
+          <small>Get payment help<b>{(look&&brand.email.trim())||"support@railor.xyz"}</b></small>
         </div>
+        {look&&!brand.enabled&&<figcaption>Only you see this. Turn on “Use my brand” and save to show it to customers.</figcaption>}
       </figure>
     </div>
   </Pane>;
