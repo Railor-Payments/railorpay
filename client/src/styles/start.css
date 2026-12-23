@@ -1,0 +1,60 @@
+/* Going live: a ride with five stops. The line picture stays, the form changes. */
+.start { min-height: 100svh; display: grid; grid-template-rows: 206px 1fr; background: var(--bg); color: var(--text); }
+.start .label { display: grid; gap: 8px; font-size: .9375rem; font-weight: 500; }
+.start .label .hint { font-weight: 400; }
+.start-side { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 22px; align-content: space-between; padding: 16px 16px 12px; background: #05070b; color: #fff; }
+.start-side > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; animation: drift 2.6s var(--ease) both; }
+.start-side::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgb(5 7 11 / .5), transparent 40%, rgb(5 7 11 / .82)); }
+.start-logo { width: max-content; }
+.start-side h1 { font-size: clamp(2.5rem, 5.4vw, 5.25rem); font-weight: 300; line-height: .96; letter-spacing: -.045em; font-stretch: 80%; }
+.start-side p { margin-top: 8px; max-width: 30ch; color: #c7dcef; }
+.start-side ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.start-side li button { position: relative; display: block; width: 100%; min-height: 34px; padding-top: 12px; text-align: left; font-size: .8125rem; color: #a9c3da; transition: color var(--fast); }
+.start-side li button::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: rgb(255 255 255 / .24); }
+.start-side li button::after { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: #fff; transform: scaleX(0); transform-origin: 0 50%; transition: transform .7s var(--ease); }
+.start-side li:not([data-state="next"]) button::after { transform: none; }
+.start-side li[data-state="now"] button { color: #fff; }
+.start-side li button:enabled:hover { color: #fff; }
+.start-side li i { display: none; }
+.start > main { position: relative; display: grid; padding: 28px 16px 0; }
+.start-close { position: absolute; right: 10px; top: 14px; z-index: 2; }
+.start-form { width: 100%; max-width: 620px; margin-inline: auto; display: flex; flex-direction: column; gap: 26px; }
+.start-form > * { animation: rise .6s var(--ease) backwards; }
+.start-form > :nth-child(2) { animation-delay: 70ms; }
+.start-form header { padding-right: 44px; }
+.start-form h2 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 350; line-height: 1.04; letter-spacing: -.035em; font-stretch: 84%; outline: none; }
+.start-form header p { margin-top: 10px; color: var(--text-2); max-width: 46ch; }
+.start-form footer { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 8px; margin: auto -16px 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); animation: none; }
+.start-form footer button { min-height: 50px; }
+.start-form footer button:last-child { flex: 1; }
+.start-types { display: grid; border: 1px solid var(--line); }
+.start-types button { position: relative; display: flex; align-items: center; gap: 20px; padding: 24px 20px; text-align: left; border-bottom: 1px solid var(--line); transition: background-color var(--fast); }
+.start-types button:last-child { border: 0; }
+.start-types button::after { content: ""; width: 12px; height: 12px; margin-left: auto; flex: none; border: 1px solid var(--line-2); transition: background-color var(--fast), border-color var(--fast), box-shadow var(--fast); }
+.start-types button:hover { background: var(--hover); }
+.start-types button[aria-pressed="true"] { background: var(--panel-2); }
+.start-types button[aria-pressed="true"]::after { background: var(--ok-dot); border-color: var(--ok-dot); box-shadow: 0 0 14px color-mix(in srgb, var(--ok-dot) 60%, transparent); }
+.start-types svg { width: 26px; height: 26px; flex: none; stroke-width: 1.3; color: var(--text-2); }
+.start-types b { display: block; font-size: 1.125rem; font-weight: 500; }
+.start-types small { font-size: .9375rem; color: var(--text-3); }
+.start-wallets { border: 1px solid var(--line); }
+.start-wallets .row { flex-wrap: nowrap; padding: 12px 12px 12px 18px; }
+.start-wallets code { color: var(--text); overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .start { grid-template-rows: none; grid-template-columns: minmax(380px, 5fr) minmax(0, 7fr); }
+  .start-side { position: sticky; top: 0; height: 100svh; padding: 30px 36px 36px; }
+  .start-side > div { margin-top: auto; }
+  .start-side ol { grid-template-columns: 1fr; gap: 0; }
+  .start-side li { border-top: 1px solid rgb(255 255 255 / .16); }
+  .start-side li button { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0; font-size: 1rem; }
+  .start-side li button::before, .start-side li button::after { display: none; }
+  .start-side li i { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid rgb(255 255 255 / .4); transition: background-color var(--mid), border-color var(--mid); }
+  .start-side li i svg { width: 13px; stroke-width: 3; color: var(--ink); }
+  .start-side li[data-state="done"] i { background: #fff; border-color: #fff; }
+  .start-side li[data-state="now"] i { border-color: #fff; box-shadow: inset 0 0 0 4px #05070b, inset 0 0 0 12px #fff; }
+  .start > main { padding: 9svh 48px 0; }
+  .start-close { right: 24px; top: 22px; }
+  .start-form footer { margin: auto 0 0; padding: 18px 0 28px; justify-content: space-between; }
+  .start-form footer button { min-width: 130px; }
+  .start-form footer button:last-child { flex: none; min-width: 200px; }
+}

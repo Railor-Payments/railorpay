@@ -50,9 +50,9 @@ if (rootElement) {
     console.error("[Main] CRITICAL ERROR during React initialization:", error);
     // Show error on page for debugging
     rootElement.innerHTML = `
-      <div style="padding: 20px; color: red; font-family: monospace;">
-        <h1>React Initialization Failed</h1>
-        <pre>${error instanceof Error ? error.stack : String(error)}</pre>
+      <div style="min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;box-sizing:border-box">
+        <h1 style="font-size:28px">React Initialization Failed</h1>
+        <pre style="white-space:pre-wrap;font-size:13px;opacity:.7">${error instanceof Error ? error.stack : String(error)}</pre>
       </div>
     `;
   }

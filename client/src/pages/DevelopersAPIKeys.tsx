@@ -1,15 +1,14 @@
-import { useEffect,useRef,useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, KeyRound, ShieldCheck, ArrowUpRight, Sparkles } from "lucide-react";
-import { AI_SETUP_PROMPT } from "@/lib/aiSetupPrompt";
-import { DashboardHeader } from "@/components/DashboardHeader";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { ArrowUpRight } from "lucide-react";
+import { labels, permissions, type Permission } from "@shared/payAccess";
+import { Page } from "@/components/desk/Page";
+import { CodeBox, CopyButton, CopyLine, Failed, Pane, RowsWait, Status } from "@/components/desk/parts";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useTestMode } from "@/hooks/useTestMode";
-import { labels, permissions, type Permission } from "@shared/payAccess";
+import { AI_SETUP_PROMPT } from "@/lib/aiSetupPrompt";
 import { apiRequest } from "@/lib/queryClient";
-import { Button } from "@/components/ui/button";
 
 const endpoint = "/api/developers/api-keys";
 type Access = {
@@ -48,7 +47,6 @@ function AccessEditor({
   },[secret]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [language, setLanguage] = useState<keyof typeof examples>("JavaScript");
   const available = permissions.filter(
     (p) => mode === "live" || p !== "webhooks:manage",
   );
@@ -94,192 +92,69 @@ function AccessEditor({
       setBusy(false);
     }
   }
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setMessage("Copied.");
-    } catch {
-      setMessage("Select the text and copy it manually.");
-    }
-  }
-  return (
-    <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
-      <section className="min-w-0 rounded-2xl border bg-card p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-3">
-          <KeyRound size={22} />
-          <span className="rounded-full bg-muted px-3 py-1 text-sm">
-            {mode === "test" ? "Test mode" : "Live mode"}
-          </span>
+  return <Pane title={record ? "Your server key" : "Create your server key"} note={record ? "One key per workspace. Revoke it to switch between test and live." : "You get one key per workspace."} action={<Status value={mode} label={mode === "test" ? "Test" : "Live"} tone={mode === "test" ? "wait" : "ok"}/>}>
+    <div className="form">
+      {secret ? <div ref={notice} className="key-new">
+        <b>Copy this key now. It is shown only once.</b>
+        <CopyLine text={secret} label="Copy key"/>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton text={"RAILOR_PAY_SECRET_KEY=" + secret} label="Copy .env line"/>
+          <Button size="sm" variant="ghost" onClick={() => { setSecret(""); setMessage(""); }}>I saved it</Button>
         </div>
-        <h2 className="mt-6 text-xl font-semibold">
-          {record ? "Server key" : "Create your server key"}
-        </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          One active key per workspace. Revoke it before switching between test
-          and live access.
-        </p>
-        {(secret || record) && (
-          <div ref={notice} className="mt-4 rounded-lg border bg-muted/40 p-3">
-            {secret&&<p className="mb-2 text-sm font-medium">Copy this key now. It is shown only once.</p>}
-            <code className="break-all">{secret || record?.display}</code>
-            {secret && (
-              <div className="mt-2 flex gap-2">
-                <Button size="sm" onClick={() => copy(secret)}>
-                  Copy key
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => copy("RAILOR_PAY_SECRET_KEY=" + secret)}>
-                  Copy .env line
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setSecret("");
-                    setMessage("");
-                  }}
-                >
-                  I've saved it
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-        <fieldset disabled={busy} className="mt-6 grid gap-1">
-          <legend className="mb-3 font-semibold">Permissions</legend>
-          {available.map((scope) => (
-            <label
-              key={scope}
-              className="flex cursor-pointer items-center gap-3 rounded-lg p-2 text-sm hover:bg-muted"
-            >
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={selected.includes(scope)}
-                onChange={(e) =>
-                  setSelected(
-                    e.target.checked
-                      ? [...selected, scope]
-                      : selected.filter((s) => s !== scope),
-                  )
-                }
-              />
-              {labels[scope]}
-            </label>
-          ))}
-        </fieldset>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => save()}>
-            {record ? "Save permissions" : "Create pay_ key"}
-          </Button>
-          {record && (
-            <Button
-              disabled={busy}
-              variant="outline"
-              className="text-destructive"
-              onClick={() => save(true)}
-            >
-              Revoke key
-            </Button>
-          )}
-        </div>
-        <p role="status" className="mt-3 text-sm">
-          {message}
-        </p>
-      </section>
-      <section className="min-w-0 space-y-5">
-        <div className="rounded-2xl border border-[#5a0124]/20 bg-[#fbf3f5] p-6">
-          <div className="flex items-center gap-2 text-sm font-medium text-[#5a0124]"><Sparkles size={16}/> Set up with one prompt</div>
-          <h2 className="mt-2 text-xl font-semibold">Let your AI assistant add Railor Pay</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Paste this into Claude Code, Cursor, Codex or ChatGPT inside your project. It installs the SDK, adds a checkout route and a verified webhook, then asks you to put the key in <code>.env</code>. The prompt never contains your key.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={() => copy(AI_SETUP_PROMPT)}><Copy size={15} className="mr-2"/>Copy setup prompt</Button>
-            <Button variant="outline" asChild><a href="/docs#ai-setup">What it does</a></Button>
-          </div>
-        </div>
-        <div className="rounded-2xl bg-[#211a20] p-6 text-white">
-          <h2 className="text-xl font-semibold">Or write it yourself</h2>
-          <p className="my-3 text-sm leading-relaxed text-white/75">
-            Install with <code className="break-all text-orange-100">{language === "Python" ? "pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl" : "npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz"}</code>, then set RAILOR_PAY_SECRET_KEY on your server.
-          </p>
-          <div className="flex gap-3 border-b border-white/15 pb-3">
-            {(["JavaScript", "Python"] as const).map((lang) => (
-              <button
-                className={language === lang ? "text-white" : "text-white/60"}
-                key={lang}
-                onClick={() => setLanguage(lang)}
-              >
-                {lang}
-              </button>
-            ))}
-            <button
-              className="ml-auto"
-              aria-label="Copy example"
-              onClick={() => copy(examples[language])}
-            >
-              <Copy size={16} />
-            </button>
-          </div>
-          <pre className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-orange-100">
-            <code>{examples[language]}</code>
-          </pre>
-        </div>
-        <div className="rounded-2xl border bg-card p-6">
-          <ShieldCheck size={22} />
-          <h3 className="my-2 font-semibold">Keep the key private</h3>
-          <p className="text-sm text-muted-foreground">
-            Create checkout links on your server. Only send the hosted checkout
-            URL to the customer.
-          </p>
-          <a
-            href="/docs"
-            className="mt-4 inline-flex items-center gap-2 font-medium"
-          >
-            SDK documentation <ArrowUpRight size={16} />
-          </a>
-        </div>
-      </section>
+      </div> : record && <p className="key-old"><code>{record.display}</code></p>}
+      <fieldset disabled={busy} className="grid gap-1">
+        <legend className="mb-1.5 text-[.9375rem] font-medium">What it may do</legend>
+        <div className="grants">{available.map(scope => <label key={scope} className="check">
+          <input type="checkbox" checked={selected.includes(scope)} onChange={event => setSelected(event.target.checked ? [...selected, scope] : selected.filter(item => item !== scope))}/>
+          <span>{labels[scope]}</span>
+        </label>)}</div>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={busy} onClick={() => save()}>{busy ? "Saving…" : record ? "Save permissions" : "Create key"}</Button>
+        {record && <Button disabled={busy} variant="ghost" onClick={() => save(true)}>Revoke key</Button>}
+        <p role="status" className="hint">{secret ? "" : message}</p>
+      </div>
     </div>
-  );
+  </Pane>;
+}
+
+function BuildWithIt() {
+  const [language, setLanguage] = useState<keyof typeof examples>("JavaScript");
+  const install = language === "Python" ? "pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl" : "npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz";
+  return <>
+    <section className="pane prompt-pane">
+      <img src="/brand/scene/line.webp" alt="" loading="lazy"/>
+      <div>
+        <h2>Let your AI editor do it</h2>
+        <p>Paste one prompt into Claude Code, Cursor, Codex or ChatGPT. It adds checkout and a verified webhook to your project. Your key is never in the prompt.</p>
+        <div className="flex flex-wrap gap-2"><CopyButton text={AI_SETUP_PROMPT} label="Copy setup prompt" variant="default" size="default"/><Button variant="ghost" asChild><a href="/docs#ai-setup">What it does</a></Button></div>
+      </div>
+    </section>
+    <Pane title="Or write it yourself" action={<div className="chips" role="group" aria-label="Language">{(["JavaScript", "Python"] as const).map(name => <button type="button" key={name} aria-pressed={language === name} onClick={() => setLanguage(name)}>{name}</button>)}</div>}>
+      <div className="form">
+        <CopyLine text={install} label="Copy install command"/>
+        <CodeBox title={language} code={examples[language]} label="Copy example"/>
+        <p className="hint">Keep the key on your server and send customers only the checkout link. <a className="text-link" href="/docs">SDK docs<ArrowUpRight className="inline w-4"/></a></p>
+      </div>
+    </Pane>
+  </>;
 }
 
 export default function DevelopersAPIKeys() {
-  const {merchant}=useAuth();
+  const { merchant } = useAuth();
   const query = useQuery<Access[]>({
-    queryKey: [endpoint,merchant?.id],
-    queryFn:async()=> (await apiRequest("GET",endpoint)).json(),
-    enabled:!!merchant?.id,
+    queryKey: [endpoint, merchant?.id],
+    queryFn: async () => (await apiRequest("GET", endpoint)).json(),
+    enabled: !!merchant?.id,
     retry: false,
     staleTime: 0,
   });
-  return (
-    <SidebarProvider>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <DashboardHeader title="API access" showSearch={false} />
-          <main className="overflow-auto p-4 sm:p-8">
-            <div className="mx-auto max-w-6xl">
-              <h1 className="mb-6 text-3xl font-semibold tracking-tight">
-                API key & permissions
-              </h1>
-              {query.isLoading ? (
-                <p>Loading access…</p>
-              ) : query.isError ? (
-                <p role="alert">
-                  API access unavailable.{" "}
-                  <button className="underline" onClick={() => query.refetch()}>
-                    Retry
-                  </button>
-                </p>
-              ) : (
-                <AccessEditor key={merchant?.id} record={query.data?.[0]} reload={query.refetch} />
-              )}
-            </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
-  );
+  return <Page title="API access">
+    <div className="pane-pair" data-even="true" data-lean="start">
+      <div className="grid min-w-0 content-start gap-4">{query.isLoading ? <Pane flush><RowsWait/></Pane>
+        : query.isError ? <Pane flush><Failed retry={() => void query.refetch()}>API access could not load.</Failed></Pane>
+        : <AccessEditor key={merchant?.id} record={query.data?.[0]} reload={query.refetch}/>}</div>
+      <div className="grid min-w-0 content-start gap-4"><BuildWithIt/></div>
+    </div>
+  </Page>;
 }

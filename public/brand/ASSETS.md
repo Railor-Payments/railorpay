@@ -1,11 +1,11 @@
 USDC and EURC token SVGs are unmodified artwork from Circle's press kit at https://www.circle.com/pressroom.
-The hero films and posters come from Railor's existing web app.
-Business and freelancer photos are from Railor's audience library, originally Pexels photos 3931504 and 7034419.
 
-Railor Pay uses the original Railor light and dark wordmarks and their R icon. The corridor footage comes from the Railor web app. Arc wordmark and icon from https://www.arc.io/.
+Railor Pay uses the original Railor light and dark wordmarks and their R icon. Arc wordmark and icon from https://www.arc.io/.
 
-- rail-coast.webp is original AI-generated artwork for the Railor Pay footer.
+- scene/ is original AI-generated artwork made for Railor Pay in December 2026: the dusk railway, the night line, the signal, the points, the blank coins and the transparent cut-outs. The coins carry no token or currency mark on purpose.
+- share.jpg is the link preview image. It combines scene/dusk.webp, the wordmark and the home page headline at 1200 by 630.
+- type/ holds Mona Sans (GitHub) and Geist Mono (Vercel), both under the SIL Open Font License. The licence texts sit beside the files.
 - Assistant icons (claude-color, openai, gemini-color, perplexity-color) from https://github.com/lobehub/lobe-icons via @lobehub/icons-static-svg. Brand marks belong to their respective owners.
-
 - Solana symbol from https://github.com/trustwallet/assets/tree/master/blockchains/solana/info
 - Chain tiles in chains/ (Solana, Base, Ethereum) are redrawn from each network's public brand mark on a matching rounded tile.
+- images/docs/ screenshots show a local test workspace with made-up customers and amounts.

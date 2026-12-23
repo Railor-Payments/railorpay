@@ -1,59 +1,68 @@
-import { useState } from "react";
-import { EmptyState } from "@/components/EmptyState";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { DashboardHeader } from "@/components/DashboardHeader";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Plus, Send, Trash2, Webhook } from "lucide-react";
+import type { WebhookEvent, WebhookSubscription } from "@shared/schema";
+import { Page } from "@/components/desk/Page";
+import { Scene } from "@/components/desk/Scene";
+import { Blank, CodeBox, CopyLine, Failed, Pane, RowsWait, Status } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Plus, Trash2, ExternalLink, Webhook, Key, ChevronDown, Send } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { WebhookSubscription, WebhookEvent } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
 
-const WEBHOOK_EVENTS = [
-  "payment.succeeded",
-  "payment.failed",
-  "payment.intent.created",
-  "payment.intent.completed",
-  "payment.intent.failed",
-  "payment.refunded",
-  "invoice.paid",
-  "invoice.failed",
-  "subscription.created",
-  "subscription.charged",
-  "subscription.billed",
-  "subscription.failed",
-  "subscription.canceled",
-  "refund.processed",
+const eventGroups = [
+  { name: "Payments", events: ["payment.succeeded", "payment.failed", "payment.refunded", "payment.intent.created", "payment.intent.completed", "payment.intent.failed", "refund.processed"] },
+  { name: "Invoices", events: ["invoice.paid", "invoice.failed"] },
+  { name: "Subscriptions", events: ["subscription.created", "subscription.charged", "subscription.billed", "subscription.failed", "subscription.canceled"] },
 ];
+const usual = ["payment.succeeded", "payment.failed"];
+
+const handlerCode = `import crypto from "node:crypto";
+
+app.post("/webhooks/railor-pay", express.raw({ type: "application/json" }), async (req, res) => {
+  const expected = crypto
+    .createHmac("sha256", process.env.RAILOR_PAY_WEBHOOK_SECRET)
+    .update(req.body)
+    .digest();
+  const received = Buffer.from(req.get("x-arc-signature") ?? "", "hex");
+
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+    return res.sendStatus(401);
+  }
+
+  const event = JSON.parse(req.body);
+  if (event.type === "payment.succeeded") {
+    await markOrderPaid(event.data.id); // safe to run twice
+  }
+  res.sendStatus(200);
+});`;
+const payloadCode = `x-arc-signature: <hex HMAC-SHA256 of the raw body>
+x-arc-event-type: payment.succeeded
+x-arc-idempotency-key: <same on every retry>
+
+{
+  "type": "payment.succeeded",
+  "data": {
+    "id": "<payment id>",
+    "amount": "99.00",
+    "currency": "USDC",
+    "status": "confirmed",
+    "txHash": "0x…",
+    "payerWallet": "0x…"
+  },
+  "timestamp": "2026-01-01T00:00:00.000Z"
+}`;
 
 export default function DashboardWebhooks() {
   const { toast } = useToast();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
-  const [isCodeGuideOpen, setIsCodeGuideOpen] = useState(false);
+  const [secret, setSecret] = useState("");
 
-  const { data: subscriptions = [], isLoading, refetch } = useQuery<WebhookSubscription[]>({
+  const { data: subscriptions = [], isLoading, isError, refetch } = useQuery<WebhookSubscription[]>({
     queryKey: ["/api/webhooks/subscriptions"],
   });
 
@@ -63,14 +72,17 @@ export default function DashboardWebhooks() {
 
   const createMutation = useMutation({
     mutationFn: async (data: { url: string; events: string[] }) => {
-      return await apiRequest("POST", "/api/webhooks/subscriptions", data);
+      const response = await apiRequest("POST", "/api/webhooks/subscriptions", data);
+      return await response.json() as { secret?: string };
     },
-    onSuccess: (data) => {
+    onSuccess: (created) => {
       toast({
         title: "Webhook created",
         description: "Your webhook endpoint is ready.",
       });
-      setCreateDialogOpen(false);
+      // The server returns the signing secret once, so the dialog stays open to show it.
+      if (created.secret) setSecret(created.secret);
+      else setCreateDialogOpen(false);
       setWebhookUrl("");
       setSelectedEvents([]);
       refetch();
@@ -124,7 +136,8 @@ export default function DashboardWebhooks() {
     },
   });
 
-  const handleCreateWebhook = () => {
+  const handleCreateWebhook = (event: FormEvent) => {
+    event.preventDefault();
     if (!webhookUrl || selectedEvents.length === 0) {
       toast({
         title: "Validation error",
@@ -139,7 +152,7 @@ export default function DashboardWebhooks() {
     } catch {
       toast({
         title: "Invalid URL",
-        description: "Please provide a valid URL (e.g., https://yourdomain.com/webhooks/arcpay)",
+        description: "Please provide a valid URL (e.g., https://yourdomain.com/webhooks/railor-pay)",
         variant: "destructive",
       });
       return;
@@ -157,400 +170,64 @@ export default function DashboardWebhooks() {
     );
   };
 
-  return (
-    <SidebarProvider>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader
-            title="Webhooks"
-            subtitle="Manage webhook subscriptions and view events"
-            rightContent={
-              <Button onClick={() => setCreateDialogOpen(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                Add endpoint
-              </Button>
-            }
-          />
+  const toggleGroup = (group: string[]) => setSelectedEvents(prev => group.every(event => prev.includes(event)) ? prev.filter(event => !group.includes(event)) : Array.from(new Set([...prev, ...group])));
+  const openCreate = () => { if (!selectedEvents.length) setSelectedEvents(usual); setCreateDialogOpen(true); };
+  const close = () => { setCreateDialogOpen(false); setSecret(""); };
 
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-7xl mx-auto space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Endpoints</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {isLoading ? (
-                    <div className="flex items-center justify-center py-8">
-                      <Loader2 className="w-6 h-6 animate-spin" />
-                    </div>
-                  ) : subscriptions.length === 0 ? (
-                    <EmptyState
-                      icon={Webhook}
-                      title="No webhook endpoints"
-                      description="Add your server's URL to get a signed request each time a payment confirms or fails."
-                      action={{ label: "Add endpoint", onClick: () => setCreateDialogOpen(true) }}
-                      compact
-                    />
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>URL</TableHead>
-                          <TableHead>Events</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {subscriptions.map((sub) => (
-                          <TableRow key={sub.id}>
-                            <TableCell className="font-mono text-sm">{sub.url}</TableCell>
-                            <TableCell>
-                              <div className="flex flex-wrap gap-1">
-                                {sub.events.map((event) => (
-                                  <Badge key={event} variant="outline" className="text-xs">
-                                    {event}
-                                  </Badge>
-                                ))}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={sub.active ? "default" : "secondary"}>
-                                {sub.active ? "Active" : "Inactive"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => testMutation.mutate(sub.id)}
-                                  disabled={testMutation.isPending}
-                                  title="Send test webhook"
-                                >
-                                  {testMutation.isPending ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                  ) : (
-                                    <ExternalLink className="w-4 h-4" />
-                                  )}
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => deleteMutation.mutate(sub.id)}
-                                  disabled={deleteMutation.isPending}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </CardContent>
-              </Card>
+  return <Page title="Webhooks" actions={<Button onClick={openCreate}><Plus/>Add endpoint</Button>}>
+    <Pane title={subscriptions.length ? "Endpoints" : undefined} flush>
+      {isLoading ? <RowsWait rows={2}/>
+        : isError ? <Failed retry={() => void refetch()}>Endpoints could not load.</Failed>
+        : !subscriptions.length ? <Blank icon={Webhook} title="No endpoints yet" action={{ label: "Add endpoint", onClick: openCreate }}>Give us your server's address and it gets a signed request each time a payment goes through or fails.</Blank>
+        : <div className="rows">{subscriptions.map(sub => <div key={sub.id} className="row hook">
+          <div><code>{sub.url}</code><p>{sub.events.join(", ")}</p></div>
+          <Status value={sub.active ? "active" : "inactive"}/>
+          <Button variant="outline" size="sm" onClick={() => testMutation.mutate(sub.id)} disabled={testMutation.isPending}><Send/>{testMutation.isPending && testMutation.variables === sub.id ? "Sending…" : "Send test"}</Button>
+          <button type="button" className="desk-icon" aria-label={`Delete ${sub.url}`} onClick={() => deleteMutation.mutate(sub.id)} disabled={deleteMutation.isPending}><Trash2/></button>
+        </div>)}</div>}
+    </Pane>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Recent Events</CardTitle>
-                  <CardDescription>
-                    Events appear once you have an active endpoint. Add one above to start receiving events.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {events.length === 0 ? (
-                    <div className="text-center py-8 space-y-2">
-                      <p className="text-muted-foreground">No webhook events</p>
-                      {subscriptions.length === 0 && (
-                        <p className="text-sm text-muted-foreground">
-                          Add an endpoint above. Events appear here after your first payment.
-                        </p>
-                      )}
-                      {subscriptions.length > 0 && (
-                        <p className="text-sm text-muted-foreground">
-                          Events will appear here once payments are processed. Make sure your endpoint is active and listens for the right event types.
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Event Type</TableHead>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Attempts</TableHead>
-                          <TableHead>Created</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {events.slice(0, 50).map((event) => (
-                          <TableRow key={event.id}>
-                            <TableCell>
-                              <Badge variant="outline">{event.eventType}</Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge
-                                variant={
-                                  event.status === "delivered"
-                                    ? "default"
-                                    : event.status === "failed"
-                                    ? "destructive"
-                                    : "secondary"
-                                }
-                              >
-                                {event.status}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>{event.attempts}</TableCell>
-                            <TableCell>
-                              {new Date(event.createdAt).toLocaleString()}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </CardContent>
-              </Card>
+    <Pane title="Recent deliveries" flush>
+      {!events.length ? <Blank title="Nothing sent yet">{subscriptions.length ? "Send a test, or wait for your next payment." : "Add an endpoint first."}</Blank>
+        : <div className="sheet"><Table>
+          <TableHeader><TableRow><TableHead>Event</TableHead><TableHead>Result</TableHead><TableHead>Tries</TableHead><TableHead className="text-right">Sent</TableHead></TableRow></TableHeader>
+          <TableBody>{events.slice(0, 50).map(event => <TableRow key={event.id}>
+            <TableCell><code className="!text-[var(--text)]">{event.eventType}</code></TableCell>
+            <TableCell data-end="true"><Status value={event.status} tone={event.status === "delivered" ? "ok" : event.status === "failed" ? "bad" : "wait"}/></TableCell>
+            <TableCell className="text-[var(--text-2)]">{event.attempts} {event.attempts === 1 ? "try" : "tries"}</TableCell>
+            <TableCell data-end="true" className="text-right text-[var(--text-2)]">{new Date(event.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table></div>}
+    </Pane>
 
-              {/* Webhook Usage Guide */}
-              <Card className="mt-8">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Webhook className="w-5 h-5" />
-                    Webhook Integration Guide
-                  </CardTitle>
-                  <CardDescription>
-                    Learn how to receive and verify webhook events in your application
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div className="space-y-4">
-                    <div>
-                      <h3 className="font-semibold mb-2">1. Add a webhook endpoint</h3>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        Use the "Add endpoint" button above to register your server URL. You'll receive a webhook secret that you'll need to verify signatures.
-                      </p>
-                    </div>
+    <Scene art="lamps" at="60% 60%" className="relay" aria-label="How deliveries work">
+      <h2>Reply with a 200 within 10 seconds.</h2>
+      <p>If your server does not answer, we try up to 3 times. Events can repeat or arrive out of order, so make your handler safe to run twice.</p>
+    </Scene>
+    <Pane title="Check the signature" note="Do this before you trust a request. The secret is shown once, when you add an endpoint.">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4"><CodeBox title="Node.js with Express" code={handlerCode}/><CodeBox title="What we send" code={payloadCode}/></div>
+    </Pane>
 
-                    <Collapsible open={isCodeGuideOpen} onOpenChange={setIsCodeGuideOpen} className="mt-6">
-                      <CollapsibleTrigger className="flex items-center gap-2 w-full text-left text-sm font-medium text-primary hover:text-primary/80 transition-colors py-2 hover-elevate rounded-md px-2 -ml-2">
-                        <span>Learn more about adding the code</span>
-                        <ChevronDown className={`h-4 w-4 ml-auto transition-transform duration-200 ${isCodeGuideOpen ? 'rotate-180' : ''}`} />
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="space-y-4 mt-4">
-                        <div>
-                          <h3 className="font-semibold mb-2">2. Set Up Your Webhook Endpoint</h3>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        Create an endpoint in your application to receive webhook events:
-                      </p>
-                      <div className="bg-muted p-4 rounded-lg font-mono text-sm overflow-x-auto">
-                        <pre className="whitespace-pre-wrap">{`// Express.js example
-app.post('/webhooks/arcpay', express.raw({ type: 'application/json' }), async (req, res) => {
-  const signature = req.headers['x-arc-signature'];
-  const eventType = req.headers['x-arc-event-type'];
-  
-  // Verify webhook signature
-  const isValid = verifyWebhookSignature(
-    req.body.toString(),
-    signature,
-    process.env.ARCPAY_WEBHOOK_SECRET
-  );
-  
-  if (!isValid) {
-    return res.status(401).json({ error: 'Invalid signature' });
-  }
-  
-  const event = JSON.parse(req.body);
-  
-  // Handle different event types
-  switch (event.type) {
-    case 'payment.confirmed':
-      await handlePaymentConfirmed(event.data);
-      break;
-    case 'payment.failed':
-      await handlePaymentFailed(event.data);
-      break;
-    case 'payment.refunded':
-      await handleRefund(event.data);
-      break;
-  }
-  
-  res.json({ received: true });
-});`}</pre>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="font-semibold mb-2">3. Verify Webhook Signatures</h3>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        Always verify webhook signatures to ensure requests are from Railor Pay:
-                      </p>
-                      <div className="bg-muted p-4 rounded-lg font-mono text-sm overflow-x-auto">
-                        <pre className="whitespace-pre-wrap">{`import crypto from 'crypto';
-
-function verifyWebhookSignature(payload, signature, secret) {
-  const hmac = crypto.createHmac('sha256', secret);
-  const digest = hmac.update(payload).digest('hex');
-  
-  // Use timing-safe comparison to prevent timing attacks
-  return crypto.timingSafeEqual(
-    Buffer.from(signature),
-    Buffer.from(digest)
-  );
-}`}</pre>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="font-semibold mb-2">4. Available Webhook Events</h3>
-                      <div className="grid grid-cols-2 gap-2 mt-3">
-                        {WEBHOOK_EVENTS.map((event) => (
-                          <Badge key={event} variant="outline" className="justify-start">
-                            {event}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="font-semibold mb-2">5. Webhook Payload Structure</h3>
-                      <div className="bg-muted p-4 rounded-lg font-mono text-sm overflow-x-auto">
-                        <pre className="whitespace-pre-wrap">{`{
-  "type": "payment.confirmed",
-  "data": {
-    "payment": {
-      "id": "pay_...",
-      "status": "confirmed",
-      "amount": "99.00",
-      "currency": "USDC",
-      "merchantWallet": "0x...",
-      "payerWallet": "0x...",
-      "txHash": "0x...",
-      "createdAt": "2024-01-01T00:00:00Z"
-    }
-  },
-  "timestamp": "2024-01-01T00:00:00Z"
-}`}</pre>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="font-semibold mb-2">6. Webhook Headers</h3>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        Each webhook request includes these headers:
-                      </p>
-                      <div className="bg-muted p-4 rounded-lg font-mono text-sm overflow-x-auto">
-                        <pre className="whitespace-pre-wrap">{`x-arc-signature: <HMAC-SHA256-signature>
-x-arc-event-type: <event-type>
-Content-Type: application/json`}</pre>
-                      </div>
-                    </div>
-
-                    <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                      <h4 className="font-semibold text-blue-900 dark:text-blue-100 mb-2">💡 Best Practices</h4>
-                      <ul className="text-sm text-blue-800 dark:text-blue-200 space-y-1 list-disc list-inside">
-                        <li>Always verify webhook signatures before processing events</li>
-                        <li>Return 200 OK immediately, then process asynchronously</li>
-                        <li>Handle duplicate events (webhooks may be retried)</li>
-                        <li>Use HTTPS endpoints for webhook delivery</li>
-                        <li>Keep your webhook secret secure and never expose it</li>
-                        <li>Test webhooks using test mode before going live</li>
-                      </ul>
-                    </div>
-
-                    <div className="bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-                      <h4 className="font-semibold text-yellow-900 dark:text-yellow-100 mb-2">⚠️ Important Notes</h4>
-                      <ul className="text-sm text-yellow-800 dark:text-yellow-200 space-y-1 list-disc list-inside">
-                        <li>Webhooks are retried up to 3 times if your endpoint doesn't respond with 200 OK</li>
-                        <li>Your endpoint must respond within 10 seconds</li>
-                        <li>Webhook events are delivered asynchronously and may arrive out of order</li>
-                        <li>Always use idempotency keys when processing webhook events</li>
-                      </ul>
-                    </div>
-                      </CollapsibleContent>
-                    </Collapsible>
-                  </div>
-                </CardContent>
-              </Card>
+    <Dialog open={createDialogOpen} onOpenChange={open => open ? setCreateDialogOpen(true) : close()}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{secret ? "Save your signing secret" : "Add an endpoint"}</DialogTitle>
+          <DialogDescription>{secret ? "It is shown only once. Put it in RAILOR_PAY_WEBHOOK_SECRET on your server." : "We send a POST request to this address."}</DialogDescription>
+        </DialogHeader>
+        {secret ? <div className="form"><CopyLine text={secret} label="Copy secret"/><div className="dlg-foot"><Button type="button" onClick={close}>I saved it</Button></div></div>
+          : <form className="form" onSubmit={handleCreateWebhook}>
+            <label className="grid gap-2 text-[.9375rem] font-medium">Address on your server
+              <Input id="webhook-url" className="font-mono" placeholder="https://yourdomain.com/webhooks/railor-pay" value={webhookUrl} onChange={event => setWebhookUrl(event.target.value)}/></label>
+            <div className="grid gap-4">{eventGroups.map(group => <fieldset key={group.name} className="event-group">
+              <legend>{group.name}<button type="button" className="pane-link" onClick={() => toggleGroup(group.events)}>{group.events.every(event => selectedEvents.includes(event)) ? "None" : "All"}</button></legend>
+              <div>{group.events.map(event => <button type="button" key={event} aria-pressed={selectedEvents.includes(event)} onClick={() => toggleEvent(event)}>{event.replace(/^(payment|invoice|subscription)\./, "")}</button>)}</div>
+            </fieldset>)}</div>
+            <div className="dlg-foot">
+              <Button type="button" variant="outline" onClick={close} disabled={createMutation.isPending}>Cancel</Button>
+              <Button type="submit" disabled={createMutation.isPending || !webhookUrl || !selectedEvents.length}>{createMutation.isPending ? "Adding…" : "Add endpoint"}</Button>
             </div>
-          </main>
-        </div>
-      </div>
-
-      {/* Create Webhook Dialog */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle>Add webhook endpoint</DialogTitle>
-            <DialogDescription>
-              Configure a webhook endpoint to receive payment events
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="webhook-url">Webhook URL</Label>
-              <Input
-                id="webhook-url"
-                placeholder="https://yourdomain.com/webhooks/arcpay"
-                value={webhookUrl}
-                onChange={(e) => setWebhookUrl(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Must be a valid HTTPS URL. Your endpoint should accept POST requests.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label>Event Types</Label>
-              <div className="space-y-2 border rounded-lg p-4 max-h-[200px] overflow-y-auto">
-                {WEBHOOK_EVENTS.map((event) => (
-                  <div key={event} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={event}
-                      checked={selectedEvents.includes(event)}
-                      onCheckedChange={() => toggleEvent(event)}
-                    />
-                    <Label
-                      htmlFor={event}
-                      className="text-sm font-normal cursor-pointer"
-                    >
-                      {event}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Select at least one event type to subscribe to
-              </p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setCreateDialogOpen(false)}
-              disabled={createMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCreateWebhook}
-              disabled={createMutation.isPending || !webhookUrl || selectedEvents.length === 0}
-            >
-              {createMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                "Create Webhook"
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </SidebarProvider>
-  );
+          </form>}
+      </DialogContent>
+    </Dialog>
+  </Page>;
 }

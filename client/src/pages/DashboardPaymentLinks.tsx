@@ -1,61 +1,29 @@
-import { SettlementPicker } from "@/components/SettlementPicker";
-import { destinations, settlementFields, type Destination } from "@shared/settlement";
-import { TokenLogo } from "@/components/TokenLogo";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { DashboardHeader } from "@/components/DashboardHeader";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { NumberInput } from "@/components/ui/number-input";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Link2, Copy, Code2, ExternalLink, Loader2, Share2, Twitter, Image as ImageIcon, X, Upload } from "lucide-react";
-import { useMerchantPremium } from "@/hooks/useMerchantPremium";
-import { useAdmin } from "@/hooks/useAdmin";
-import { SiInstagram, SiDiscord, SiFacebook } from "react-icons/si";
-import { useLocation } from "wouter";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
-import { useTestMode } from "@/hooks/useTestMode";
+import { Link } from "wouter";
+import { ArrowUpRight, Code2, ExternalLink, Link2, Plus, Share2 } from "lucide-react";
+import { SiInstagram, SiDiscord, SiFacebook, SiX } from "react-icons/si";
 import type { Payment } from "@shared/schema";
-import { Label } from "@/components/ui/label";
+import { destinations, settlementFields } from "@shared/settlement";
+import { SettlementPicker } from "@/components/SettlementPicker";
+import { Page } from "@/components/desk/Page";
+import { AmountInput, ImagePick, showProblems } from "@/components/desk/fields";
+import { Amount, Blank, CopyButton, Failed, Pane, RowsWait, Status, useNew } from "@/components/desk/parts";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAdmin } from "@/hooks/useAdmin";
+import { useMerchantPremium } from "@/hooks/useMerchantPremium";
+import { useTestMode } from "@/hooks/useTestMode";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 const createPaymentLinkSchema = z.object({
   currency: z.enum(destinations),
@@ -83,23 +51,14 @@ const createPaymentLinkSchema = z.object({
 
 type CreatePaymentLinkFormData = z.infer<typeof createPaymentLinkSchema>;
 
-const linkStatus: Record<string, [string, string]> = {
-  created: ["Open", "border-sky-200 bg-sky-50 text-sky-800"],
-  pending: ["Awaiting transfer", "border-amber-200 bg-amber-50 text-amber-800"],
-  confirmed: ["Paid", "border-emerald-200 bg-emerald-50 text-emerald-800"],
-  failed: ["Failed", "border-red-200 bg-red-50 text-red-700"],
-  expired: ["Expired", "border-stone-200 bg-stone-100 text-stone-600"],
-  refunded: ["Refunded", "border-violet-200 bg-violet-50 text-violet-800"],
-};
 const isOpenLink = (status: string) => status === "created" || status === "pending";
 
 export default function DashboardPaymentLinks() {
   const { testMode } = useTestMode();
-  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { premium, isPremium, isLoading: premiumLoading } = useMerchantPremium();
-  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const { premium, isPremium } = useMerchantPremium();
+  const { isAdmin } = useAdmin();
   
   // Check if premium is active (including canceled subscriptions until expiry)
   // Also check plan type directly and admin status
@@ -110,34 +69,16 @@ export default function DashboardPaymentLinks() {
   
   const canSendEmails = isAdmin || hasActivePremium;
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
 
-  // Debug logging
-  useEffect(() => {
-    if (open) {
-      console.log('[PaymentLinks] Email checkbox debug:', {
-        isAdmin,
-        isAdminLoading,
-        isPremium,
-        premiumLoading,
-        premiumPlan: premium?.plan,
-        premiumStatus: premium?.status,
-        expiresAt: premium?.expiresAt,
-        hasActivePremium,
-        canSendEmails,
-      });
-    }
-  }, [open, isAdmin, isAdminLoading, isPremium, premiumLoading, premium, hasActivePremium, canSendEmails]);
-
-  const { data: payments = [], isLoading } = useQuery<Payment[]>({
+  const { data: payments = [], isLoading, isError, refetch } = useQuery<Payment[]>({
     queryKey: ["/api/payments"],
   });
 
   // Filter payments that are payment links (have description or are created via payment links)
   // For v1, we'll treat all payments as potential payment links
   const paymentLinks = payments.filter((p) => p.isTest === testMode || p.isTest === undefined);
-
-  const [productImagePreviews, setProductImagePreviews] = useState<Array<{ url?: string; uploadedUrl?: string }>>([]);
-  const [uploadingImages, setUploadingImages] = useState<boolean[]>([]);
 
   const form = useForm<CreatePaymentLinkFormData>({
     resolver: zodResolver(createPaymentLinkSchema),
@@ -153,75 +94,10 @@ export default function DashboardPaymentLinks() {
     },
   });
 
-  const handleImageUpload = async (file: File, index: number) => {
-    setUploadingImages((prev) => {
-      const newState = [...prev];
-      newState[index] = true;
-      return newState;
-    });
-
-    try {
-      const formData = new FormData();
-      formData.append("image", file);
-
-      const response = await fetch("/api/payments/product-image", {
-        method: "POST",
-        body: formData,
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to upload image");
-      }
-
-      const data = await response.json();
-      
-      // Update preview
-      const newPreviews = [...productImagePreviews];
-      if (!newPreviews[index]) {
-        newPreviews[index] = {};
-      }
-      newPreviews[index].uploadedUrl = data.url;
-      setProductImagePreviews(newPreviews);
-
-      // Update form value
-      const currentImages = form.getValues("productImages") || [];
-      const updatedImages = [...currentImages];
-      if (!updatedImages[index]) {
-        updatedImages[index] = {};
-      }
-      updatedImages[index].uploadedUrl = data.url;
-      updatedImages[index].url = ""; // Clear URL if uploaded
-      form.setValue("productImages", updatedImages);
-
-      toast({
-        title: "Image uploaded",
-        description: "Product image uploaded successfully",
-      });
-    } catch (error) {
-      toast({
-        title: "Upload failed",
-        description: error instanceof Error ? error.message : "Failed to upload image",
-        variant: "destructive",
-      });
-    } finally {
-      setUploadingImages((prev) => {
-        const newState = [...prev];
-        newState[index] = false;
-        return newState;
-      });
-    }
-  };
-
-  const removeProductImage = (index: number) => {
-    const newPreviews = [...productImagePreviews];
-    newPreviews[index] = {};
-    setProductImagePreviews(newPreviews);
-
-    const currentImages = form.getValues("productImages") || [];
-    const updatedImages = [...currentImages];
-    updatedImages[index] = {};
-    form.setValue("productImages", updatedImages);
+  const images = form.watch("productImages") ?? [];
+  const setImage = (index: number, picture: { url?: string; uploadedUrl?: string }) => {
+    const next = [0, 1].map(i => i === index ? picture : images[i] ?? {});
+    form.setValue("productImages", next, { shouldValidate: form.formState.isSubmitted });
   };
 
   const createPaymentLinkMutation = useMutation({
@@ -272,7 +148,6 @@ export default function DashboardPaymentLinks() {
       
       queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
       form.reset();
-      setProductImagePreviews([]);
       setOpen(false);
     },
     onError: (error: Error) => {
@@ -288,19 +163,10 @@ export default function DashboardPaymentLinks() {
     createPaymentLinkMutation.mutate(data);
   };
 
-  const copyPaymentLink = (paymentId: string) => {
-    const link = `${window.location.origin}/pay/${paymentId}`;
-    navigator.clipboard.writeText(link);
-    toast({
-      title: "Copied",
-      description: "Payment link copied to clipboard",
-    });
-  };
-
   // Pay button for any website: a plain link, so it needs no script and works in site builders.
   const copyEmbedButton = (payment: Payment) => {
     const label = `Pay ${parseFloat(payment.amount)} ${payment.currency}`;
-    const html = `<a href="${getPaymentLink(payment.id)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#5a0124;color:#fff;font:600 15px/1.2 system-ui,sans-serif;text-decoration:none">${label}</a>`;
+    const html = `<a href="${getPaymentLink(payment.id)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 22px;border-radius:2px;background:#0a0d14;color:#fff;font:500 16px/1.2 system-ui,sans-serif;text-decoration:none">${label}</a>`;
     navigator.clipboard.writeText(html);
     toast({ title: "Pay button copied", description: "Paste the HTML into your website, Notion embed or site builder." });
   };
@@ -350,428 +216,110 @@ export default function DashboardPaymentLinks() {
     window.open(shareUrl, "_blank", "width=550,height=420");
   };
 
-  const style = {
-    "--sidebar-width": "var(--sidebar-width-expanded, 260px)",
-    "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)",
-  };
+  useNew(() => setOpen(true));
+  const settlement = form.watch("currency");
+  const filters = [["all", "All"], ["open", "Open"], ["confirmed", "Paid"], ["expired", "Expired"]] as const;
+  const inFilter = (payment: Payment, value: string) => value === "all" || (value === "open" ? isOpenLink(payment.status) : payment.status === value);
+  const term = search.trim().toLowerCase();
+  const shown = paymentLinks.filter(payment => inFilter(payment, filter) && (!term || [payment.id, payment.description, payment.customerEmail].some(text => text?.toLowerCase().includes(term))));
 
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader
-            title="Payment Links"
-            subtitle="Create checkout pages in a few clicks"
-            rightContent={
-              <Dialog open={open} onOpenChange={setOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="w-4 h-4 mr-2" />
-                    <span className="hidden sm:inline">Create payment link</span><span className="sm:hidden">New link</span>
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-md max-h-[90vh] flex flex-col p-0">
-                  <DialogHeader className="flex-shrink-0 px-6 pt-6">
-                    <DialogTitle>Create Payment Link</DialogTitle>
-                    <DialogDescription>
-                      Create a shareable payment link. Customers will be redirected to a secure checkout page.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col flex-1 min-h-0">
-                      <div className="flex-1 overflow-y-auto px-6 space-y-4">
-                      <SettlementPicker test={testMode} value={form.watch("currency")} choose={choice=>form.setValue("currency",choice,{shouldValidate:true})} wallet={form.watch("solanaWallet")} setWallet={wallet=>form.setValue("solanaWallet",wallet)} error={form.formState.errors.currency?.message}/>
-                      <FormField
-                        control={form.control}
-                        name="amount"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Amount</FormLabel>
-                            <FormControl>
-                              <NumberInput
-                                step={0.01}
-                                min="0"
-                                placeholder="0.00"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Product name / Description (optional)</FormLabel>
-                            <FormControl>
-                              <Textarea
-                                placeholder="Premium subscription, Order #123, etc."
-                                className="resize-none"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
-                      {/* Product Images Section - Always Visible */}
-                      <div className="space-y-4 pt-2 border-t">
-                        <div className="flex items-center gap-2">
-                          <ImageIcon className="w-4 h-4" />
-                          <Label className="text-base font-medium">Product Images</Label>
-                          <span className="text-muted-foreground text-xs font-normal">(optional, max 2)</span>
-                        </div>
-                          {[0, 1].map((index) => (
-                            <div key={index} className="space-y-2 p-4 border rounded-lg">
-                              <Label>Product {index + 1} Image</Label>
-                              <div className="space-y-2">
-                                {/* Image Preview */}
-                                {(productImagePreviews[index]?.uploadedUrl || form.watch(`productImages.${index}.url`)) && (
-                                  <div className="relative w-full h-32 border rounded-lg overflow-hidden bg-muted">
-                                    <img
-                                      src={productImagePreviews[index]?.uploadedUrl || form.watch(`productImages.${index}.url`) || ""}
-                                      alt={`Product ${index + 1}`}
-                                      className="w-full h-full object-cover"
-                                      onError={(e) => {
-                                        e.currentTarget.src = "";
-                                      }}
-                                    />
-                                    <Button
-                                      type="button"
-                                      variant="destructive"
-                                      size="sm"
-                                      className="absolute top-2 right-2"
-                                      onClick={() => removeProductImage(index)}
-                                    >
-                                      <X className="w-4 h-4" />
-                                    </Button>
-                                  </div>
-                                )}
-                                
-                                {/* Upload or URL Input */}
-                                <div className="flex gap-2">
-                                  <div className="flex-1">
-                                    <Input
-                                      type="file"
-                                      accept="image/*"
-                                      onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        if (file) {
-                                          handleImageUpload(file, index);
-                                        }
-                                      }}
-                                      disabled={uploadingImages[index]}
-                                      className="hidden"
-                                      id={`product-image-upload-${index}`}
-                                    />
-                                    <Label
-                                      htmlFor={`product-image-upload-${index}`}
-                                      className="cursor-pointer"
-                                    >
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        className="w-full"
-                                        disabled={uploadingImages[index]}
-                                        asChild
-                                      >
-                                        <span>
-                                          {uploadingImages[index] ? (
-                                            <>
-                                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                              Uploading...
-                                            </>
-                                          ) : (
-                                            <>
-                                              <Upload className="w-4 h-4 mr-2" />
-                                              Upload Image
-                                            </>
-                                          )}
-                                        </span>
-                                      </Button>
-                                    </Label>
-                                  </div>
-                                  <div className="flex-1">
-                                    <FormField
-                                      control={form.control}
-                                      name={`productImages.${index}.url` as any}
-                                      render={({ field }) => (
-                                        <FormItem>
-                                          <FormControl>
-                                            <Input
-                                              placeholder="Or paste image URL"
-                                              {...field}
-                                              value={field.value || ""}
-                                              onChange={(e) => {
-                                                field.onChange(e);
-                                                // Update preview
-                                                const newPreviews = [...productImagePreviews];
-                                                if (!newPreviews[index]) {
-                                                  newPreviews[index] = {};
-                                                }
-                                                newPreviews[index].url = e.target.value;
-                                                setProductImagePreviews(newPreviews);
-                                              }}
-                                            />
-                                          </FormControl>
-                                          <FormMessage />
-                                        </FormItem>
-                                      )}
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ))}
-                      </div>
+  return <Page title="Payment links" search={search} onSearch={setSearch} searchLabel="Search links" actions={<Button onClick={() => setOpen(true)}><Plus/>Create payment link</Button>}>
+    <div className="chips" role="group" aria-label="Filter by status">{filters.map(([value, label]) =>
+      <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}{!isLoading && <span className="ml-2 opacity-80">{paymentLinks.filter(payment => inFilter(payment, value)).length}</span>}</button>)}</div>
 
-                      <FormField
-                        control={form.control}
-                        name="customerEmail"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Customer email (optional)</FormLabel>
-                            <FormControl>
-                              <Input
-                                type="email"
-                                placeholder="customer@example.com"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      {canSendEmails && (
-                        <FormField
-                          control={form.control}
-                          name="sendPaymentEmail"
-                          render={({ field }) => (
-                            <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                              <FormControl>
-                                <Checkbox
-                                  checked={field.value || false}
-                                  onCheckedChange={(checked) => {
-                                    field.onChange(checked === true);
-                                  }}
-                                />
-                              </FormControl>
-                              <div className="space-y-1 leading-none">
-                                <FormLabel className="text-sm font-normal cursor-pointer">
-                                  Send payment confirmation email
-                                </FormLabel>
-                                <p className="text-xs text-muted-foreground">
-                                  {form.watch("customerEmail")
-                                    ? "Emails are optional and sent only if enabled."
-                                    : "Enter customer email above to enable email notifications."}
-                                </p>
-                              </div>
-                            </FormItem>
-                          )}
-                        />
-                      )}
-                      <FormField
-                        control={form.control}
-                        name="expiresInMinutes"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Expiry (optional)</FormLabel>
-                            <FormControl>
-                              <div className="flex items-center gap-2">
-                                <NumberInput
-                                  step={1}
-                                  min="1"
-                                  placeholder="30"
-                                  {...field}
-                                  className="flex-1"
-                                />
-                                <span className="text-sm text-muted-foreground whitespace-nowrap">minutes</span>
-                              </div>
-                            </FormControl>
-                            <FormMessage />
-                            <p className="text-xs text-muted-foreground">
-                              Leave empty to use default (30 minutes)
-                            </p>
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="merchantFeePercentage"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Merchant Fee Percentage (optional)</FormLabel>
-                            <FormControl>
-                              <div className="flex items-center gap-2">
-                                <NumberInput
-                                  step={0.01}
-                                  min="0"
-                                  max="100"
-                                  placeholder="0.00"
-                                  {...field}
-                                  className="flex-1"
-                                />
-                                <span className="text-sm text-muted-foreground whitespace-nowrap">%</span>
-                              </div>
-                            </FormControl>
-                            <FormMessage />
-                            <p className="text-xs text-muted-foreground">
-                              Optional fee percentage you will earn from this payment. This fee will be added to the customer's total.
-                            </p>
-                          </FormItem>
-                        )}
-                      />
-                      </div>
-                      <div className="flex-shrink-0 flex justify-end gap-3 pt-4 pb-6 px-6 border-t">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setOpen(false)}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          type="submit"
-                          disabled={createPaymentLinkMutation.isPending}
-                        >
-                          {createPaymentLinkMutation.isPending && (
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          )}
-                          Create payment link
-                        </Button>
-                      </div>
-                    </form>
-                  </Form>
-                </DialogContent>
-              </Dialog>
-            }
-          />
+    <Pane flush>
+      {isLoading ? <RowsWait rows={6}/>
+        : isError ? <Failed retry={() => void refetch()}>Payment links could not load.</Failed>
+        : !paymentLinks.length ? <Blank icon={Link2} title="Create a checkout page in a few clicks" action={{ label: testMode ? "Create test payment link" : "Create payment link", onClick: () => setOpen(true) }}>Share the link with a customer to collect USDC or EURC.</Blank>
+        : !shown.length ? <Blank title="No links match">Try another status filter or clear the search.</Blank>
+        : <div className="sheet"><Table>
+          <TableHeader><TableRow><TableHead>For</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Status</TableHead><TableHead>Created</TableHead><TableHead><span className="sr-only">Link actions</span></TableHead></TableRow></TableHeader>
+          <TableBody>{shown.map(payment => <TableRow key={payment.id}>
+            <TableCell>
+              <Link href={`/dashboard/payments/${payment.id}`} className="block truncate font-medium underline-offset-4 hover:underline sm:max-w-[34ch]">{payment.description || "No description"}</Link>
+              {payment.customerEmail && <span className="block truncate text-sm text-[var(--text-3)] sm:max-w-[34ch]">{payment.customerEmail}</span>}
+            </TableCell>
+            <TableCell data-end="true" className="text-right"><Amount value={payment.amount} currency={payment.currency}/></TableCell>
+            <TableCell><Status value={payment.status} label={payment.status === "pending" ? "Awaiting transfer" : undefined}/></TableCell>
+            <TableCell data-end="true" className="text-[var(--text-2)]">{new Date(payment.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</TableCell>
+            <TableCell data-full="true">
+              {isOpenLink(payment.status) ? <div className="sheet-acts">
+                <CopyButton text={getPaymentLink(payment.id)} label="Copy link"/>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild><Button variant="outline" size="sm"><Share2/>Share</Button></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild><a href={getPaymentLink(payment.id)} target="_blank" rel="noopener noreferrer"><ExternalLink/>Open checkout</a></DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => copyEmbedButton(payment)}><Code2/>Copy pay button (HTML)</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => shareToTwitter(payment)}><SiX/>Share on X</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => shareToInstagram(payment)}><SiInstagram/>Share on Instagram</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => shareToDiscord(payment)}><SiDiscord/>Share on Discord</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => shareToFacebook(payment)}><SiFacebook/>Share on Facebook</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div> : <div className="sheet-acts"><Link href={`/dashboard/payments/${payment.id}`} className="pane-link">View payment<ArrowUpRight/></Link></div>}
+            </TableCell>
+          </TableRow>)}</TableBody>
+        </Table></div>}
+    </Pane>
 
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-7xl mx-auto space-y-6">
-              {!isLoading && paymentLinks.length === 0 ? (
-                <Card>
-                  <CardContent className="flex flex-col items-center justify-center py-16 px-4">
-                    <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                      <Link2 className="w-8 h-8 text-muted-foreground" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-2">Create a checkout page in a few clicks</h3>
-                    <p className="text-muted-foreground text-center mb-6 max-w-md">
-                      {testMode 
-                        ? "Create test payment links to accept payments. Share the link with customers to collect USDC or EURC payments."
-                        : "Create payment links to accept payments. Share the link with customers to collect USDC or EURC payments."}
-                    </p>
-                    <Button onClick={() => setOpen(true)}>
-                      <Plus className="w-4 h-4 mr-2" />
-                      {testMode ? "Create test payment link" : "Create payment link"}
-                    </Button>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Payment Links</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {isLoading ? (
-                      <div className="flex items-center justify-center py-12">
-                        <Loader2 className="w-6 h-6 animate-spin" />
-                      </div>
-                    ) : (
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Amount</TableHead>
-                            <TableHead>Description</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Link</TableHead>
-                            <TableHead>Created</TableHead>
-                            <TableHead>Share</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {paymentLinks.map((payment) => (
-                            <TableRow key={payment.id}>
-                              <TableCell className="font-medium">
-                                <TokenLogo currency={payment.currency}/> {parseFloat(payment.amount).toLocaleString("en-US", {
-                                  minimumFractionDigits: 2,
-                                })} {payment.currency}
-                              </TableCell>
-                              <TableCell>{payment.description || "no description"}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline" className={linkStatus[payment.status]?.[1] ?? ""}>
-                                  {linkStatus[payment.status]?.[0] ?? payment.status}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>
-                                {isOpenLink(payment.status) ? <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => copyPaymentLink(payment.id)}
-                                  className="gap-2"
-                                >
-                                  <Link2 className="w-4 h-4" />
-                                  Copy link
-                                </Button> : <Button variant="ghost" size="sm" onClick={() => setLocation(`/dashboard/payments/${payment.id}`)}>
-                                  View payment
-                                </Button>}
-                              </TableCell>
-                              <TableCell className="text-muted-foreground">
-                                {new Date(payment.createdAt).toLocaleDateString()}
-                              </TableCell>
-                              <TableCell>
-                                {isOpenLink(payment.status) ? <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="gap-2"
-                                    >
-                                      <Share2 className="w-4 h-4" />
-                                      Share
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onClick={() => copyEmbedButton(payment)}>
-                                      <Code2 className="w-4 h-4 mr-2" />
-                                      Copy pay button (HTML)
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => shareToTwitter(payment)}>
-                                      <Twitter className="w-4 h-4 mr-2" />
-                                      Share on Twitter
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => shareToInstagram(payment)}>
-                                      <SiInstagram className="w-4 h-4 mr-2" />
-                                      Share on Instagram
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => shareToDiscord(payment)}>
-                                      <SiDiscord className="w-4 h-4 mr-2" />
-                                      Share on Discord
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => shareToFacebook(payment)}>
-                                      <SiFacebook className="w-4 h-4 mr-2" />
-                                      Share on Facebook
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu> : <span className="text-xs text-muted-foreground">Closed</span>}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Create a payment link</DialogTitle>
+          <DialogDescription>Your customer opens it and pays on a secure checkout page.</DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit, showProblems)} className="form">
+            <FormField control={form.control} name="amount" render={({ field }) => <FormItem>
+              <FormLabel>Amount</FormLabel>
+              <FormControl><AmountInput {...field} currency={settlement?.split("_")[0]}/></FormControl>
+              <FormMessage/>
+            </FormItem>}/>
+
+            <SettlementPicker test={testMode} value={settlement} choose={choice => form.setValue("currency", choice, { shouldValidate: true })} wallet={form.watch("solanaWallet")} setWallet={wallet => form.setValue("solanaWallet", wallet)} error={form.formState.errors.currency?.message}/>
+
+            <FormField control={form.control} name="description" render={({ field }) => <FormItem>
+              <FormLabel>What is it for? (optional)</FormLabel>
+              <FormControl><Input placeholder="Order 123" {...field}/></FormControl>
+              <FormMessage/>
+            </FormItem>}/>
+
+            <FormField control={form.control} name="customerEmail" render={({ field }) => <FormItem>
+              <FormLabel>Customer email (optional)</FormLabel>
+              <FormControl><Input type="email" placeholder="customer@example.com" {...field}/></FormControl>
+              <FormMessage/>
+              {canSendEmails && <FormField control={form.control} name="sendPaymentEmail" render={({ field: send }) =>
+                <label className="check pt-2"><input type="checkbox" checked={send.value || false} onChange={event => send.onChange(event.target.checked)}/><span>Send payment confirmation email{!form.watch("customerEmail") && <small>Needs a customer email above.</small>}</span></label>}/>}
+            </FormItem>}/>
+
+            <details className="fold">
+              <summary>Pictures, expiry and your fee</summary>
+              <div className="form">
+                <div className="grid gap-3">{[0, 1].map(index => <ImagePick key={index} label={index ? "Second picture" : "Checkout picture"} value={images[index]} onChange={picture => setImage(index, picture)} error={form.formState.errors.productImages?.[index]?.url?.message}/>)}</div>
+                <div className="form-pair">
+                  <FormField control={form.control} name="expiresInMinutes" render={({ field }) => <FormItem>
+                    <FormLabel>Expires after (minutes)</FormLabel>
+                    <FormControl><NumberInput step={1} min="1" placeholder="30" {...field}/></FormControl>
+                    <FormMessage/>
+                    <p className="hint">30 minutes when left empty.</p>
+                  </FormItem>}/>
+                  <FormField control={form.control} name="merchantFeePercentage" render={({ field }) => <FormItem>
+                    <FormLabel>Your fee (%)</FormLabel>
+                    <FormControl><NumberInput step={0.01} min="0" max="100" placeholder="0.00" {...field}/></FormControl>
+                    <FormMessage/>
+                    <p className="hint">Added to the customer’s total. You earn it.</p>
+                  </FormItem>}/>
+                </div>
+              </div>
+            </details>
+
+            <div className="dlg-foot">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={createPaymentLinkMutation.isPending}>{createPaymentLinkMutation.isPending ? "Creating…" : "Create payment link"}</Button>
             </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
-  );
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  </Page>;
 }
-

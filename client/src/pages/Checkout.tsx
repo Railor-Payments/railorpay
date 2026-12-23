@@ -8,18 +8,18 @@ import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useSignMessage, useSwitchChain, useWriteContract } from "wagmi";
 import { formatUnits, isAddress, parseAbi, parseUnits, type Address, type Hash, type Hex } from "viem";
-import { ArrowRight, BadgeCheck, Check, CircleAlert, ExternalLink, Loader2, LockKeyhole, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Printer, ShieldCheck, Wallet, Zap } from "lucide-react";
 import { ConnectWalletButtonCustom } from "@/components/ConnectWalletButton";
 import { useWalletProviderReady } from "@/lib/WalletProviderContext";
 import type { Payment } from "@shared/schema";
 import { formatTokenAmount, shortAddress, tokenAmountPattern } from "@/lib/payment-display";
 import { checkoutAuthorizationMessage } from "@shared/checkoutFee";
-import { CheckoutFrame } from "@/components/CheckoutFrame";
+import { CheckoutFrame, Payee } from "@/components/CheckoutFrame";
+import { Track } from "@/components/rail/Track";
 
 const UsdtFunding = lazy(()=>import("@/components/UsdtFunding"));
 const fundingAddress=import.meta.env.VITE_ETHEREUM_CCTP_FUNDING_ADDRESS;
 const WalletBridge = lazy(() => import("@/components/WalletBridge"));
-const ReceiptSeal = lazy(() => import("@/components/PayMotion").then(module => ({ default: module.ReceiptSeal })));
 
 const transferAbi = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]);
 const hashPattern = /^0x[0-9a-f]{64}$/i;
@@ -90,10 +90,18 @@ function amountsForReceipt(payment: PublicPayment) {
 }
 
 function Information({ title, children, loading = false }: { title: string; children?: ReactNode; loading?: boolean }) {
-  return <CheckoutFrame><main className="checkout-message" aria-live="polite">
-    {loading ? <Loader2 size={25} className="animate-spin" aria-hidden /> : <CircleAlert size={25} aria-hidden />}
+  return <CheckoutFrame><div className="till-note" aria-live="polite">
+    {loading && <Track count={12} run/>}
     <h1>{title}</h1>{children}
-  </main></CheckoutFrame>;
+  </div></CheckoutFrame>;
+}
+
+/** A state with nothing left to press: waiting, closed or unavailable. */
+function Notice({ title, children, waiting = false }: { title: string; children: ReactNode; waiting?: boolean }) {
+  return <div className="till-note" role={waiting ? "status" : undefined}>
+    {waiting && <Track count={40} run wide/>}
+    <h2>{title}</h2>{children}
+  </div>;
 }
 
 function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: {
@@ -313,17 +321,16 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
     }
   }
 
-  if (submitted || payment.status === "pending") return <div className="checkout-result" role="status"><Loader2 size={26} className="animate-spin" aria-hidden />
-    <h2>Confirming payment</h2><p>Checking the transaction. This page updates automatically.</p>
-    {receipt && <a href={receipt} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14} /></a>}</div>;
+  if (submitted || payment.status === "pending") return <Notice title="Confirming payment" waiting><p>Checking the transaction. This page updates automatically.</p>
+    {receipt && <a className="text-link" href={receipt} target="_blank" rel="noreferrer">View transaction <ArrowUpRight size={16} /></a>}</Notice>;
 
-  if (unavailable || !checkoutReady) return <div className="checkout-result"><CircleAlert size={26} aria-hidden /><h2>Checkout unavailable</h2>
-    <p>{unavailable || "This checkout is missing payment instructions. Ask the merchant for a new link."}</p></div>;
+  if (unavailable || !checkoutReady) return <Notice title="Checkout unavailable">
+    <p>{unavailable || "This checkout is missing payment instructions. Ask the merchant for a new link."}</p></Notice>;
 
-  if(funding && address && payment.currency === "USDC" && !attempt) return <section className="rp-bridge checkout-funding">
+  if(funding && address && payment.currency === "USDC" && !attempt) return <section className="till-fund">
     <h2>Bridge & pay</h2>
-    <p>Circle CCTP funds your {payment.chainName} wallet. Checkout then requests payment automatically. Keep enough for network gas and approve each step in your wallet.</p>
-    <Suspense fallback={<button onClick={()=>setFunding(false)}>Cancel loading bridge</button>}>
+    <p className="till-help">Circle CCTP funds your {payment.chainName} wallet. Checkout then requests payment automatically. Keep enough for network gas and approve each step in your wallet.</p>
+    <Suspense fallback={<button type="button" className="btn btn-line" onClick={()=>setFunding(false)}>Cancel loading bridge</button>}>
       {canSwapUsdt && useUsdt && origin==="Ethereum" && targetChain ?
         <UsdtFunding key={address} gateway={fundingAddress} payer={address} id={payment.id} chainId={targetChain} amount={payment.totalAmount??payment.amount}
           before={checkOpen} back={()=>{setFunding(false);setUseUsdt(false)}} complete={recipient=>{setFunding(false);setUseUsdt(false);setOrigin(target);setFunded(recipient)}}/> :
@@ -331,41 +338,42 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
     </Suspense>
   </section>;
 
-  return <form onSubmit={pay} className="checkout-form">
-    <div className="checkout-network"><div>{payment.currency==="USDC"||payment.currency==="EURC"?<TokenLogo currency={payment.currency} size={28}/>:<Wallet size={19} />}<span>{payment.currency}<small>{payment.chainName || "Arc"}</small></span></div>
-      {payment.isTest && <span className="checkout-test">Test mode</span>}</div>
-    {!attempt && !solPending && !working && payment.currency==="USDC" && <section className="checkout-chains">
-      <strong>Where is your USDC?</strong>
+  const busy = working && <Track count={9} run/>;
+  return <form onSubmit={pay} className="till-form">
+    {!attempt && !solPending && !working && payment.currency==="USDC" ? <fieldset className="till-from">
+      <legend>Where is your USDC?</legend>
       <div role="group" aria-label="USDC source">{["Arc","Solana","Base","Ethereum"].map((name,i)=>
         <button type="button" key={name} onClick={()=>{setOrigin(name);setUseUsdt(false);setError("")}} aria-pressed={origin===name}>
-          <img src={"/brand/"+["arc-icon.png","chains/solana.svg","chains/base.svg","chains/ethereum.svg"][i]} alt=""/>{name}
+          <img src={"/brand/"+["arc-icon.png","chains/solana.svg","chains/base.svg","chains/ethereum.svg"][i]} alt="" width="24" height="24"/>{name}
         </button>)}</div>
       {bridging?<p>{sol?"Connect the EVM source wallet first.":"Connect your "+target+" receiving wallet first."} Bridge USDC from {origin}{payment.isTest?(origin==="Solana"?" Devnet":" Sepolia"):""} with Circle CCTP, then pay the merchant on {target}. {origin==="Solana"||sol?"You’ll also need Phantom or Solflare.":""} Gas and bridge fees may apply.</p>:<p>Pay directly on {payment.chainName}.</p>}
-      {canSwapUsdt && origin==="Ethereum" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={useUsdt} onChange={e=>setUseUsdt(e.target.checked)}/>Swap Ethereum USDT to USDC in checkout</label>}
-      {!payment.isTest && ((!canSwapUsdt && origin==="Ethereum") || origin==="Solana") && <details className="text-sm">
-        <summary className="cursor-pointer font-semibold">Have USDT on {origin}?</summary>
+      {canSwapUsdt && origin==="Ethereum" && <label className="till-check"><input type="checkbox" checked={useUsdt} onChange={e=>setUseUsdt(e.target.checked)}/>Swap Ethereum USDT to USDC in checkout</label>}
+      {!payment.isTest && ((!canSwapUsdt && origin==="Ethereum") || origin==="Solana") && <details>
+        <summary>Have USDT on {origin}?<ChevronDown size={16} aria-hidden/></summary>
         <p>Swap USDT for native USDC in the same wallet first. Check the exchange rate, fees and minimum received, then return here. The swap does not pay this order.</p>
-        <a className="underline" target="_blank" rel="noreferrer" href={origin==="Solana"?"https://jup.ag/swap/USDT-USDC":"https://app.uniswap.org/swap?chain=mainnet&inputCurrency=0xdac17f958d2ee523a2206206994597c13d831ec7&outputCurrency=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"}>Swap on {origin==="Solana"?"Jupiter":"Uniswap"} ↗</a>
+        <a className="text-link" target="_blank" rel="noreferrer" href={origin==="Solana"?"https://jup.ag/swap/USDT-USDC":"https://app.uniswap.org/swap?chain=mainnet&inputCurrency=0xdac17f958d2ee523a2206206994597c13d831ec7&outputCurrency=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"}>Swap on {origin==="Solana"?"Jupiter":"Uniswap"} <ArrowUpRight size={16}/></a>
       </details>}
-    </section>}
-    <label className="checkout-email">Email receipt <span>(optional)</span><input type="email" name="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" disabled={!!working} /></label>
-    {error && <p className="checkout-error" role="alert">{error}</p>}
-    {attempt?.feeHash && !attempt.merchantHash && <p className="checkout-help">Your fee transaction is saved. Continue with the same payer wallet.</p>}
-    {sol && !bridging ? <SolanaPayButton funded={funded} clear={()=>setFunded("")} payment={payment} email={email} refresh={refresh} onPending={()=>setSolPending(true)}/> : attempt?.merchantHash && attempt.payerSignature ? <button type="submit" className="checkout-action" disabled={!!working}>
-      {working ? <><Loader2 size={18} className="animate-spin" />{working}</> : <>Check payment <ArrowRight size={18} /></>}</button>
+    </fieldset> : <div className="till-token">{payment.currency==="USDC"||payment.currency==="EURC"?<TokenLogo currency={payment.currency} size={28}/>:<Wallet size={20} />}<b>{payment.currency}</b><span>{payment.chainName || "Arc"}</span></div>}
+    <label className="field"><span>Email receipt <i>optional</i></span><input type="email" name="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" disabled={!!working} /></label>
+    {error && <p className="till-alert" role="alert">{error}</p>}
+    {attempt?.feeHash && !attempt.merchantHash && <p className="till-help">Your fee transaction is saved. Continue with the same payer wallet.</p>}
+    <div className="till-go">
+    {sol && !bridging ? <SolanaPayButton funded={funded} clear={()=>setFunded("")} payment={payment} email={email} refresh={refresh} onPending={()=>setSolPending(true)}/> : attempt?.merchantHash && attempt.payerSignature ? <button type="submit" className="btn till-act" disabled={!!working} data-busy={!!working}>
+      {working ? <>{busy}{working}</> : <>Check payment <ArrowRight size={18} /></>}</button>
     : <ConnectWalletButtonCustom>
       {({ mounted, account, openConnectModal }: { mounted: boolean; account?: unknown; openConnectModal: () => void }) => {
-        if (!mounted) return <button className="checkout-action" disabled>Loading wallet…</button>;
-        if (!account) return <button className="checkout-action" type="button" onClick={openConnectModal}>{sol?"Connect "+origin+" wallet":bridging?"Connect "+target+" wallet":"Connect wallet"} <ArrowRight size={18} /></button>;
-        if(bridging)return <button type="button" className="checkout-action" onClick={()=>setFunding(true)}>{useUsdt?"Review USDT swap":"Review route from "+origin} <ArrowRight size={17}/></button>;
+        if (!mounted) return <button className="btn till-act" disabled>Loading wallet…</button>;
+        if (!account) return <button className="btn till-act" type="button" onClick={openConnectModal}>{sol?"Connect "+origin+" wallet":bridging?"Connect "+target+" wallet":"Connect wallet"} <ArrowRight size={18} /></button>;
+        if(bridging)return <button type="button" className="btn till-act" onClick={()=>setFunding(true)}>{useUsdt?"Review USDT swap":"Review route from "+origin} <ArrowRight size={18}/></button>;
 
-        return <button className="checkout-action" type="submit" disabled={!!working}>
-          {working ? <><Loader2 size={18} className="animate-spin" />{working}</> : <>
+        return <button className="btn till-act" type="submit" disabled={!!working} data-busy={!!working}>
+          {working ? <>{busy}{working}</> : <>
             {attempt?.merchantHash ? "Sign payment confirmation" : attempt?.feeHash ? "Resume payment" : `Pay ${money(payment.totalAmount ?? payment.amount, payment.currency)}`} <ArrowRight size={18} /></>}</button>;
       }}
     </ConnectWalletButtonCustom>}
+    </div>
 
-    <p className="checkout-help">{payment.isTest ? "Use testnet funds for this payment." : "Review the details in your wallet before signing."} {!sol && "Your wallet may ask for separate transfer approvals and a final confirmation signature. Network fees may apply."}</p>
+    <p className="till-help">{payment.isTest ? "Use testnet funds for this payment." : "Review the details in your wallet before signing."} {!sol && "Your wallet may ask for separate transfer approvals and a final confirmation signature. Network fees may apply."}</p>
   </form>;
 }
 
@@ -375,6 +383,7 @@ function CheckoutContent({ id }: { id: string }) {
   // Like a UPI checkout: the QR is open on desktop, the wallet button on phones.
   // A payment already started in this browser resumes on the wallet tab.
   const [method,setMethod]=useState<PayMethod>(()=>readAttempt(key)?"wallet":defaultPayMethod());
+  const [showOrder,setShowOrder]=useState(false);
   const scan = method==="scan";
   const paymentQuery = useQuery<PublicPayment>({
     queryKey: [`/api/payments/${encodeURIComponent(id)}`],
@@ -410,7 +419,7 @@ function CheckoutContent({ id }: { id: string }) {
 
   if (paymentQuery.isLoading) return <Information title="Opening checkout" loading />;
   if (!payment) return <Information title="Couldn’t open checkout"><p>Check the payment link or ask the merchant for a new one.</p>
-    <button type="button" className="checkout-action" onClick={() => void paymentQuery.refetch()}>Try again</button></Information>;
+    <button type="button" className="btn" onClick={() => void paymentQuery.refetch()}>Try again</button></Information>;
 
   const savedAmounts = amountsForReceipt(payment);
   const displayName = payment.merchantProfile?.businessName || shortAddress(payment.merchantWallet) || "Merchant";
@@ -425,61 +434,69 @@ function CheckoutContent({ id }: { id: string }) {
 
   const brand = payment.checkoutBrand?.enabled ? payment.checkoutBrand : null;
 
-  return <CheckoutFrame brand={brand ? {name:displayName,logo:payment.merchantProfile?.logoUrl,color:brand.color}:undefined}><main className="checkout-main">
-    <section className="checkout-details" aria-labelledby="checkout-title">
-      <div className="checkout-merchant">
-        {payment.merchantProfile?.logoUrl
-          ? <img alt="" src={payment.merchantProfile.logoUrl} width="42" height="42" onError={event => { event.currentTarget.hidden = true; }} />
-          : <span className="checkout-initial">{displayName.charAt(0).toUpperCase()}</span>}
-        <span>{displayName}</span>{verification?.verified && <span title="Verified merchant"><BadgeCheck size={17} aria-label="Verified merchant" /></span>}
-      </div>
-      <p className="checkout-kicker">{confirmed ? "Amount paid" : "Total due"}</p>
-      <h1 id="checkout-title"><span className="checkout-figure">{formatTokenAmount(total)}</span><small className="checkout-token"><TokenLogo currency={payment.currency}/> {payment.currency}</small></h1>
-      {payment.description && <p className="checkout-description">{payment.description}</p>}
-      {details.items.length > 0 && <ul className="checkout-items">{details.items.map((item, index) => <li key={index}>
-        <div>{(item.imageUrl || item.uploadedImageUrl) && <img src={item.imageUrl || item.uploadedImageUrl} alt="" width="36" height="36" loading="lazy" />}
-          <span>{item.name}{item.quantity && item.quantity > 1 ? ` × ${item.quantity}` : ""}</span></div>
-        {item.price != null && Number.isFinite(Number(item.price)) && <span>{money(String(item.price), payment.currency)}</span>}
-      </li>)}</ul>}
-      {details.items.length === 0 && details.images.length > 0 && <div className="checkout-images">{details.images.slice(0, 8).map((url, index) => <img src={url} alt="" key={index} width="56" height="56" loading="lazy" />)}</div>}
-      <dl className="checkout-totals">
-        {merchantFeeAmount && Number(merchantFeeAmount) > 0 && <>
-          <div><dt>Subtotal</dt><dd>{money(payment.amount, payment.currency)}</dd></div>
-          <div><dt>Surcharge</dt><dd>{money(merchantFeeAmount, payment.currency)}</dd></div>
-        </>}
-        <div><dt>{confirmed ? "Paid" : "You pay"}</dt><dd>{money(total, payment.currency)}</dd></div>
-      </dl>
-      <ul className="checkout-trust" aria-label="About this payment">
-        <li><Zap size={15} aria-hidden />Settles in seconds on {payment.chainName || "Arc"}</li>
-        <li><Wallet size={15} aria-hidden />Paid straight to {displayName}</li>
-        <li><ShieldCheck size={15} aria-hidden />No account or card needed</li>
-      </ul>
+  const order = <>
+    <section className="till-order" aria-labelledby="checkout-title">
+      {!brand && <Payee name={displayName} logo={payment.merchantProfile?.logoUrl} verified={verification?.verified}/>}
+      <p className="till-label">{confirmed ? "Amount paid" : "Total due"}{payment.isTest && <span className="till-test">Test mode</span>}</p>
+      <h1 id="checkout-title" className="num"><span>{formatTokenAmount(total)}</span> <small><TokenLogo currency={payment.currency} size={26}/>{payment.currency}</small></h1>
+      {payment.description && <p className="till-for">{payment.description}</p>}
     </section>
-    <section className="checkout-panel" aria-label="Payment">
-      {confirmed ? <div className="checkout-result" role="status">
-        <Suspense fallback={<span className="checkout-seal checkout-seal-fallback" aria-hidden="true"><Check size={25} /></span>}><ReceiptSeal /></Suspense><p className="checkout-kicker">Receipt</p>
+    <section className="slip" data-open={showOrder} aria-label="Order details">
+      <button type="button" className="slip-toggle" aria-expanded={showOrder} onClick={() => setShowOrder(open => !open)}>Order details <ChevronDown size={18} aria-hidden/></button>
+      <div className="slip-body">
+        {details.items.length > 0 && <ul className="slip-items" tabIndex={details.items.length > 4 ? 0 : undefined} aria-label="Items">{details.items.map((item, index) => <li key={index}>
+          {(item.imageUrl || item.uploadedImageUrl) && <img src={item.imageUrl || item.uploadedImageUrl} alt="" width="44" height="44" loading="lazy" />}
+          <span>{item.name}{item.quantity && item.quantity > 1 ? ` × ${item.quantity}` : ""}</span>
+          {item.price != null && Number.isFinite(Number(item.price)) && <b className="num">{money(String(item.price), payment.currency)}</b>}
+        </li>)}</ul>}
+        {details.items.length === 0 && details.images.length > 0 && <div className="slip-images">{details.images.slice(0, 8).map((url, index) => <img src={url} alt="" key={index} width="56" height="56" loading="lazy" />)}</div>}
+        <dl className="num">
+          {merchantFeeAmount && Number(merchantFeeAmount) > 0 && <>
+            <div><dt>Subtotal</dt><dd>{money(payment.amount, payment.currency)}</dd></div>
+            <div><dt>Surcharge</dt><dd>{money(merchantFeeAmount, payment.currency)}</dd></div>
+          </>}
+          <div><dt>{confirmed ? "Paid" : "You pay"}</dt><dd>{money(total, payment.currency)}</dd></div>
+        </dl>
+        <ul className="slip-facts" aria-label="About this payment">
+          <li><Zap size={16} aria-hidden />Settles in seconds on {payment.chainName || "Arc"}</li>
+          <li><Wallet size={16} aria-hidden />Paid straight to {displayName}</li>
+          <li><ShieldCheck size={16} aria-hidden />No account or card needed</li>
+        </ul>
+      </div>
+    </section>
+  </>;
+
+  return <CheckoutFrame order={order} state={confirmed ? "paid" : "wait"} brand={brand ? {name:displayName,logo:payment.merchantProfile?.logoUrl,color:brand.color}:undefined}>
+    <section className="till-panel" aria-label="Payment">
+      {confirmed ? <div className="till-done" role="status">
+        <span className="till-tick" aria-hidden="true"><Check size={30} strokeWidth={2.25}/></span>
         <h2>{payment.isTest ? "Test payment confirmed" : "Payment confirmed"}</h2><p>{money(total, payment.currency)} paid to {displayName}.</p>
-        {receipt && <a href={receipt} target="_blank" rel="noreferrer">View transaction <ExternalLink size={14} /></a>}
-        <button className="checkout-print" type="button" onClick={() => window.print()}>Print receipt</button>
-        {!brand && <Link href="/customer">Manage subscriptions <ArrowRight size={14} /></Link>}
-      </div> : payment.status === "pending" && !wallet.isReady ? <div className="checkout-result" role="status"><Loader2 className="animate-spin" aria-hidden />
-        <h2>Confirming payment</h2><p>This page updates automatically.</p></div>
-      : payment.status === "pending" && scan ? <div className="checkout-result" role="status"><Loader2 className="animate-spin" aria-hidden />
-        <h2>Confirming payment</h2><p>We saw your transfer. This page updates automatically.</p></div>
+        <Track count={56} wide state="ok" className="till-lit"/>
+        <dl>
+          <div><dt>Network</dt><dd>{payment.chainName || (payment.isTest ? "Arc Testnet" : "Arc")}</dd></div>
+          {payment.txHash && <div><dt>Transaction</dt><dd className="mono">{payment.txHash.slice(0, 10)}…{payment.txHash.slice(-6)}</dd></div>}
+        </dl>
+        <div className="till-after no-print">
+          {receipt && <a className="btn" href={receipt} target="_blank" rel="noreferrer">View transaction <ArrowUpRight size={18} /></a>}
+          <button className="btn btn-line" type="button" onClick={() => window.print()}><Printer size={18}/>Print receipt</button>
+        </div>
+        {!brand && <Link href="/customer" className="text-link no-print">Manage subscriptions <ArrowRight size={16} /></Link>}
+      </div> : payment.status === "pending" && !wallet.isReady ? <Notice title="Confirming payment" waiting><p>This page updates automatically.</p></Notice>
+      : payment.status === "pending" && scan ? <Notice title="Confirming payment" waiting><p>We saw your transfer. This page updates automatically.</p></Notice>
       : <>
       {!unavailable && payment.status==="created" && <PayMethodTabs value={method} onChange={setMethod}/>}
       {scan && !unavailable && payment.status==="created" ? <ScanCheckout id={id} name={displayName} amount={money(total,payment.currency)} network={payment.chainName||"Arc"} offline={paymentQuery.isRefetchError} expiresAt={payment.expiresAt} useWallet={()=>setMethod("wallet")}/>
       : wallet.isReady ? <PaymentActions payment={payment} storageKey={key} unavailable={unavailable} receipt={receipt} refresh={() => void paymentQuery.refetch()} />
-      : <div className="checkout-result"><CircleAlert aria-hidden /><h2>Wallet unavailable</h2><p>Reload the checkout to try connecting again, or scan the QR with your phone.</p></div>}
+      : <Notice title="Wallet unavailable"><p>Reload the checkout to try connecting again, or scan the QR with your phone.</p></Notice>}
       </>}
-      <footer className="checkout-footer flex-wrap">
-        <LockKeyhole size={14} /><a href={`mailto:${brand?.email || details.supportEmail || "support@railor.xyz"}`}>Get payment help</a>
-        <a href="/legal/privacy" target="_blank" rel="noopener">Privacy</a>
-        <a href="/legal/terms" target="_blank" rel="noopener">Terms</a>
-        <a href="/legal/refunds" target="_blank" rel="noopener">Refunds</a>
-      </footer>
     </section>
-  </main></CheckoutFrame>;
+    <footer className="till-foot">
+      <a href={`mailto:${brand?.email || details.supportEmail || "support@railor.xyz"}`}>Get payment help</a>
+      <a href="/legal/privacy" target="_blank" rel="noopener">Privacy</a>
+      <a href="/legal/terms" target="_blank" rel="noopener">Terms</a>
+      <a href="/legal/refunds" target="_blank" rel="noopener">Refunds</a>
+    </footer>
+  </CheckoutFrame>;
 }
 
 export default function Checkout() {

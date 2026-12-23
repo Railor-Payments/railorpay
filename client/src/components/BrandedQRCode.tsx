@@ -177,6 +177,7 @@ export function BrandedQRCode({
       <div className="relative">
         <QRCodeCanvas
           id={id}
+          aria-label="Payment QR code"
           value={value}
           size={size}
           level={level}

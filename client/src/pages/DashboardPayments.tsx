@@ -1,121 +1,35 @@
 import { useState } from "react";
-import { DashboardHeader } from "@/components/DashboardHeader";
 import { useQuery } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { PaymentsTable } from "@/components/PaymentsTable";
-import { TestModeToggle } from "@/components/TestModeToggle";
-import { StatusIndicator } from "@/components/StatusIndicator";
-import { GasPriceDisplay } from "@/components/GasPriceDisplay";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Download } from "lucide-react";
-import { useLocation } from "wouter";
 import type { Payment } from "@shared/schema";
+import { PaymentsTable } from "@/components/PaymentsTable";
+import { Page } from "@/components/desk/Page";
+import { Failed, Pane } from "@/components/desk/parts";
+import { Button } from "@/components/ui/button";
 import { exportPaymentsToCSV } from "@/lib/csvExport";
 import { useTestMode } from "@/hooks/useTestMode";
 
+const filters = [["all", "All"], ["confirmed", "Paid"], ["pending", "Pending"], ["created", "Open"], ["failed", "Failed"]] as const;
+
 export default function DashboardPayments() {
-  const [, setLocation] = useLocation();
   const { testMode } = useTestMode();
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const { data: payments = [], isLoading } = useQuery<Payment[]>({
+  const [status, setStatus] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const { data: payments = [], isLoading, isError, refetch } = useQuery<Payment[]>({
     queryKey: ["/api/payments"],
     staleTime: 30 * 1000, // 30 seconds
     gcTime: 5 * 60 * 1000, // 5 minutes
   });
 
-  // Filter by test mode
-  const filteredByMode = payments.filter((p) => 
-    p.isTest === testMode || p.isTest === undefined
-  );
+  const inMode = payments.filter(p => p.isTest === testMode || p.isTest === undefined);
+  const shown = status === "all" ? inMode : inMode.filter(p => p.status === status);
 
-  // Filter by status
-  const filteredPayments = statusFilter === "all" 
-    ? filteredByMode
-    : filteredByMode.filter((p) => p.status === statusFilter);
-
-  const handleExportCSV = () => {
-    exportPaymentsToCSV(filteredPayments);
-  };
-
-  const style = {
-    "--sidebar-width": "var(--sidebar-width-expanded, 260px)",
-    "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)",
-  };
-
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full" data-testid="page-dashboard-payments">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader title="Transactions" subtitle="Every payment, payout and top-up" showSearch={false} rightContent={
-            <Button variant="outline" size="sm" onClick={handleExportCSV} className="h-7 text-xs">
-              <Download className="w-3 h-3 mr-1.5" />
-              Export CSV
-            </Button>
-          } />
-
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-7xl mx-auto">
-              <Tabs defaultValue="payments" className="space-y-4">
-                <TabsList>
-                  <TabsTrigger value="payments">Payments</TabsTrigger>
-                  <TabsTrigger value="payouts" disabled>Payouts</TabsTrigger>
-                  <TabsTrigger value="topups" disabled>Top-ups</TabsTrigger>
-                  <TabsTrigger value="all">All activity</TabsTrigger>
-                </TabsList>
-                <TabsContent value="payments" className="space-y-4">
-                  <div className="flex gap-2">
-                    <Button
-                      variant={statusFilter === "all" ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setStatusFilter("all")}
-                    >
-                      All
-                    </Button>
-                    <Button
-                      variant={statusFilter === "confirmed" ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setStatusFilter("confirmed")}
-                    >
-                      Confirmed
-                    </Button>
-                    <Button
-                      variant={statusFilter === "pending" ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setStatusFilter("pending")}
-                    >
-                      Pending
-                    </Button>
-                    <Button
-                      variant={statusFilter === "failed" ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setStatusFilter("failed")}
-                    >
-                      Failed
-                    </Button>
-                  </div>
-                  <PaymentsTable payments={filteredPayments} loading={isLoading} />
-                </TabsContent>
-                <TabsContent value="payouts">
-                  <div className="text-center py-12 text-muted-foreground">
-                    Payouts coming soon
-                  </div>
-                </TabsContent>
-                <TabsContent value="topups">
-                  <div className="text-center py-12 text-muted-foreground">
-                    Top-ups coming soon
-                  </div>
-                </TabsContent>
-                <TabsContent value="all">
-                  <PaymentsTable payments={filteredPayments} loading={isLoading} />
-                </TabsContent>
-              </Tabs>
-            </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
-  );
+  return <Page title="Transactions" search={search} onSearch={setSearch} searchLabel="Search payments"
+    actions={<Button variant="outline" onClick={() => exportPaymentsToCSV(shown)} disabled={!shown.length}><Download/>Export CSV</Button>}>
+    <div className="chips" role="group" aria-label="Filter by status">{filters.map(([value, label]) =>
+      <button type="button" key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>{label}{!isLoading && <span className="ml-2 opacity-80">{value === "all" ? inMode.length : inMode.filter(p => p.status === value).length}</span>}</button>)}</div>
+    <Pane flush>
+      {isError ? <Failed retry={() => void refetch()}>Payments could not load.</Failed> : <PaymentsTable payments={shown} loading={isLoading} search={search}/>}
+    </Pane>
+  </Page>;
 }

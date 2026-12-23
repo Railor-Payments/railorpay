@@ -1,7 +1,6 @@
-"use client";
-
 import { useState } from "react";
 import { parseCrawlerCsv } from "./crawlerCsv";
+import { SleeperChart } from "@/components/rail/SleeperChart";
 import css from "./Visibility.module.css";
 
 const fmt = (value: number) => value.toLocaleString("en-US");
@@ -42,7 +41,6 @@ export default function CrawlerReport() {
         count: platform ? (counts[platform] ?? 0) : Object.values(counts).reduce((a, b) => a + b, 0),
       }))
       .reverse() ?? [];
-  const max = Math.max(1, ...rows.map((r) => r.count));
 
   return (
     <>
@@ -129,13 +127,12 @@ export default function CrawlerReport() {
                 </select>
               </div>
               <p>UTC dates present in the file, oldest first.</p>
-              <div className={css.chart} aria-hidden>
-                {rows.map(({ day, count }) => (
-                  <div key={day} title={day + " · " + fmt(count)}>
-                    <i style={{ height: (100 * count) / max + "%" }} />
-                  </div>
-                ))}
-              </div>
+              <SleeperChart
+                label="Daily requests"
+                height={200}
+                format={fmt}
+                bars={rows.map(({ day, count }) => ({ label: day, value: count }))}
+              />
               <div
                 style={{ maxHeight: 280, overflowY: "auto" }}
                 tabIndex={0}

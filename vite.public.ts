@@ -68,7 +68,11 @@ function documentHtml(template: string, page?: PublicPage, styles = "") {
   <meta property="og:description" content="${description}">
   <meta property="og:url" content="${url}">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="${origin}/brand/pay-flow.jpg">
+  <meta property="og:image" content="${origin}/brand/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A railway line leading to a large coin at dusk, with the words Get paid in stablecoins">
+  <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">${schema}</script>`;
   return base.replace(/<title>.*?<\/title>/, () => head)
     .replace("</head>", () => styles + "</head>")

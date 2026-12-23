@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useEffect, useRef } from "react";
 import { ArrowUpRight, Download, Plus, Radar, RefreshCw, X } from "lucide-react";
 import {
@@ -13,6 +11,8 @@ import {
   type Sample,
 } from "@shared/aeo/metrics";
 import project from "@shared/aeo/project.json";
+import { Page } from "@/components/desk/Page";
+import { SleeperChart } from "@/components/rail/SleeperChart";
 import CrawlerReport from "./CrawlerReport";
 import css from "./Visibility.module.css";
 
@@ -138,24 +138,20 @@ export default function Visibility() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <div className={css.root}>
-      <div className={css.toolbar}>
-        <div>
-          <small>{project.brand} / Intelligence</small>
-          <h1>AI visibility</h1>
-        </div>
-        <div className={css.actions}>
-          <button aria-label="Refresh report" disabled={busy} onClick={() => sync()}>
-            <RefreshCw size={16} />
-          </button>
-          <button disabled={!data} onClick={download}>
-            <Download size={16} /> Export
-          </button>
-          <button className={css.primary} disabled={!data || busy} onClick={() => open()}>
-            <Plus size={17} /> Add answer
-          </button>
-        </div>
+    <Page title="AI visibility" subtitle={"What AI assistants say about " + project.brand + "."} actions={
+      <div className={css.root + " " + css.actions}>
+        <button aria-label="Refresh report" disabled={busy} onClick={() => sync()}>
+          <RefreshCw size={16} className={busy ? "animate-spin" : ""} />
+        </button>
+        <button disabled={!data} onClick={download}>
+          <Download size={16} /> Export
+        </button>
+        <button className={css.primary} disabled={!data || busy} onClick={() => open()}>
+          <Plus size={17} /> Add answer
+        </button>
       </div>
+    }>
+    <div className={css.root}>
       <div className={css.filters}>
         <select aria-label="Engine" value={engine} onChange={(e) => select(e.target.value)}>
           <option value="">All engines</option>
@@ -211,24 +207,17 @@ export default function Visibility() {
                 </div>
                 {rows.length ? (
                   <>
-                    <div className={css.chart}>
-                      {trend.map((d) => (
-                        <div
-                          key={d.day}
-                          title={dayLabel(d.day) + " · " + d.mentions + " of " + d.answers + " answers"}
-                        >
-                          <i
-                            style={{
-                              height: d.answers ? Math.max(2, (100 * d.mentions) / d.answers) + "%" : "0",
-                            }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                    <div className={css.toolbar}>
-                      <p>{dayLabel(from)}</p>
-                      <p>{dayLabel(today())}</p>
-                    </div>
+                    <SleeperChart
+                      label={"Daily visibility over " + days + " days"}
+                      height={230}
+                      format={(value) => Math.round(value) + "%"}
+                      axisFormat={(value) => Math.round(value) + "%"}
+                      bars={trend.map((d, i) => ({
+                        label: dayLabel(d.day) + ", " + d.mentions + " of " + countLabel(d.answers, "answer"),
+                        value: d.answers ? (100 * d.mentions) / d.answers : 0,
+                        tick: i === 0 || i === days - 1 ? dayLabel(d.day) : undefined,
+                      }))}
+                    />
                     <details>
                       <summary>Daily counts</summary>
                       {trend
@@ -243,7 +232,7 @@ export default function Visibility() {
                   </>
                 ) : (
                   <div className={css.empty}>
-                    <Radar size={32} />
+                    <Radar size={28} strokeWidth={1.4} />
                     <h3>No answers in this selection</h3>
                     <p>Record an answer or connect the daily monitor in Experiment.</p>
                     <button onClick={() => view("Experiment")}>
@@ -648,5 +637,6 @@ export default function Visibility() {
         </form>
       </dialog>
     </div>
+    </Page>
   );
 }

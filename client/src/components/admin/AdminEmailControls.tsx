@@ -1,28 +1,13 @@
-/**
- * Admin Email Controls Component
- * Manages platform-level email settings and merchant email controls
- */
-
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Mail, RefreshCw } from "lucide-react";
+import { Page } from "@/components/desk/Page";
+import { Blank, Figures, Pane, Roll, RowsWait, Status } from "@/components/desk/parts";
+import { Track } from "@/components/rail/Track";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Mail, AlertCircle, CheckCircle, XCircle, Loader2, RefreshCw, Users } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 interface EmailConfig {
   id: string;
@@ -56,10 +41,11 @@ interface EmailLog {
   createdAt: string;
 }
 
+const whole = (value: number) => Math.round(value).toLocaleString("en-US");
+
 export function AdminEmailControls() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [limit, setLimit] = useState<string>("");
 
   // Fetch email config
   const { data: config, isLoading: configLoading } = useQuery<EmailConfig>({
@@ -124,187 +110,36 @@ export function AdminEmailControls() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "sent":
-        return <Badge variant="default" className="bg-green-500/20 text-green-500 border-green-500/30">Sent</Badge>;
-      case "failed":
-        return <Badge variant="destructive">Failed</Badge>;
-      case "skipped":
-        return <Badge variant="secondary">Skipped</Badge>;
-      default:
-        return <Badge variant="outline">{status}</Badge>;
-    }
-  };
-
-  const monthlyUsagePercent = stats
-    ? Math.round((stats.monthlySent / stats.monthlyLimit) * 100)
-    : 0;
-
-  return (
-    <div className="space-y-6">
-      {/* Global Email Toggle */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Mail className="w-5 h-5" />
-            Global Email Settings
-          </CardTitle>
-          <CardDescription>
-            Control platform-wide email sending. When disabled, no emails will be sent.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="global-email-toggle" className="text-base font-medium">
-                Enable Email Sending
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                Master switch for all email notifications
-              </p>
-            </div>
-            <Switch
-              id="global-email-toggle"
-              checked={config?.emailGloballyEnabled ?? false}
-              onCheckedChange={handleToggle}
-              disabled={configLoading || toggleMutation.isPending}
-            />
-          </div>
-          {!config?.emailGloballyEnabled && (
-            <div className="p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-              <div className="flex items-center gap-2 text-sm text-yellow-700 dark:text-yellow-400">
-                <AlertCircle className="w-4 h-4" />
-                <span>Email sending is currently disabled. No emails will be sent.</span>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Email Usage Statistics */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Email Usage Statistics</CardTitle>
-          <CardDescription>Platform-wide email sending metrics</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {statsLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
-          ) : stats ? (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Total Sent (Lifetime)</p>
-                  <p className="text-2xl font-bold">{stats.totalSent.toLocaleString()}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Sent Today</p>
-                  <p className="text-2xl font-bold">{stats.dailySent.toLocaleString()}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Sent This Month</p>
-                  <p className="text-2xl font-bold">{stats.monthlySent.toLocaleString()}</p>
-                </div>
-              </div>
-              
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Monthly Limit</span>
-                  <span className="font-medium">
-                    {stats.monthlySent.toLocaleString()} / {stats.monthlyLimit.toLocaleString()}
-                  </span>
-                </div>
-                <div className="w-full bg-muted rounded-full h-2">
-                  <div
-                    className={`h-2 rounded-full transition-all ${
-                      monthlyUsagePercent >= 90
-                        ? "bg-red-500"
-                        : monthlyUsagePercent >= 75
-                        ? "bg-yellow-500"
-                        : "bg-green-500"
-                    }`}
-                    style={{ width: `${Math.min(monthlyUsagePercent, 100)}%` }}
-                  />
-                </div>
-                {monthlyUsagePercent >= 90 && (
-                  <p className="text-xs text-red-500">
-                    Warning: Approaching monthly limit
-                  </p>
-                )}
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">No statistics available</p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Recent Email Logs */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Recent Email Logs</CardTitle>
-              <CardDescription>Last 50 email attempts</CardDescription>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/email/logs"] })}
-            >
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Refresh
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {logsLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
-          ) : logsData && logsData.logs.length > 0 ? (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Time</TableHead>
-                    <TableHead>Event</TableHead>
-                    <TableHead>To</TableHead>
-                    <TableHead>Provider</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Reason</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {logsData.logs.map((log) => (
-                    <TableRow key={log.id}>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {new Date(log.createdAt).toLocaleString()}
-                      </TableCell>
-                      <TableCell className="text-sm font-mono">
-                        {log.eventType}
-                      </TableCell>
-                      <TableCell className="text-sm">{log.to}</TableCell>
-                      <TableCell className="text-sm">{log.provider}</TableCell>
-                      <TableCell>{getStatusBadge(log.status)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {log.reason || "-"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground text-center py-8">
-              No email logs yet
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  );
+  const share = stats?.monthlyLimit ? stats.monthlySent / stats.monthlyLimit : 0;
+  const logs = logsData?.logs ?? [];
+  return <Page title="Email">
+    <Pane><label className="switch-line" htmlFor="global-email-toggle">
+      <span><b>{config && !config.emailGloballyEnabled ? "Email is off" : "Send email"}</b><small>{config && !config.emailGloballyEnabled ? "No merchant or customer gets any email." : "Turn this off to stop every email from Railor Pay."}</small></span>
+      <Switch id="global-email-toggle" checked={config?.emailGloballyEnabled ?? false} onCheckedChange={handleToggle} disabled={configLoading || toggleMutation.isPending}/>
+    </label></Pane>
+    {statsLoading ? <Pane flush><RowsWait rows={1}/></Pane> : stats ? <>
+      <Figures items={[
+        { label: "Today", value: <Roll value={stats.dailySent} format={whole}/> },
+        { label: "This month", value: <Roll value={stats.monthlySent} format={whole}/> },
+        { label: "All time", value: <Roll value={stats.totalSent} format={whole}/> },
+      ]}/>
+      <Pane title="Monthly limit" action={<span className="text-[.9375rem] text-[var(--text-2)]">{whole(stats.monthlySent)} of {whole(stats.monthlyLimit)}</span>}>
+        <Track wide count={48} filled={Math.min(1, share) * 48} state={share >= .9 ? "bad" : undefined}/>
+        {share >= .9 && <p className="wrong mt-3">Almost at the monthly limit.</p>}
+      </Pane>
+    </> : <Pane><p className="hint">No figures yet.</p></Pane>}
+    <Pane title="Last 50 emails" flush action={<Button variant="outline" size="sm" onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/email/logs"] })}><RefreshCw/>Refresh</Button>}>
+      {logsLoading ? <RowsWait/> : !logs.length ? <Blank icon={Mail} title="No emails yet"/>
+        : <div className="sheet"><Table>
+          <TableHeader><TableRow><TableHead>To</TableHead><TableHead>Event</TableHead><TableHead>Result</TableHead><TableHead>Provider</TableHead><TableHead className="text-right">Time</TableHead></TableRow></TableHeader>
+          <TableBody>{logs.map(log => <TableRow key={log.id}>
+            <TableCell className="break-all">{log.to}</TableCell>
+            <TableCell><code>{log.eventType}</code></TableCell>
+            <TableCell data-full="true"><Status value={log.status}/>{log.reason && <small className="mt-1 block text-sm text-[var(--text-3)]">{log.reason}</small>}</TableCell>
+            <TableCell data-hide="true" className="text-[var(--text-2)]">{log.provider}</TableCell>
+            <TableCell className="whitespace-nowrap text-right text-[var(--text-2)] max-md:!text-left">{new Date(log.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table></div>}
+    </Pane>
+  </Page>;
 }

@@ -1,0 +1,47 @@
+@layer base {
+  *, ::before, ::after { border-color: var(--line); }
+  html {
+    background: var(--bg);
+    scroll-padding-top: 96px;
+    -webkit-text-size-adjust: 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p, li, dd { text-wrap: pretty; }
+  ::selection { background: var(--sky-300); color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  input, textarea, select, button { font: inherit; letter-spacing: inherit; }
+  button, [role="button"], summary, select, label[for] { cursor: pointer; }
+  :disabled { cursor: not-allowed; }
+  ::placeholder { color: var(--text-3); opacity: 1; }
+  code, kbd, pre, samp { font-family: var(--font-mono); font-size: .925em; }
+  svg { flex-shrink: 0; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  input[type="search"]::-webkit-search-cancel-button { display: none; }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  * { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+}
+
+/* Motion that has to be off for people who asked for it. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+  }
+}

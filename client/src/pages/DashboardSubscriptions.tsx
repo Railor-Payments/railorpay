@@ -1,30 +1,19 @@
-import { useState } from "react";
-import { EmptyState } from "@/components/EmptyState";
-import { DashboardHeader } from "@/components/DashboardHeader";
+import { useState, type FormEvent } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
+import { ExternalLink, Pause, Play, Plus, Repeat, X } from "lucide-react";
+import { MainnetWarning } from "@/components/MainnetWarning";
+import { Page } from "@/components/desk/Page";
+import { AmountInput } from "@/components/desk/fields";
+import { Amount, Blank, CopyButton, Failed, Figures, Pane, RowsWait, Status, useNew } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Plus, Repeat, Calendar, Mail, DollarSign, X, ChevronDown, ChevronUp, Pause, Play, Copy, Check, ExternalLink } from "lucide-react";
-import { StatusIndicator } from "@/components/StatusIndicator";
-import { TestModeToggle } from "@/components/TestModeToggle";
-import { useMerchantPremium } from "@/hooks/useMerchantPremium";
-import { useAdmin } from "@/hooks/useAdmin";
-import { Checkbox } from "@/components/ui/checkbox";
-import { MainnetWarning } from "@/components/MainnetWarning";
 import { isTestnetMode } from "@/config/features";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { apiRequest } from "@/lib/queryClient";
-import { useTestMode } from "@/hooks/useTestMode";
+import { useAdmin } from "@/hooks/useAdmin";
+import { useMerchantPremium } from "@/hooks/useMerchantPremium";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 interface Subscription {
   id: string;
@@ -40,8 +29,25 @@ interface Subscription {
   isAuthorized?: boolean;
 }
 
+const emptyForm = {
+  customerEmail: "",
+  customerName: "",
+  amount: "",
+  currency: "USDC",
+  interval: "monthly" as "monthly" | "yearly",
+  gracePeriodDays: 7,
+  metadata: "",
+  sendSubscriptionActivationEmail: false,
+  sendSubscriptionChargedEmail: false,
+  sendSubscriptionFailedEmail: false,
+};
+const emails = [
+  ["sendSubscriptionActivationEmail", "When the subscription starts"],
+  ["sendSubscriptionChargedEmail", "After every payment"],
+  ["sendSubscriptionFailedEmail", "When a payment fails"],
+] as const;
+
 export default function DashboardSubscriptions() {
-  const { testMode } = useTestMode();
   const { toast } = useToast();
   const { premium, isPremium } = useMerchantPremium();
   const { isAdmin } = useAdmin();
@@ -52,22 +58,9 @@ export default function DashboardSubscriptions() {
     (premium?.status === "canceled" && premium?.expiresAt && new Date(premium.expiresAt) > new Date());
   const canSendEmails = isAdmin || hasActivePremium;
   const [createOpen, setCreateOpen] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [formData, setFormData] = useState({
-    customerEmail: "",
-    customerName: "",
-    amount: "",
-    currency: "USDC",
-    interval: "monthly" as "monthly" | "yearly",
-    gracePeriodDays: 7,
-    metadata: "",
-    sendSubscriptionActivationEmail: false,
-    sendSubscriptionChargedEmail: false,
-    sendSubscriptionFailedEmail: false,
-  });
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [formData, setFormData] = useState(emptyForm);
 
-  const { data: subscriptions = [], isLoading, refetch } = useQuery<Subscription[]>({
+  const { data: subscriptions = [], isLoading, isError, refetch } = useQuery<Subscription[]>({
     queryKey: ["/api/subscriptions"],
     enabled: true,
   });
@@ -79,8 +72,7 @@ export default function DashboardSubscriptions() {
     onSuccess: () => {
       toast({ title: "Success", description: "Subscription created" });
       setCreateOpen(false);
-      setFormData({ customerEmail: "", customerName: "", amount: "", currency: "USDC", interval: "monthly", gracePeriodDays: 7, metadata: "", sendSubscriptionActivationEmail: false, sendSubscriptionChargedEmail: false, sendSubscriptionFailedEmail: false });
-      setShowAdvanced(false);
+      setFormData(emptyForm);
       refetch();
     },
     onError: (error: any) => {
@@ -127,7 +119,8 @@ export default function DashboardSubscriptions() {
     },
   });
 
-  const handleCreate = () => {
+  const handleCreate = (event: FormEvent) => {
+    event.preventDefault();
     if (!formData.customerEmail || !formData.amount) {
       toast({ title: "Error", description: "Please fill in all required fields", variant: "destructive" });
       return;
@@ -174,363 +167,76 @@ export default function DashboardSubscriptions() {
     createMutation.mutate(payload);
   };
 
-  const getSubscriptionSummary = () => {
-    if (!formData.amount || !formData.currency || !formData.interval) {
-      return null;
-    }
-    const intervalText = formData.interval === "monthly" ? "month" : "year";
-    return `Customer will be charged ${formData.amount} ${formData.currency} every ${intervalText}. First charge will be created immediately.`;
-  };
-
   const getCheckoutLink = (subscriptionId: string) => {
     const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
     return `${baseUrl}/subscribe/${subscriptionId}`;
   };
 
-  const copyCheckoutLink = async (subscriptionId: string) => {
-    const link = getCheckoutLink(subscriptionId);
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopiedId(subscriptionId);
-      toast({ title: "Success", description: "Checkout link copied to clipboard" });
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to copy link", variant: "destructive" });
-    }
-  };
+  useNew(() => setCreateOpen(true));
+  const set = (part: Partial<typeof emptyForm>) => setFormData({ ...formData, ...part });
+  const every = formData.interval === "monthly" ? "month" : "year";
+  const active = subscriptions.filter(sub => sub.status === "active");
+  const waiting = subscriptions.filter(sub => !sub.isAuthorized && sub.status === "active").length;
+  const monthly = active.filter(sub => sub.currency === "USDC").reduce((sum, sub) => sum + parseFloat(sub.amount) / (sub.interval === "yearly" ? 12 : 1), 0);
 
-  const filteredSubscriptions = subscriptions.filter((s) => {
-    // Filter by test mode if needed (subscriptions don't have isTest, so show all for now)
-    return true;
-  });
+  return <Page title="Subscriptions" actions={<Button onClick={() => setCreateOpen(true)}><Plus/>Create subscription</Button>}>
+    {isTestnetMode() && <MainnetWarning feature="Auto-debit subscriptions"/>}
+    {subscriptions.length > 0 && <Figures items={[
+      { label: "Active, per month", value: <Amount value={monthly} currency="USDC"/> },
+      { label: "Active", value: active.length },
+      { label: "Waiting for approval", value: waiting },
+    ]}/>}
 
-  const style = {
-    "--sidebar-width": "var(--sidebar-width-expanded, 260px)",
-    "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)",
-  };
+    <Pane flush>
+      {isLoading ? <RowsWait/>
+        : isError ? <Failed retry={() => void refetch()}>Subscriptions could not load.</Failed>
+        : !subscriptions.length ? <Blank icon={Repeat} title="No subscriptions yet" action={{ label: "Create subscription", onClick: () => setCreateOpen(true) }}>Bill a customer monthly or yearly in USDC. They approve once from their wallet.</Blank>
+        : <div className="rows">{subscriptions.map(sub => <article key={sub.id} className="row plan">
+          <div><b>{sub.customerName || sub.customerEmail}</b><p>{sub.customerName ? sub.customerEmail : sub.customerWallet ? `${sub.customerWallet.slice(0, 6)}…${sub.customerWallet.slice(-4)}` : "No wallet yet"}</p></div>
+          <div><b><Amount value={sub.amount} currency={sub.currency}/></b><p>{sub.interval === "monthly" ? "Every month" : "Every year"}, next {new Date(sub.nextBillingAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p></div>
+          <div><Status value={sub.status} tone={sub.status === "past_due" ? "bad" : undefined}/>{sub.status !== "canceled" && <p>{sub.isAuthorized ? "Approved, collects automatically" : "Customer still has to approve"}</p>}</div>
+          <div className="sheet-acts">
+            <CopyButton text={getCheckoutLink(sub.id)} label="Copy link"/>
+            <Button asChild variant="outline" size="sm"><a href={getCheckoutLink(sub.id)} target="_blank" rel="noopener noreferrer" aria-label="Open the approval page"><ExternalLink/></a></Button>
+            {sub.status === "active" && <Button variant="outline" size="sm" onClick={() => pauseMutation.mutate(sub.id)} disabled={pauseMutation.isPending}><Pause/>Pause</Button>}
+            {sub.status === "paused" && <Button variant="outline" size="sm" onClick={() => resumeMutation.mutate(sub.id)} disabled={resumeMutation.isPending}><Play/>Resume</Button>}
+            {(sub.status === "active" || sub.status === "paused") && <Button variant="ghost" size="sm" onClick={() => cancelMutation.mutate(sub.id)} disabled={cancelMutation.isPending}><X/>Cancel</Button>}
+          </div>
+        </article>)}</div>}
+    </Pane>
 
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader title="Subscriptions" subtitle="Recurring USDC billing" showSearch={false} rightContent={<>
-              <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogTrigger asChild>
-                  <Button size="sm" className="h-7 text-xs">
-                    <Plus className="w-3 h-3 mr-1.5" />
-                    Create Subscription
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[500px]">
-                  <DialogHeader>
-                    <DialogTitle>Create Subscription</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-6 py-2">
-                    {/* Basic Section (Default) */}
-                    <div className="space-y-4">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="customer-email" className="text-sm font-medium">
-                          Customer Email
-                        </Label>
-                        <Input
-                          id="customer-email"
-                          type="email"
-                          value={formData.customerEmail}
-                          onChange={(e) => setFormData({ ...formData, customerEmail: e.target.value })}
-                          placeholder="customer@example.com"
-                          className="h-9"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="amount" className="text-sm font-medium">
-                          Amount
-                        </Label>
-                        <NumberInput
-                          id="amount"
-                          step={0.01}
-                          value={formData.amount}
-                          onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                          placeholder="99.00"
-                          className="h-11 text-lg font-medium tracking-tight"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="interval" className="text-sm font-medium">
-                          Billing Interval
-                        </Label>
-                        <Select value={formData.interval} onValueChange={(v: any) => setFormData({ ...formData, interval: v })}>
-                          <SelectTrigger id="interval" className="h-9">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="monthly">Monthly</SelectItem>
-                            <SelectItem value="yearly">Yearly</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    {/* Advanced Section (Collapsed) */}
-                    <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
-                      <CollapsibleTrigger asChild>
-                        <Button variant="ghost" className="w-full justify-between p-0 h-auto font-normal text-sm text-muted-foreground hover:text-foreground">
-                          <span>Advanced Options</span>
-                          {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </Button>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="space-y-4 pt-4">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="grace-period" className="text-sm font-normal text-muted-foreground">
-                            Grace Period (days)
-                          </Label>
-                          <NumberInput
-                            id="grace-period"
-                            min={0}
-                            value={formData.gracePeriodDays.toString()}
-                            onChange={(e) => setFormData({ ...formData, gracePeriodDays: parseInt(e.target.value) || 7 })}
-                            placeholder="7"
-                            className="h-9"
-                          />
-                        </div>
-                        {canSendEmails && (
-                          <div className="space-y-3 p-4 rounded-md border border-border/50 bg-muted/30">
-                            <Label className="text-sm font-medium flex items-center gap-2">
-                              <Mail className="w-4 h-4" />
-                              Email Notifications
-                            </Label>
-                            <p className="text-xs text-muted-foreground">
-                              Emails are optional and sent only if enabled.
-                            </p>
-                            <div className="space-y-2">
-                              <div className="flex items-start space-x-2">
-                                <Checkbox
-                                  id="send-activation-email"
-                                  checked={formData.sendSubscriptionActivationEmail}
-                                  onCheckedChange={(checked) => setFormData({ ...formData, sendSubscriptionActivationEmail: checked === true })}
-                                />
-                                <Label htmlFor="send-activation-email" className="text-sm font-normal cursor-pointer">
-                                  Email subscription activation
-                                </Label>
-                              </div>
-                              <div className="flex items-start space-x-2">
-                                <Checkbox
-                                  id="send-charged-email"
-                                  checked={formData.sendSubscriptionChargedEmail}
-                                  onCheckedChange={(checked) => setFormData({ ...formData, sendSubscriptionChargedEmail: checked === true })}
-                                />
-                                <Label htmlFor="send-charged-email" className="text-sm font-normal cursor-pointer">
-                                  Email every successful billing
-                                </Label>
-                              </div>
-                              <div className="flex items-start space-x-2">
-                                <Checkbox
-                                  id="send-failed-email"
-                                  checked={formData.sendSubscriptionFailedEmail}
-                                  onCheckedChange={(checked) => setFormData({ ...formData, sendSubscriptionFailedEmail: checked === true })}
-                                />
-                                <Label htmlFor="send-failed-email" className="text-sm font-normal cursor-pointer">
-                                  Email payment failure
-                                </Label>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                        <div className="space-y-1.5">
-                          <Label htmlFor="metadata" className="text-sm font-normal text-muted-foreground">
-                            Metadata (JSON)
-                            <span className="text-xs text-muted-foreground ml-1.5 font-normal">(optional)</span>
-                          </Label>
-                          <Input
-                            id="metadata"
-                            value={formData.metadata}
-                            onChange={(e) => setFormData({ ...formData, metadata: e.target.value })}
-                            placeholder='{"order_id": "123"}'
-                            className="h-9 font-mono text-xs"
-                          />
-                        </div>
-                      </CollapsibleContent>
-                    </Collapsible>
-
-                    {/* Subscription Summary */}
-                    {getSubscriptionSummary() && (
-                      <div className="rounded-md bg-muted/50 border border-border/50 p-3">
-                        <p className="text-sm text-foreground leading-relaxed">
-                          {getSubscriptionSummary()}
-                        </p>
-                      </div>
-                    )}
-
-                    <Button
-                      onClick={handleCreate}
-                      disabled={createMutation.isPending}
-                      className="w-full h-10 font-medium"
-                    >
-                      {createMutation.isPending ? "Starting..." : formData.interval === "monthly" ? "Start monthly billing" : "Start yearly billing"}
-                    </Button>
-                  </div>
-                </DialogContent>
-              </Dialog>
-          </>} />
-
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-7xl mx-auto space-y-4">
-              {isTestnetMode() && (
-                <MainnetWarning feature="Auto-debit subscriptions" />
-              )}
-              {isLoading ? (
-                <div className="text-center py-12 text-muted-foreground">Loading subscriptions...</div>
-              ) : filteredSubscriptions.length === 0 ? (
-                <div className="rounded-xl border bg-card">
-                  <EmptyState
-                    icon={Repeat}
-                    title="No subscriptions yet"
-                    description="Bill a customer monthly or yearly in USDC. They approve once from their wallet."
-                    action={{ label: "Create subscription", onClick: () => setCreateOpen(true) }}
-                  />
-                </div>
-              ) : (
-                <div className="grid gap-4">
-                  {filteredSubscriptions.map((sub) => (
-                    <Card key={sub.id}>
-                      <CardHeader>
-                        <div className="flex items-center justify-between">
-                          <CardTitle className="text-base">{sub.customerName || sub.customerEmail}</CardTitle>
-                          <Badge variant={sub.status === "active" ? "default" : "secondary"}>
-                            {sub.status}
-                          </Badge>
-                        </div>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="space-y-4">
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                            <div>
-                              <p className="text-muted-foreground">Amount</p>
-                              <p className="font-medium">{sub.amount} {sub.currency}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground">Interval</p>
-                              <p className="font-medium capitalize">{sub.interval}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground">Next Billing</p>
-                              <p className="font-medium">{new Date(sub.nextBillingAt).toLocaleDateString()}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground">Customer</p>
-                              <p className="font-medium text-xs truncate">{sub.customerEmail}</p>
-                              {sub.customerWallet && (
-                                <p className="text-xs text-muted-foreground font-mono truncate">
-                                  {sub.customerWallet.slice(0, 6)}...{sub.customerWallet.slice(-4)}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Checkout Link Section */}
-                          <div className="pt-2 border-t">
-                            <div className="flex items-center justify-between">
-                              <div className="flex-1">
-                                <p className="text-xs text-muted-foreground mb-1">Checkout Link</p>
-                                <div className="flex items-center gap-2">
-                                  <code className="text-xs bg-muted px-2 py-1 rounded flex-1 truncate">
-                                    {getCheckoutLink(sub.id)}
-                                  </code>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => copyCheckoutLink(sub.id)}
-                                    className="h-7"
-                                  >
-                                    {copiedId === sub.id ? (
-                                      <Check className="w-3 h-3" />
-                                    ) : (
-                                      <Copy className="w-3 h-3" />
-                                    )}
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => window.open(getCheckoutLink(sub.id), "_blank")}
-                                    className="h-7"
-                                  >
-                                    <ExternalLink className="w-3 h-3" />
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
-                            {sub.isAuthorized && (
-                              <p className="text-xs text-green-600 dark:text-green-400 mt-2">
-                                ✓ Authorized - Payments will be collected automatically
-                              </p>
-                            )}
-                            {!sub.isAuthorized && (
-                              <p className="text-xs text-muted-foreground mt-2">
-                                Customer needs to authorize this subscription via the checkout link
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Action Buttons */}
-                          <div className="flex items-center gap-2 pt-2 border-t">
-                            {sub.status === "active" && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => pauseMutation.mutate(sub.id)}
-                                  disabled={pauseMutation.isPending}
-                                >
-                                  <Pause className="w-3 h-3 mr-1.5" />
-                                  Pause
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => cancelMutation.mutate(sub.id)}
-                                  disabled={cancelMutation.isPending}
-                                >
-                                  <X className="w-3 h-3 mr-1.5" />
-                                  Cancel
-                                </Button>
-                              </>
-                            )}
-                            {sub.status === "paused" && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => resumeMutation.mutate(sub.id)}
-                                  disabled={resumeMutation.isPending}
-                                >
-                                  <Play className="w-3 h-3 mr-1.5" />
-                                  Resume
-                                </Button>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => cancelMutation.mutate(sub.id)}
-                                  disabled={cancelMutation.isPending}
-                                >
-                                  <X className="w-3 h-3 mr-1.5" />
-                                  Cancel
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
+    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader><DialogTitle>Create a subscription</DialogTitle><DialogDescription>Your customer approves once, then each payment collects by itself.</DialogDescription></DialogHeader>
+        <form className="form" onSubmit={handleCreate}>
+          <label className="grid gap-2 text-[.9375rem] font-medium">Amount
+            <AmountInput id="amount" currency={formData.currency} value={formData.amount} onChange={event => set({ amount: event.target.value })}/></label>
+          <div className="tiles" role="group" aria-label="How often">{([["monthly", "Every month"], ["yearly", "Every year"]] as const).map(([value, title]) =>
+            <button type="button" key={value} aria-pressed={formData.interval === value} onClick={() => set({ interval: value })}><b>{title}</b></button>)}</div>
+          <label className="grid gap-2 text-[.9375rem] font-medium">Customer email
+            <Input id="customer-email" type="email" value={formData.customerEmail} onChange={event => set({ customerEmail: event.target.value })} placeholder="customer@example.com"/></label>
+          <details className="fold">
+            <summary>More options</summary>
+            <div className="form">
+              <div className="form-pair">
+                <label className="grid gap-2 text-[.9375rem] font-medium">Customer name (optional)
+                  <Input value={formData.customerName} onChange={event => set({ customerName: event.target.value })} placeholder="Company or person"/></label>
+                <label className="grid gap-2 text-[.9375rem] font-medium">Grace period in days
+                  <NumberInput id="grace-period" step={1} min={0} value={formData.gracePeriodDays.toString()} onChange={event => set({ gracePeriodDays: parseInt(event.target.value) || 7 })} placeholder="7"/></label>
+              </div>
+              {canSendEmails && <fieldset className="grid gap-2.5"><legend>Email the customer</legend>{emails.map(([key, label]) =>
+                <label key={key} className="check"><input type="checkbox" checked={formData[key]} onChange={event => set({ [key]: event.target.checked })}/><span>{label}</span></label>)}</fieldset>}
+              <label className="grid gap-2 text-[.9375rem] font-medium">Metadata in JSON (optional)
+                <Input id="metadata" className="font-mono" value={formData.metadata} onChange={event => set({ metadata: event.target.value })} placeholder='{"order_id": "123"}'/></label>
             </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
-  );
+          </details>
+          {formData.amount && <p className="hint">{formData.amount} {formData.currency} every {every}. The first charge is created right away.</p>}
+          <div className="dlg-foot">
+            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? "Starting…" : `Start ${formData.interval} billing`}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </Page>;
 }
-

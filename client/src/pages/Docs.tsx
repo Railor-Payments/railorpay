@@ -7,8 +7,8 @@ import { ArcAskBar } from "@/components/ArcAskBar";
 import { DocScreen } from "@/components/DocScreen";
 import { parseGuides } from "@/lib/guideIndex";
 import source from "@/lib/pay-guides.md?raw";
-import "./docs.css";
-import "./guide-reader.css";
+import "@/styles/site.css";
+import "@/styles/docs.css";
 
 const guides = parseGuides(source);
 const sections = [...new Set(guides.map(g => g.section))];
@@ -89,16 +89,16 @@ export default function Docs() {
   }
   const label = (id: string, fallback: string) => feedback.id === id ? feedback.text : fallback;
 
-  return <div className="rp-docs" data-testid="page-docs">
+  return <div className="site docs" data-testid="page-docs">
     <DocsHeader home={!guide} section={guide?.section} active={active}/>
     {!guide ? <DocsHome entries={guides} copy={copy} label={label}/> :
-      <div className={reader ? "rp-docs-layout guide-reader" : "rp-docs-layout"}>
-        <div className="rp-docs-index">
-          <button className="rp-docs-index-toggle" aria-expanded={open} aria-controls="rp-docs-navigation" onClick={()=>setOpen(!open)}>
+      <div className="docs-layout">
+        <div className="docs-index">
+          <button className="docs-menu" aria-expanded={open} aria-controls="rp-docs-navigation" onClick={()=>setOpen(!open)}>
             Browse documentation <ChevronDown size={18}/>
           </button>
-          <nav id="rp-docs-navigation" className={open ? "rp-docs-nav is-open" : "rp-docs-nav"} aria-label="Documentation">
-            <label className="rp-docs-search"><Search size={17}/>
+          <nav id="rp-docs-navigation" className="docs-nav" data-open={open} aria-label="Documentation">
+            <label className="docs-search"><Search size={17}/>
               <input ref={search} type="search" aria-label="Search documentation" placeholder="Search guides and APIs" value={query}
                 onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
                   if(e.key==="Escape") setQuery("");
@@ -107,7 +107,7 @@ export default function Docs() {
             </label>
             {sections.map(section => {
               const items = filtered.filter(g => g.section === section);
-              return items.length ? <div className="rp-docs-nav-group" key={section}>
+              return items.length ? <div className="docs-group" key={section}>
                 <p>{section}</p>
                 {items.map(item=><a key={item.id} href={"#"+item.id} onClick={()=>setOpen(false)}
                   aria-current={item.id===active?"location":undefined}>{item.title}</a>)}
@@ -116,17 +116,17 @@ export default function Docs() {
             {!filtered.length && <p role="status">No matching guides.</p>}
           </nav>
         </div>
-        <main className="rp-docs-content" key={active}>
-          <div className="guide-toolbar">
+        <main data-wide={!!reader} className="docs-main" key={active}>
+          <div className="docs-tools">
             <span><a href="#home">Docs</a> / {guide.section}</span>
-            <button className="rp-docs-copy" onClick={()=>copy(window.location.href,"link")}>{label("link","Copy link")}</button>
-            <button className="rp-docs-copy" onClick={()=>copy("# "+guide.title+"\n\n"+guide.body.replace(/\]\(#/g,"](https://pay.railor.xyz/docs#"),"markdown")}>
+            <button className="docs-copy" onClick={()=>copy(window.location.href,"link")}>{label("link","Copy link")}</button>
+            <button className="docs-copy" onClick={()=>copy("# "+guide.title+"\n\n"+guide.body.replace(/\]\(#/g,"](https://pay.railor.xyz/docs#"),"markdown")}>
               <Copy size={14}/>{label("markdown","Copy Markdown")}
             </button>
           </div>
-          <article className="guide-body">
+          <article className="docs-body">
             <h1>{guide.title}</h1>
-            {endpoint && <div className="api-route"><b data-method={endpoint[1]}>{endpoint[1]}</b><code>{endpoint[2]}</code>
+            {endpoint && <div className="docs-route"><b data-method={endpoint[1]}>{endpoint[1]}</b><code>{endpoint[2]}</code>
               <button aria-label="Copy endpoint URL" onClick={()=>copy("https://pay.railor.xyz"+endpoint[2],"url")}>{label("url","Copy URL")}</button>
             </div>}
             {(reader ? chapters : [guide.body]).map((chapter, i) => {
@@ -135,16 +135,17 @@ export default function Docs() {
               const hasSdk = quickstart && text.includes("**Node.js**") && text.includes("**Python**");
               const intro = hasSdk ? text.slice(0,text.indexOf("**Node.js**")) : "";
               const example = hasSdk ? (runtime === "Node.js" ? text.slice(text.indexOf("**Node.js**"),text.indexOf("**Python**")) : text.slice(text.indexOf("**Python**"))) : text;
-              return <section key={i} id={"chapter-"+i} className={reader ? "reader-part" : undefined}>
+              return <section key={i} id={"chapter-"+i} className="docs-part">
               {i>0 && <h2>{(quickstart || manual) && <span>{i}</span>}{heading}</h2>}
-              {hasSdk && <><p>{intro}</p><div className="sdk-switch" role="group" aria-label="Choose SDK">
+              {hasSdk && <><p>{intro}</p><div className="segs" role="group" aria-label="Choose SDK">
                 {["Node.js","Python"].map(lang => <button key={lang} aria-pressed={runtime===lang} onClick={()=>setRuntime(lang)}>{lang}</button>)}
               </div></>}
               <Markdown components={{
+              h3: ({children}) => <h3>{children}</h3>,
               h4: ({children}) => <h2>{children}</h2>,
               img: ({src, alt, title}) => src ? <DocScreen src={src} alt={alt ?? ""} label={title ?? undefined}/> : null,
               p: ({children, node}) => node?.children.length === 1 && (node.children[0] as {tagName?: string}).tagName === "img" ? <>{children}</> : <p>{children}</p>,
-              pre: ({children}) => <div className="guide-code">{children}</div>,
+              pre: ({children}) => <div className="docs-code">{children}</div>,
               code: ({className, children, node}) => {
                 if (!className) return <code>{children}</code>;
                 const key = "code-" + i + runtime + node?.position?.start.line;
@@ -159,8 +160,8 @@ export default function Docs() {
               </section>;
             })}
           </article>
-          {reader && (!endpoint || wide) && <aside className="guide-side">
-            {samples.length ? samples.map(([,language,code], i) => <div className="guide-code" key={i}>
+          {reader && (!endpoint || wide) && <aside className="docs-side">
+            {samples.length ? samples.map(([,language,code], i) => <div className="docs-code" key={i}>
               <div>{language==="json" ? "200 · Response" : language==="bash" ? "Request · cURL" : "Request · JavaScript"}
                 <button onClick={()=>copy(code,"sample"+i)}>{label("sample"+i,"Copy code")}</button>
               </div>
@@ -172,18 +173,18 @@ export default function Docs() {
                   {chapter.split("\n")[0]}
                 </button>)}
               </nav>}
-              <div className="setup-links"><b>Workspace setup</b>
+              <div className="docs-setup"><b>Workspace setup</b>
                 <a href="/dashboard/settings#wallets">Receiving wallet <ArrowRight size={15}/></a>
                 <a href="/developers/api-keys">API keys <ArrowRight size={15}/></a>
                 <a href="/developers/webhooks">Webhooks <ArrowRight size={15}/></a>
               </div>
             </>}
           </aside>}
-          <details className="rp-docs-help" onToggle={e=>setHelp(e.currentTarget.open)}>
+          <details className="docs-help" onToggle={e=>setHelp(e.currentTarget.open)}>
             <summary>Ask about the docs</summary>
-            {help && <ArcAskBar mode="docs" className="rp-docs-assistant"/>}
+            {help && <ArcAskBar mode="docs"/>}
           </details>
-          <nav className="guide-pager" aria-label="Adjacent guides">
+          <nav className="docs-pager" aria-label="Adjacent guides">
             {index>0 && <a href={"#"+guides[index-1].id}><ArrowLeft size={16}/>{guides[index-1].title}</a>}
             {guides[index+1] && <a href={"#"+guides[index+1].id}>{guides[index+1].title}<ArrowRight size={16}/></a>}
           </nav>

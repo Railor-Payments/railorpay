@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useLayoutEffect } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -9,11 +9,14 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { TestModeProvider } from "@/hooks/useTestMode";
 import { LazyRainbowKitProvider } from "@/lib/LazyRainbowKitProvider";
 import { DemoModeBanner } from "@/components/DemoModeBanner";
-import { Loader2 } from "lucide-react";
+import { PageLoad } from "@/components/rail/Track";
+import { PageWait } from "@/components/desk/PageWait";
+import { night } from "@/lib/night";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Analytics } from "@vercel/analytics/react";
 
 // Lazy load pages for code splitting and faster initial load
+const Desk = lazy(() => import("@/components/desk/Desk").then(part => ({ default: part.Desk })));
 const PayResource = lazy(() => import("@/pages/PayResource"));
 const Legal = lazy(() => import("@/pages/Legal"));
 const Landing = lazy(() => import("@/pages/Landing"));
@@ -53,20 +56,54 @@ const SubscribeCheckout = lazy(() => import("@/pages/SubscribeCheckout"));
 const SubscribeSuccess = lazy(() => import("@/pages/SubscribeSuccess"));
 const CustomerPortal = lazy(() => import("@/pages/CustomerPortal"));
 
-// Loading component
-const PageLoader = () => (
-  <div className="min-h-svh flex items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
-    <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none text-primary" aria-hidden="true" />
-    <span>Loading Railor Pay</span>
-  </div>
-);
+/** Merchant pages share one frame, so the navigation stays in place while the page changes. */
+function Workspace() {
+  return (
+    <WalletRoute>
+      <ProtectedRoute>
+        <Suspense fallback={<PageLoad />}>
+          <Desk>
+            <Suspense fallback={<PageWait />}>
+              <Switch>
+                <Route path="/dashboard"><Dashboard /></Route>
+                <Route path="/dashboard/payment-links"><DashboardPaymentLinks /></Route>
+                <Route path="/dashboard/qr-codes"><DashboardQRCodes /></Route>
+                <Route path="/dashboard/transactions"><DashboardPayments /></Route>
+                <Route path="/dashboard/payments"><DashboardPayments /></Route>
+                <Route path="/dashboard/payments/:id"><DashboardPaymentDetails /></Route>
+                <Route path="/dashboard/invoices"><DashboardInvoices /></Route>
+                <Route path="/dashboard/invites"><DashboardInvites /></Route>
+                <Route path="/dashboard/subscriptions"><DashboardSubscriptions /></Route>
+                <Route path="/dashboard/payouts"><DashboardPayouts /></Route>
+                <Route path="/dashboard/fees"><DashboardFees /></Route>
+                <Route path="/dashboard/integrations"><DashboardIntegrations /></Route>
+                <Route path="/dashboard/customers"><DashboardCustomers /></Route>
+                <Route path="/dashboard/treasury"><DashboardTreasury /></Route>
+                <Route path="/dashboard/bridge"><DashboardBridge /></Route>
+                <Route path="/dashboard/reports"><DashboardReports /></Route>
+                <Route path="/dashboard/premium"><DashboardPremium /></Route>
+                <Route path="/dashboard/premium/analytics"><DashboardPremiumAnalytics /></Route>
+                <Route path="/dashboard/beta-features"><DashboardBetaFeatures /></Route>
+                <Route path="/dashboard/settings"><DashboardSettings /></Route>
+                <Route path="/developers/api-keys"><DevelopersAPIKeys /></Route>
+                <Route path="/developers/webhooks"><DashboardWebhooks /></Route>
+                <Route path="/developers/ai-assistant"><DevelopersAIAssistant /></Route>
+                <Route><NotFound /></Route>
+              </Switch>
+            </Suspense>
+          </Desk>
+        </Suspense>
+      </ProtectedRoute>
+    </WalletRoute>
+  );
+}
 
 function Router() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <Suspense fallback={<PageLoad />}>
       <Switch>
         <Route path="/">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <Landing />
           </Suspense>
         </Route>
@@ -78,317 +115,62 @@ function Router() {
         <Route path="/legal/refunds"><Legal kind="refunds" /></Route>
         <Route path="/login">
           <WalletRoute>
-            <Suspense fallback={<PageLoader />}>
+            <Suspense fallback={<PageLoad />}>
               <Login />
             </Suspense>
           </WalletRoute>
         </Route>
         <Route path="/pricing">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <Pricing />
           </Suspense>
         </Route>
         <Route path="/docs">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <Docs />
           </Suspense>
         </Route>
-        <Route path="/dashboard">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <Dashboard />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/payment-links">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPaymentLinks />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/qr-codes">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardQRCodes />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/transactions">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPayments />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/payments">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPayments />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/payments/:id">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPaymentDetails />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/invoices">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardInvoices />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/invites">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardInvites />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/subscriptions">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardSubscriptions />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/payouts">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPayouts />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/fees">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardFees />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/integrations">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardIntegrations />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/customers">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardCustomers />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/treasury">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardTreasury />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/bridge">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardBridge />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/reports">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardReports />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/premium">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPremium />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/premium/analytics">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardPremiumAnalytics />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/beta-features">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardBetaFeatures />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/dashboard/settings">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardSettings />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/developers/api-keys">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DevelopersAPIKeys />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/developers/webhooks">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DashboardWebhooks />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
-        <Route path="/developers/ai-assistant">
-          <WalletRoute>
-            <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
-                <DevelopersAIAssistant />
-              </Suspense>
-            </ProtectedRoute>
-          </WalletRoute>
-        </Route>
+        <Route path="/dashboard/*?"><Workspace /></Route>
+        <Route path="/developers/*?"><Workspace /></Route>
         <Route path="/customer">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <CustomerPortal />
           </Suspense>
         </Route>
         <Route path="/pay/:id">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <Checkout />
           </Suspense>
         </Route>
         <Route path="/checkout/:id">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <Checkout />
           </Suspense>
         </Route>
         <Route path="/qr/:merchantId">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <QRPayment />
           </Suspense>
         </Route>
         <Route path="/m/:wallet">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <PublicMerchant />
           </Suspense>
         </Route>
         <Route path="/admin/login">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <AdminLogin />
           </Suspense>
         </Route>
-        <Route path="/admin/aeo">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/dashboard">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/merchants">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/payments">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/change-requests">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/config">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/email">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/blocklist">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/logs">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/notifications">
-          <Suspense fallback={<PageLoader />}>
-            <AdminDashboard />
-          </Suspense>
-        </Route>
-        <Route path="/admin/invites">
-          <Suspense fallback={<PageLoader />}>
+        <Route path="/admin/:section">
+          <Suspense fallback={<PageLoad />}>
             <AdminDashboard />
           </Suspense>
         </Route>
         <Route path="/activate">
           <WalletRoute>
             <ProtectedRoute>
-              <Suspense fallback={<PageLoader />}>
+              <Suspense fallback={<PageLoad />}>
                 <ActivateBusiness />
               </Suspense>
             </ProtectedRoute>
@@ -397,13 +179,13 @@ function Router() {
         {/* Subscription checkout routes */}
         <Route path="/subscribe/:subscriptionId">
           <WalletRoute>
-            <Suspense fallback={<PageLoader />}>
+            <Suspense fallback={<PageLoad />}>
               <SubscribeCheckout />
             </Suspense>
           </WalletRoute>
         </Route>
         <Route path="/subscribe/:subscriptionId/success">
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <SubscribeSuccess />
           </Suspense>
         </Route>
@@ -413,7 +195,7 @@ function Router() {
             // Check if params and inviteCode exist
             if (!params || !params.inviteCode) {
               return (
-                <Suspense fallback={<PageLoader />}>
+                <Suspense fallback={<PageLoad />}>
                   <NotFound />
                 </Suspense>
               );
@@ -425,18 +207,18 @@ function Router() {
               if (typeof window !== "undefined") {
                 window.location.href = `/login?invite=${code}`;
               }
-              return <PageLoader />;
+              return <PageLoad />;
             }
             // Otherwise, treat as 404
             return (
-              <Suspense fallback={<PageLoader />}>
+              <Suspense fallback={<PageLoad />}>
                 <NotFound />
               </Suspense>
             );
           }}
         </Route>
         <Route>
-          <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoad />}>
             <NotFound />
           </Suspense>
         </Route>
@@ -448,6 +230,9 @@ function Router() {
 function App() {
   const [path] = useLocation();
   const publicPage = ["/", "/pricing", "/docs"].includes(path) || ["/legal/", "/qr/", "/guides/", "/compare/", "/tools/"].some(prefix => path.startsWith(prefix));
+
+  // The workspace is dark, the site and checkout are light. Set on <html> so menus and dialogs follow.
+  useLayoutEffect(() => { document.documentElement.classList.toggle("dark", night(path)); }, [path]);
 
   // Only initialize in browser environment
   if (typeof window === 'undefined') {

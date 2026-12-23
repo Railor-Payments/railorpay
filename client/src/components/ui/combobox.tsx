@@ -46,6 +46,7 @@ interface ComboboxProps {
   emptyMessage?: string
   className?: string
   disabled?: boolean
+  "aria-labelledby"?: string
 }
 
 export function Combobox({
@@ -57,6 +58,7 @@ export function Combobox({
   emptyMessage = "No results found.",
   className,
   disabled,
+  "aria-labelledby": labelledBy,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
 
@@ -69,7 +71,8 @@ export function Combobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className={cn("w-full justify-between h-9", className)}
+          aria-labelledby={labelledBy}
+          className={cn("w-full justify-between h-12 px-4 font-normal bg-[var(--panel)]", className)}
           disabled={disabled}
         >
           {selectedOption ? (

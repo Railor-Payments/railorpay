@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { readTestModePreference, writeTestModePreference } from "@/lib/testModeStorage";
 
 interface TestModeContextType {
@@ -22,9 +23,11 @@ export function TestModeProvider({ children }: { children: ReactNode }) {
     return true;
   });
 
+  // Only the workspace needs this. Public and checkout pages have no session to ask about.
+  const [path] = useLocation();
   const { data: activationStatus, isLoading: isActivationLoading } = useQuery<{ activated: boolean; isVerified?: boolean }>({
     queryKey: ["/api/business/activation-status"],
-    enabled: typeof window !== "undefined",
+    enabled: typeof window !== "undefined" && /^\/(dashboard|developers|activate)(\/|$)/.test(path),
     retry: false,
     refetchOnWindowFocus: true,
   });

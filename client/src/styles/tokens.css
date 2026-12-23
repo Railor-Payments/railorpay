@@ -1,0 +1,219 @@
+/* Railor Pay design system.
+   One world: a railway line over still water at blue hour, and one silver coin.
+   Day is the public site and hosted checkout. Night is the workspace. */
+
+@font-face {
+  font-family: "Railor Sans";
+  src: url("/brand/type/mona-sans.woff2") format("woff2");
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Railor Sans";
+  src: url("/brand/type/mona-sans-ext.woff2") format("woff2");
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Railor Mono";
+  src: url("/brand/type/geist-mono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* Raw palette, sampled from the artwork */
+  --ink: #0a0d14;
+  --night: #07090d;
+  --paper: #ffffff;
+  --mist: #f3f6f9;
+  --sky-900: #062350;
+  --sky-800: #083a78;
+  --sky-700: #0b4c95;
+  --sky-500: #2f74bd;
+  --sky-300: #a9cbea;
+  --sky-200: #d3e5f6;
+  --sky-100: #eaf3fb;
+  --peach: #f6b27a;
+  --peach-100: #fdf0e4;
+  --signal: #19c37d;
+
+  /* Meaning */
+  color-scheme: light;
+  --bg: var(--paper);
+  --bg-soft: var(--mist);
+  --panel: var(--paper);
+  --panel-2: #f8fafc;
+  --hover: #f1f5f9;
+  --text: var(--ink);
+  --text-2: #4e5968;
+  --text-3: #5c6878;
+  --line: #dfe5eb;
+  --line-2: #c2ccd6;
+  --solid: var(--ink);
+  --solid-hover: var(--sky-800);
+  --on-solid: #ffffff;
+  --link: var(--sky-700);
+  --focus: #2f74bd;
+  --ok: #0a7547;
+  --ok-dot: #12a869;
+  --ok-bg: #e6f7ef;
+  --wait: #8f4c0c;
+  --wait-dot: #e58a35;
+  --wait-bg: var(--peach-100);
+  --bad: #b3261e;
+  --bad-dot: #d9463c;
+  --bad-bg: #fdecea;
+  --idle-dot: #8a96a5;
+  --shade: 0 1px 0 rgb(10 13 20 / .04), 0 24px 60px -28px rgb(6 35 80 / .35);
+  --shade-pop: 0 0 0 1px var(--line), 0 18px 44px -16px rgb(6 35 80 / .28);
+
+  /* Type */
+  --font-sans: "Railor Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: var(--font-sans);
+  --font-mono: "Railor Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --narrow: 88%;
+  --t-hero: clamp(3.05rem, 7.1vw, 7rem);
+  --t-1: clamp(2.45rem, 4.9vw, 4.75rem);
+  --t-2: clamp(1.7rem, 2.6vw, 2.5rem);
+  --t-3: 1.3125rem;
+  --t-lead: clamp(1.0625rem, 1.3vw, 1.25rem);
+
+  /* Space and shape */
+  --gutter: clamp(20px, 4vw, 56px);
+  --page: 1312px;
+  --section: clamp(72px, 9.6vw, 148px);
+  --r: 2px;
+  --control: 44px;
+
+  /* Motion */
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  --ease-in-out: cubic-bezier(.65, .02, .23, 1);
+  --fast: .16s;
+  --mid: .34s;
+  --slow: .9s;
+
+  /* Workspace frame */
+  --app-header-height: 64px;
+  --sidebar-width-expanded: 248px;
+  --sidebar-width-collapsed: 64px;
+
+  /* Tailwind channel tokens. Components read these. */
+  --background: 0 0% 100%;
+  --foreground: 222 33% 6%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 33% 6%;
+  --card-border: 210 23% 90%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 33% 6%;
+  --popover-border: 210 23% 90%;
+  --border: 210 23% 90%;
+  --input: 210 20% 80%;
+  --primary: 222 33% 6%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 33% 96%;
+  --secondary-foreground: 222 33% 6%;
+  --muted: 210 33% 96%;
+  --muted-foreground: 215 14% 36%;
+  --accent: 210 40% 95%;
+  --accent-foreground: 222 33% 6%;
+  --destructive: 3 71% 41%;
+  --destructive-foreground: 0 0% 100%;
+  --ring: 211 60% 46%;
+  --chart-1: 212 86% 31%;
+  --chart-2: 211 60% 46%;
+  --chart-3: 209 61% 79%;
+  --chart-4: 27 87% 72%;
+  --chart-5: 155 77% 43%;
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 222 33% 6%;
+  --sidebar-border: 210 23% 90%;
+  --sidebar-primary: 222 33% 6%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 210 40% 95%;
+  --sidebar-accent-foreground: 222 33% 6%;
+  --sidebar-ring: 211 60% 46%;
+  --primary-border: transparent;
+  --secondary-border: hsl(var(--border));
+  --muted-border: hsl(var(--border));
+  --accent-border: hsl(var(--border));
+  --destructive-border: transparent;
+  --sidebar-primary-border: transparent;
+  --sidebar-accent-border: transparent;
+  --button-outline: var(--line-2);
+  --badge-outline: var(--line);
+  --elevate-1: rgb(47 116 189 / .06);
+  --elevate-2: rgb(47 116 189 / .12);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: var(--night);
+  --bg-soft: #0b0e14;
+  --panel: #0d1118;
+  --panel-2: #121721;
+  --hover: #151b26;
+  --text: #f1f5f9;
+  --text-2: #a3aebc;
+  --text-3: #8390a0;
+  --line: #1c2330;
+  --line-2: #313b4a;
+  --solid: #f1f5f9;
+  --solid-hover: var(--sky-300);
+  --on-solid: var(--ink);
+  --link: #93c4f0;
+  --focus: #7fb6ec;
+  --ok: #55dba0;
+  --ok-dot: #19c37d;
+  --ok-bg: #0b2a1e;
+  --wait: #f8c396;
+  --wait-dot: var(--peach);
+  --wait-bg: #2d1f12;
+  --bad: #ff9d93;
+  --bad-dot: #ff6f61;
+  --bad-bg: #331513;
+  --idle-dot: #6c7a8b;
+  --shade: 0 30px 80px -30px #000;
+  --shade-pop: 0 0 0 1px var(--line-2), 0 28px 70px -20px #000;
+
+  --background: 220 30% 4%;
+  --foreground: 210 40% 96%;
+  --card: 218 30% 7%;
+  --card-foreground: 210 40% 96%;
+  --card-border: 219 26% 15%;
+  --popover: 220 29% 10%;
+  --popover-foreground: 210 40% 96%;
+  --popover-border: 216 20% 24%;
+  --border: 219 26% 15%;
+  --input: 216 20% 24%;
+  --primary: 210 40% 96%;
+  --primary-foreground: 222 33% 6%;
+  --secondary: 219 27% 14%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 220 29% 10%;
+  --muted-foreground: 214 16% 69%;
+  --accent: 219 29% 12%;
+  --accent-foreground: 210 40% 96%;
+  --destructive: 5 80% 62%;
+  --destructive-foreground: 222 33% 6%;
+  --ring: 210 74% 71%;
+  --chart-1: 209 61% 79%;
+  --chart-2: 211 60% 56%;
+  --chart-3: 212 70% 40%;
+  --chart-4: 27 87% 72%;
+  --chart-5: 155 77% 43%;
+  --sidebar: 220 30% 4%;
+  --sidebar-foreground: 210 40% 96%;
+  --sidebar-border: 219 26% 15%;
+  --sidebar-primary: 210 40% 96%;
+  --sidebar-primary-foreground: 222 33% 6%;
+  --sidebar-accent: 219 29% 12%;
+  --sidebar-accent-foreground: 210 40% 96%;
+  --sidebar-ring: 210 74% 71%;
+  --elevate-1: rgb(169 203 234 / .06);
+  --elevate-2: rgb(169 203 234 / .12);
+}

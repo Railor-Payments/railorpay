@@ -1,0 +1,44 @@
+/* Moving USDC between networks. Works on paper (checkout) and at night (workspace). */
+.bridge { display: grid; gap: 18px; min-width: 0; }
+.bridge fieldset { display: grid; gap: 12px; min-width: 0; }
+.bridge-back { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: .9375rem; font-weight: 500; color: var(--text-2); }
+.bridge-back:hover { color: var(--text); }
+.bridge-ends { display: grid; grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); align-items: center; justify-items: center; color: var(--text-3); }
+.bridge-end { position: relative; width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 12px; padding: 14px 16px 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); transition: border-color var(--fast), box-shadow var(--fast); }
+.bridge-end:hover { border-color: var(--text-3); }
+.bridge-end:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent); }
+.bridge-end span { grid-column: 1 / -1; font-size: .875rem; color: var(--text-3); }
+.bridge-end img { width: 28px; height: 28px; align-self: center; object-fit: contain; }
+.bridge-end select { min-height: 40px; min-width: 0; width: 100%; padding: 0 22px 0 0; outline: none; border: 0; font-size: 1.0625rem; font-weight: 500; text-overflow: ellipsis; color: inherit; appearance: none;
+  background: linear-gradient(45deg, transparent 50%, var(--text-3) 50%) calc(100% - 9px) 55% / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--text-3) 50%) calc(100% - 4px) 55% / 5px 5px no-repeat transparent; }
+.bridge-end option { background: var(--panel); color: var(--text); }
+.bridge-amount { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 14px 16px; border: 1px solid var(--line-2); background: var(--panel); }
+.bridge-amount:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent); }
+.bridge-amount span { grid-column: 1 / -1; font-size: .875rem; color: var(--text-3); }
+.bridge-amount input { min-width: 0; width: 100%; height: 52px; background: none; outline: none; border: 0; font-size: 2.25rem; font-weight: 420; font-stretch: var(--narrow); letter-spacing: -.035em; font-variant-numeric: lining-nums; }
+.bridge-amount em { display: inline-flex; align-items: center; gap: 8px; font-style: normal; font-weight: 500; }
+.bridge fieldset:disabled :is(select, input) { opacity: .8; }
+.bridge-rows { border-top: 1px solid var(--line); font-size: .9375rem; }
+.bridge-rows > div { display: flex; justify-content: space-between; gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.bridge-rows > div[data-stack] { display: grid; gap: 4px; }
+.bridge-rows dt { color: var(--text-2); }
+.bridge-rows dd { overflow-wrap: anywhere; font-weight: 500; }
+.bridge-rows dd:not(.mono) { text-align: right; }
+.bridge-rows > div[data-stack] dd { text-align: left; }
+.bridge-rows .mono { font-weight: 400; font-size: .875rem; }
+.bridge-path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bridge-path b { font-weight: 550; }
+.bridge-path span { width: 100%; color: var(--text-2); font-size: .9375rem; }
+.bridge-note { font-size: .9375rem; color: var(--text-2); }
+.bridge .btn { min-height: 56px; }
+.bridge-alert { padding: 13px 15px; font-size: .9375rem; color: var(--bad); background: var(--bad-bg); overflow-wrap: anywhere; }
+.bridge-status { display: grid; gap: 12px; font-size: .9375rem; color: var(--text-2); }
+.bridge-status:empty { display: none; }
+.bridge-last { border: 1px solid var(--line); }
+.bridge-last p { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 14px; }
+.bridge-last p + p { border-top: 1px solid var(--line); }
+.bridge-last b { font-weight: 550; color: var(--text); }
+.bridge-last .lamp { margin-left: auto; }
+.bridge-last a { display: grid; place-items: center; width: 32px; height: 32px; margin-right: -8px; }
+.bridge-last a:hover { background: var(--hover); color: var(--text); }
+@media (max-width: 480px) { .bridge-ends { grid-template-columns: minmax(0, 1fr); gap: 8px; } .bridge-ends > svg { transform: rotate(90deg); } }

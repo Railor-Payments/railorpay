@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowRight, Check, RotateCcw, Wallet, ArrowDownLeft, ChevronDown, Sparkles, PenLine } from "lucide-react";
+import { ArrowRight, Check, RotateCcw, Wallet, ChevronDown, PenLine } from "lucide-react";
 import { TokenLogo } from "@/components/TokenLogo";
 import { checkoutAmounts, PLATFORM_FEE_BPS } from "@shared/checkoutFee";
-import "./checkout-film.css";
+import { Track } from "@/components/rail/Track";
 
 const display = new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
 const rate = PLATFORM_FEE_BPS/100+"%";
@@ -15,9 +15,6 @@ const products = [
 ];
 function quote(amount:string){
   try {return checkoutAmounts(amount)} catch {return null}
-}
-function Arc(){
-  return <span className="lab-arc"><img src="/brand/arc-icon.png" width="20" height="20" alt=""/>Arc</span>
 }
 
 export default function CheckoutFilm(){
@@ -53,59 +50,52 @@ export default function CheckoutFilm(){
     editor.current?.scrollIntoView({block:"center",behavior:motionOff?"instant":"smooth"});
   }
   const heading=["Awaiting wallet approval","Confirming on Arc","Payment confirmed"][stage]||"Customer checkout";
-  return <div className="rp-demo">
-    <form className="rp-demo-phone" onSubmit={submit}>
-      <div className="lab-top"><strong>Payment details</strong><span>Sandbox</span></div>
-      <label htmlFor="lab-order">Sample order</label>
-      <div className="lab-order">
-        <select id="lab-order" value={order.code} onChange={e=>{
+  return <div className="try">
+    <form className="try-form" onSubmit={submit}>
+      <label className="field" htmlFor="lab-order">Sample order
+        <span className="try-select"><select id="lab-order" className="box-input" value={order.code} onChange={e=>{
           const product=products.find(p=>p.code===e.target.value)!;
           setOrder(product);setAmount(product.price);setStage(-1);
-        }}>{products.map(p=><option key={p.code} value={p.code}>{p.name}</option>)}</select>
-        <ChevronDown size={16}/>
+        }}>{products.map(p=><option key={p.code} value={p.code}>{p.name}</option>)}</select><ChevronDown size={17}/></span>
+      </label>
+      <div className="field"><label htmlFor="demo-amount">Amount</label>
+        <div className="box-input try-amount">
+          <input id="demo-amount" ref={editor} inputMode="decimal" value={amount} maxLength={19} onChange={e=>{setAmount(e.target.value);setStage(-1)}} onFocus={e=>e.target.select()} aria-invalid={!values} aria-describedby={values?undefined:"lab-error"}/>
+          <span className="segs" role="group" aria-label="Currency">{["USDC","EURC"].map(name=><button key={name} type="button" aria-pressed={currency===name} onClick={()=>{setCurrency(name);setStage(-1)}}><TokenLogo currency={name} size={18}/>{name}</button>)}</span>
+        </div>
+        {!values&&<p id="lab-error" role="alert">Enter a positive amount with up to 12 digits and 6 decimal places.</p>}
       </div>
-      <label htmlFor="demo-amount">Amount</label>
-      <div className="lab-value">
-        <input id="demo-amount" ref={editor} inputMode="decimal" value={amount} maxLength={19} onChange={e=>{setAmount(e.target.value);setStage(-1)}} onFocus={e=>e.target.select()} aria-invalid={!values} aria-describedby={values?undefined:"lab-error"}/>
-        <div className="lab-token"><TokenLogo currency={currency} size={21}/>
-        <select aria-label="Currency" value={currency} onChange={e=>{setCurrency(e.target.value);setStage(-1)}}><option>USDC</option><option>EURC</option></select><ChevronDown size={14}/></div>
-      </div>
-      {!values&&<p id="lab-error" role="alert">Enter a positive amount with up to 12 digits and 6 decimal places.</p>}
       <dl aria-live="polite">
-        <div><dt>Processing fee · {rate}</dt><dd>{show(values?.fee)}</dd></div>
-        <div><dt>Merchant receives</dt><dd>{show(values?.net)}</dd></div>
+        <div><dt>Processing fee, {rate}</dt><dd className="num">{show(values?.fee)}</dd></div>
+        <div><dt>Merchant receives</dt><dd className="num">{show(values?.net)}</dd></div>
       </dl>
-      <button className="lab-submit" disabled={!values||running}>
-        {running?"Processing preview…":done?"Replay payment":"Preview payment"}
-        {done?<RotateCcw size={18}/>:running?<span className="lab-spinner"/>:<ArrowRight size={18}/>}
+      <button className="btn" disabled={!values||running}>
+        {running?"Processing preview":done?"Replay payment":"Preview payment"}
+        {done?<RotateCcw size={17}/>:<ArrowRight size={17}/>}
       </button>
       <small>No wallet required. No money moves.</small>
     </form>
-    <section ref={preview} className="lab-stage" aria-label="Interactive payment preview">
-      <div className="lab-paper">
-        <div className="lab-merchant"><img src="/brand/railor-pay.svg" alt="Railor Pay" width="115"/><Arc/></div>
-        <div className="lab-center" role="status" aria-atomic="true">
-          <div className="lab-emblem" data-busy={running} data-paid={done} key={stage}>
-            {done?<Check size={30}/>:stage===1?<img src="/brand/arc-icon.png" alt="" width="35"/>:stage===0?<Wallet size={26}/>:<TokenLogo currency={currency} size={45}/>}
-          </div>
+    <section ref={preview} className="try-stage" data-paid={done} aria-label="Interactive payment preview">
+      <img src="/brand/scene/signal-off.webp" alt="" loading="lazy" width="1280" height="1280"/>
+      <img src="/brand/scene/signal.webp" alt="" loading="lazy" width="1280" height="1280" className="try-green"/>
+      <div className="try-paper" data-stage={stage}>
+        <header><b>Forma Studio</b><span><img src="/brand/arc-icon.png" width="18" height="18" alt=""/>Arc</span></header>
+        <div role="status" aria-atomic="true">
           <span>{heading}</span>
-          <strong className={gross.length>8?"lab-long":""}>{values?display.format(Number(gross)):"—"} <small>{currency}</small></strong>
+          <strong className={"num"+(gross.length>8?" is-long":"")}>{values?display.format(Number(gross)):"—"} <small>{currency}</small></strong>
         </div>
-        <div className="lab-rip"/>
+        <Track count={36} wide filled={stage===0?11:stage===1?25:0} state={done?"ok":undefined}/>
+        <ol aria-label="Payment steps">{steps.map((name,i)=>
+          <li key={name} data-state={done||i<stage?"done":stage===i?"current":"idle"} aria-current={stage===i?"step":undefined}>{name}</li>)}</ol>
         <dl>
-          <div><dt>Merchant</dt><dd>Forma Studio</dd></div>
           <div><dt>Order</dt><dd>{order.name}</dd></div>
-          <div><dt>{done?"Net received":"Payment method"}</dt><dd>{done?<span className="lab-net"><ArrowDownLeft size={16}/>{show(values?.net)}</span>:<><Wallet size={16}/>Wallet</>}</dd></div>
+          <div><dt>{done?"Net received":"Payment method"}</dt><dd>{done?<span className="num try-net"><Check size={16}/>{show(values?.net)}</span>:<><Wallet size={16}/>Wallet</>}</dd></div>
         </dl>
-        <ol className="lab-path" aria-label="Payment steps">{steps.map((name,i)=>
-          <li key={name} data-state={done||i<stage?"done":stage===i?"current":"idle"} aria-current={stage===i?"step":undefined}>
-            <i>{done||i<stage?<Check size={12}/>:i+1}</i>{name}
-          </li>)}</ol>
-      </div>
-      <div className="lab-secondary">
-        {running?<button type="button" onClick={()=>setStage(2)}>Skip to receipt <ArrowRight size={14}/></button>:
-         done?<button type="button" onClick={edit}><PenLine size={14}/>Try another amount</button>:
-         <span><Sparkles size={14}/> Live preview · Simulated payment</span>}
+        <footer>
+          {running?<button type="button" onClick={()=>setStage(2)}>Skip to receipt <ArrowRight size={14}/></button>:
+           done?<button type="button" onClick={edit}><PenLine size={14}/>Try another amount</button>:
+           <span>Simulated payment</span>}
+        </footer>
       </div>
     </section>
   </div>

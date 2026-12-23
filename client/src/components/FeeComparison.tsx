@@ -1,5 +1,5 @@
-import "./rates.css";
 import { useState } from "react";
+import { Figure } from "@/components/rail/Figure";
 import { ArrowUpRight, Check } from "lucide-react";
 import { PLATFORM_FEE_BPS } from "@shared/checkoutFee";
 
@@ -54,7 +54,7 @@ function FeatureCells({ row, ticket }: { row: ReturnType<typeof quote>; ticket: 
   return <>{cells.map(({yes, detail, href}, i) => (
     <td key={features[i]} data-key={features[i]}>
       <a className="rate-proof" href={href} title={detail} aria-label={row.name + " · " + features[i] + " · " + detail}>
-        {yes ? <span className="rate-tick"><Check size={17} strokeWidth={2.6}/></span> : detail}
+        {yes ? <Check size={18} strokeWidth={2.4}/> : detail}
       </a>
     </td>
   ))}</>;
@@ -62,6 +62,10 @@ function FeatureCells({ row, ticket }: { row: ReturnType<typeof quote>; ticket: 
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 3 });
 const usd = (amount: number) => money.format(amount);
+const whole = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usd2 = (amount: number) => whole.format(amount);
+// Slider stops people would type: 7, 40, 150, 2500.
+const nice = (value: number) => { const unit = value < 20 ? 1 : value < 200 ? 5 : value < 1000 ? 25 : 250; return Math.max(1, Math.round(value / unit) * unit); };
 
 function quote(provider: Provider, ticket: number, count: number) {
   const volume = ticket * count;
@@ -87,55 +91,56 @@ export function FeeComparison() {
   const volume = ticket * count;
   const maxFee = Math.max(...rows.map(p => p.fee));
 
-  return <section id="fees" className="pay-width rate-sheet">
-    <p className="pay-label">Gateway comparison</p>
-    <h2>How much do you keep?</h2>
-    <div className="rate-panel">
-      <div className="rate-calc">
-        <div className="rate-inputs">
-          <label>Average payment<span>$<input type="number" inputMode="numeric" min="1" max="10000" value={amount}
-            onChange={e => setAmount(e.target.value)} aria-label="Average payment in USD" />USD</span></label>
-          <label>Payments per month<span><input type="number" inputMode="numeric" min="1" max="1000" value={orders}
-            onChange={e => setOrders(e.target.value)} /></span></label>
-        </div>
-        <div className="rate-total" aria-live="polite">
-          {valid ? <>Estimated monthly payout with Railor Pay
-            <strong key={volume}>{usd(volume - own.monthly)}</strong>
-            <span>{usd(volume)} in sales · {usd(own.monthly)} in fees</span></>
-            : <span>Enter a whole dollar amount from $1 to $10,000 and 1 to 1,000 payments.</span>}
-        </div>
+  return <section id="fees" className="band rates"><div className="wrap">
+    <div className="head"><h2 data-reveal-lines><span>How much</span><span>do you keep?</span></h2></div>
+    <div className="keep">
+      <div className="keep-inputs">
+        <label className="field">Average payment, USD<input type="number" inputMode="numeric" min="1" max="10000" value={amount}
+          onChange={e => setAmount(e.target.value)} aria-label="Average payment in USD" /></label>
+        <input type="range" aria-label="Average payment slider" min="1" max="100" value={Math.sqrt(Math.min(10000, Math.max(1, ticket || 1)))} step="any"
+          onChange={e => setAmount(String(nice(Number(e.target.value) ** 2)))} style={{ "--fill": Math.sqrt(Math.min(10000, Math.max(1, ticket || 1))) + "%" } as React.CSSProperties}/>
+        <label className="field">Payments per month<input type="number" inputMode="numeric" min="1" max="1000" value={orders}
+          onChange={e => setOrders(e.target.value)} /></label>
+        <input type="range" aria-label="Payments per month slider" min="1" max="1000" value={Math.min(1000, Math.max(1, count || 1))}
+          onChange={e => setOrders(String(nice(Number(e.target.value))))} style={{ "--fill": Math.min(1000, Math.max(1, count || 1)) / 10 + "%" } as React.CSSProperties}/>
       </div>
-      <div className="rate-includes"><b>Included with Railor Pay</b>{["Payment links","Invoices","QR codes","Branded checkout","API","Signed webhooks"].map(f=>
-        <span key={f}><Check size={14} strokeWidth={3}/>{f}</span>)}</div>
-      <div className="rate-meta">
-        <div role="group" aria-label="Comparison view">
-          <button aria-pressed={!tools} onClick={()=>showTools(false)}>Fees</button>
-          <button aria-pressed={tools} onClick={()=>showTools(true)}>Features</button>
-        </div>
-        {tools && <span className="rate-context">Based on the rates shown</span>}
+      <div className="keep-total" aria-live="polite">
+        {valid ? <><span>Estimated monthly payout with Railor Pay</span>
+          <strong><Figure value={volume - own.monthly} format={usd2}/></strong>
+          <span className="num">{usd(volume)} in sales, {usd(own.monthly)} in fees</span></>
+          : <span role="alert">Enter a whole dollar amount from $1 to $10,000 and 1 to 1,000 payments.</span>}
       </div>
-      {valid && <table className={tools?"tool-view":""}>
-        <caption className="sr-only">{tools?"Documented checkout features":"Monthly processing costs for "+count+" payments of "+usd(ticket)}</caption>
-        <thead><tr>{(tools?["Provider",...features]:["Provider","Rate","Fee per payment","Monthly fees","Monthly payout"]).map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
-        <tbody>{rows.map(p=>{
-          const railor=p.name===own.name;
-          return <tr key={p.name} className={railor?"rate-own":""}>
-              <th scope="row"><a href={tools ? p.docs || "/docs" : p.pricing || "/pricing"} aria-label={p.name + (tools ? " documentation" : " pricing")}>
-                <img src={p.logo} width="26" height="26" alt=""/>{p.name}<ArrowUpRight size={15}/>
-              </a></th>
-              {tools ? <FeatureCells row={p} ticket={ticket}/> : <>
-                <td data-key="Rate">{p.rate}<small>{p.basis}</small></td>
-                <td data-key="Per payment">{usd(p.fee)}</td>
-                <td data-key="Monthly fees"><div className="rate-cost">{usd(p.monthly)}
-                  <div aria-hidden="true"><i style={{transform:"scaleX("+p.fee/maxFee+")"}} /></div>
-                </div></td>
-                <td data-key="Monthly payout"><b>{usd(volume-p.monthly)}</b>
-                  <small>{railor?"After processing":usd(p.monthly-own.monthly)+" less than Railor Pay"}</small>
-                </td>
-              </>}
-          </tr>;
-        })}</tbody>
-      </table>}
     </div>
-  </section>;
+    <div className="rates-bar">
+      <div className="segs" role="group" aria-label="Comparison view">
+        <button type="button" aria-pressed={!tools} onClick={()=>showTools(false)}>Fees</button>
+        <button type="button" aria-pressed={tools} onClick={()=>showTools(true)}>Features</button>
+      </div>
+      {tools && <span>Based on the rates shown</span>}
+    </div>
+    {valid && <table className={tools?"rate-table is-tools":"rate-table"}>
+      <caption className="sr-only">{tools?"Documented checkout features":"Monthly processing costs for "+count+" payments of "+usd(ticket)}</caption>
+      <thead><tr>{(tools?["Provider",...features]:["Provider","Rate","Fee per payment","Monthly fees","Monthly payout"]).map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+      <tbody>{rows.map(p=>{
+        const railor=p.name===own.name;
+        return <tr key={p.name} className={railor?"is-own":undefined}>
+            <th scope="row"><a href={tools ? p.docs || "/docs" : p.pricing || "/pricing"} aria-label={p.name + (tools ? " documentation" : " pricing")}>
+              <img src={p.logo} width="26" height="26" alt=""/>{p.name}<ArrowUpRight size={15}/>
+            </a></th>
+            {tools ? <FeatureCells row={p} ticket={ticket}/> : <>
+              <td data-key="Rate"><span className="num">{p.rate}</span><small>{p.basis}</small></td>
+              <td data-key="Per payment" className="num">{usd(p.fee)}</td>
+              <td data-key="Monthly fees"><div className="rate-cost num">{usd(p.monthly)}
+                <i aria-hidden="true" style={{transform:"scaleX("+p.fee/maxFee+")"}} />
+              </div></td>
+              <td data-key="Monthly payout"><b className="num">{usd(volume-p.monthly)}</b>
+                <small>{railor?"After processing":usd(p.monthly-own.monthly)+" less than Railor Pay"}</small>
+              </td>
+            </>}
+        </tr>;
+      })}</tbody>
+    </table>}
+    <ul className="included" aria-label="Included with Railor Pay">{["Payment links","Invoices","QR codes","Branded checkout","API","Signed webhooks"].map(f=>
+      <li key={f}><Check size={16}/>{f}</li>)}</ul>
+  </div></section>;
 }

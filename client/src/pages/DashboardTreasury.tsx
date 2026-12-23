@@ -1,32 +1,21 @@
-import { TokenLogo } from "@/components/TokenLogo";
-import { EmptyState } from "@/components/EmptyState";
-import { DashboardHeader } from "@/components/DashboardHeader";
+import { useState } from "react";
+import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { TestModeToggle } from "@/components/TestModeToggle";
-import { StatusIndicator } from "@/components/StatusIndicator";
-import { GasPriceDisplay } from "@/components/GasPriceDisplay";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { ArrowUpRight, RefreshCw, Wallet } from "lucide-react";
+import type { Payment, TreasuryBalance } from "@shared/schema";
+import { Page } from "@/components/desk/Page";
+import { Scene } from "@/components/desk/Scene";
+import { Amount, Blank, Pane, Roll, Status } from "@/components/desk/parts";
+import { TokenLogo } from "@/components/TokenLogo";
 import { Button } from "@/components/ui/button";
-import type { Payment } from "@shared/schema";
-import type { TreasuryBalance } from "@shared/schema";
 import { useTestMode } from "@/hooks/useTestMode";
 import { apiRequest } from "@/lib/queryClient";
-import { RefreshCw, ArrowLeftRight, AlertCircle, Wallet } from "lucide-react";
-import { useState } from "react";
-
-const currencyInfo: Record<string, { color: string; symbol: string }> = {
-  USDC: { color: "bg-blue-500", symbol: "$" },
-  EURC: { color: "bg-purple-500", symbol: "€" },
-};
 
 export default function DashboardTreasury() {
   const { testMode } = useTestMode();
   const [isRebalancing, setIsRebalancing] = useState(false);
 
-  const { data: payments = [], refetch: refetchPayments } = useQuery<Payment[]>({
+  const { data: payments = [], isLoading, refetch: refetchPayments } = useQuery<Payment[]>({
     queryKey: ["/api/payments"],
     staleTime: 30 * 1000, // 30 seconds
     gcTime: 5 * 60 * 1000, // 5 minutes
@@ -69,158 +58,34 @@ export default function DashboardTreasury() {
     }
   };
 
+  const eurc = treasuryBalances.find((b) => b.currency === "EURC");
+  const eurcBalance = eurc ? parseFloat(eurc.balance) : 0;
 
-  const style = { 
-    "--sidebar-width": "var(--sidebar-width-expanded, 260px)", 
-    "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)" 
-  };
-
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full" data-testid="page-dashboard-treasury">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader title="Balances" subtitle="View balances and activity on Arc" showSearch={false} />
-
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-7xl mx-auto space-y-6">
-              {/* Balance Overview */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* USDC Balance Card */}
-                <Card>
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle><TokenLogo currency="USDC" size={25}/> USDC Balance</CardTitle>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleRebalance}
-                        disabled={isRebalancing}
-                      >
-                        <RefreshCw className={`w-4 h-4 mr-2 ${isRebalancing ? "animate-spin" : ""}`} />
-                        Sync Balance
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-4xl font-bold mb-4">
-                      ${displayBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </div>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p className="text-muted-foreground">Available</p>
-                        <p className="font-medium">${displayBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Incoming</p>
-                        <p className="font-medium">${incomingBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* EURC Balance Card */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle><TokenLogo currency="EURC" size={25}/> EURC Balance</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-4xl font-bold mb-4">
-                      €{treasuryBalances
-                        .find((b) => b.currency === "EURC")
-                        ?.balance ? parseFloat(treasuryBalances.find((b) => b.currency === "EURC")!.balance).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      <p>EURC on Arc Network</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Bridge Status Info */}
-              <Card className="bg-muted/50 border-border">
-                <CardContent className="pt-6">
-                  <div className="flex items-start gap-3">
-                    <ArrowLeftRight className="w-5 h-5 text-primary mt-0.5" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium mb-1">Cross-Chain Settlement</p>
-                      <p className="text-xs text-muted-foreground mb-3">
-                        Move USDC between Arc, Base and Ethereum or fund from Solana using Circle CCTP. Check the estimated fees before confirming in your wallet.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <a className="text-sm underline" href="/dashboard/bridge">Bridge USDC ↗</a>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Recent Activity */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Recent Activity</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {filteredPayments.length === 0 ? (
-                    <EmptyState
-                      icon={Wallet}
-                      title="No activity yet"
-                      description="Confirmed payments add to these balances."
-                      action={{ label: "Create payment link", href: "/dashboard/payment-links" }}
-                      compact
-                    />
-                  ) : (
-                    <div className="space-y-3">
-                      {filteredPayments.slice(0, 5).map((payment) => (
-                        <div key={payment.id} className="flex items-center justify-between py-2 border-b last:border-0">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium">
-                                <TokenLogo currency={payment.currency}/> {parseFloat(payment.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })} {payment.currency}
-                              </p>
-                              {payment.conversionPath && payment.conversionPath.includes("CCTP") && (
-                                <Badge variant="outline" className="text-xs h-4 px-1.5">
-                                  <ArrowLeftRight className="w-2.5 h-2.5 mr-0.5" />
-                                  CCTP
-                                </Badge>
-                              )}
-                              {payment.settlementCurrency && payment.settlementCurrency !== payment.currency && (
-                                <Badge variant="secondary" className="text-xs h-4">
-                                  → {payment.settlementCurrency}
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-sm text-muted-foreground">
-                              {payment.description || "Payment"}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <Badge
-                              variant={
-                                payment.status === "confirmed"
-                                  ? "default"
-                                  : payment.status === "failed"
-                                  ? "destructive"
-                                  : "secondary"
-                              }
-                            >
-                              {payment.status}
-                            </Badge>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {new Date(payment.createdAt).toLocaleDateString()}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-            </div>
-          </main>
-        </div>
+  return <Page title="Balances" actions={<Button variant="outline" onClick={handleRebalance} disabled={isRebalancing}><RefreshCw className={isRebalancing ? "animate-spin" : ""}/>{isRebalancing ? "Syncing…" : "Sync balance"}</Button>}>
+    <Scene art="lamps" at="80% 60%" className="purse" aria-label="Balances">
+      <div>
+        <p><TokenLogo currency="USDC" size={22}/>USDC</p>
+        <div className="purse-sum"><Roll value={displayBalance}/></div>
+        <dl><div><dt>Available</dt><dd><Amount value={displayBalance} currency="USDC" logo={false}/></dd></div><div><dt>Incoming</dt><dd><Amount value={incomingBalance} currency="USDC" logo={false}/></dd></div></dl>
       </div>
-    </SidebarProvider>
-  );
+      <div>
+        <p><TokenLogo currency="EURC" size={22}/>EURC</p>
+        <div className="purse-sum"><Roll value={eurcBalance}/></div>
+        <dl><div><dt>Network</dt><dd>{testMode ? "Arc Testnet" : "Arc"}</dd></div></dl>
+      </div>
+    </Scene>
+
+    <Pane title="Move USDC to another network" note="Between Arc, Base and Ethereum, or in from Solana, with Circle CCTP. You see the estimated fees before you confirm in your wallet."
+      action={<Button asChild variant="outline"><Link href="/dashboard/bridge">Bridge USDC</Link></Button>}/>
+
+    <Pane title="Recent activity" flush action={<Link href="/dashboard/transactions" className="pane-link">View all<ArrowUpRight/></Link>}>
+      {!isLoading && filteredPayments.length === 0
+        ? <Blank icon={Wallet} title="No activity yet" action={{ label: "Create payment link", href: "/dashboard/payment-links#new" }}>Confirmed payments add to these balances.</Blank>
+        : <div className="rows">{filteredPayments.slice(0, 5).map(payment => <Link key={payment.id} href={`/dashboard/payments/${payment.id}`} className="row">
+            <span><b>{payment.description || "Payment"}</b><br/><small>{new Date(payment.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}{payment.conversionPath?.includes("CCTP") ? " · CCTP" : ""}{payment.settlementCurrency && payment.settlementCurrency !== payment.currency ? ` · Settles in ${payment.settlementCurrency}` : ""}</small></span>
+            <Status value={payment.status}/>
+            <Amount value={payment.amount} currency={payment.currency}/>
+          </Link>)}</div>}
+    </Pane>
+  </Page>;
 }

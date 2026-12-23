@@ -1,43 +1,20 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { DashboardHeader } from "@/components/DashboardHeader";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Users, Loader2, Mail } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
-import { useTestMode } from "@/hooks/useTestMode";
+import { Plus, Users } from "lucide-react";
 import type { Payment } from "@shared/schema";
+import { Page } from "@/components/desk/Page";
+import { Amount, Blank, Failed, Pane, RowsWait } from "@/components/desk/parts";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useTestMode } from "@/hooks/useTestMode";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 const createCustomerSchema = z.object({
   email: z.string().email("Invalid email"),
@@ -48,9 +25,9 @@ type CreateCustomerFormData = z.infer<typeof createCustomerSchema>;
 
 interface Customer {
   email: string;
-  name?: string;
   paymentCount: number;
-  totalSpent: number;
+  /** Confirmed payments, kept apart by currency. */
+  spent: Record<string, number>;
   lastPayment?: Date;
 }
 
@@ -59,8 +36,9 @@ export default function DashboardCustomers() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
-  const { data: payments = [] } = useQuery<Payment[]>({
+  const { data: payments = [], isLoading, isError, refetch } = useQuery<Payment[]>({
     queryKey: ["/api/payments"],
   });
 
@@ -75,13 +53,13 @@ export default function DashboardCustomers() {
         customerMap.set(email, {
           email,
           paymentCount: 0,
-          totalSpent: 0,
+          spent: {},
         });
       }
       const customer = customerMap.get(email)!;
       customer.paymentCount += 1;
       if (payment.status === "confirmed") {
-        customer.totalSpent += parseFloat(payment.amount);
+        customer.spent[payment.currency] = (customer.spent[payment.currency] ?? 0) + parseFloat(payment.amount);
       }
       if (!customer.lastPayment || new Date(payment.createdAt) > customer.lastPayment) {
         customer.lastPayment = new Date(payment.createdAt);
@@ -141,168 +119,51 @@ export default function DashboardCustomers() {
     createCustomerMutation.mutate(data);
   };
 
-  const style = {
-    "--sidebar-width": "var(--sidebar-width-expanded, 260px)",
-    "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)",
-  };
+  const term = search.trim().toLowerCase();
+  const shown = customers.filter(customer => customer.email.toLowerCase().includes(term));
 
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader
-            title="Customers"
-            subtitle="Manage your customer list"
-            rightContent={
-              testMode && (
-                <Dialog open={open} onOpenChange={setOpen}>
-                  <DialogTrigger asChild>
-                    <Button>
-                      <Plus className="w-4 h-4 mr-2" />
-                      Add test customer
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                      <DialogTitle>Add Test Customer</DialogTitle>
-                      <DialogDescription>
-                        Add a test customer for testing purposes.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <Form {...form}>
-                      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <FormField
-                          control={form.control}
-                          name="email"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Email</FormLabel>
-                              <FormControl>
-                                <Input
-                                  type="email"
-                                  placeholder="customer@example.com"
-                                  {...field}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="name"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Name (optional)</FormLabel>
-                              <FormControl>
-                                <Input
-                                  placeholder="John Doe"
-                                  {...field}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <div className="flex justify-end gap-3 pt-4">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setOpen(false)}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="submit"
-                            disabled={createCustomerMutation.isPending}
-                          >
-                            {createCustomerMutation.isPending && (
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            )}
-                            Add Customer
-                          </Button>
-                        </div>
-                      </form>
-                    </Form>
-                  </DialogContent>
-                </Dialog>
-              )
-            }
-          />
+  return <Page title="Customers" search={search} onSearch={setSearch} searchLabel="Search customers" actions={testMode && <Button variant="outline" onClick={() => setOpen(true)}><Plus/>Add test customer</Button>}>
+    <Pane flush>
+      {isLoading ? <RowsWait rows={6}/>
+        : isError ? <Failed retry={() => void refetch()}>Customers could not load.</Failed>
+        : !customers.length ? <Blank icon={Users} title="No customers yet" action={{ label: "Create payment link", href: "/dashboard/payment-links#new" }}>People appear here once they pay with an email address. You are looking at {testMode ? "test" : "live"} payments; switch the mode above to see the others.</Blank>
+        : !shown.length ? <Blank title="No customers match">Clear the search to see them all.</Blank>
+        : <div className="sheet"><Table>
+          <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead className="text-right">Paid in total</TableHead><TableHead>Payments</TableHead><TableHead className="text-right">Last payment</TableHead></TableRow></TableHeader>
+          <TableBody>{shown.map(customer => <TableRow key={customer.email}>
+            <TableCell><span className="flex items-center gap-3"><span className="initial" aria-hidden="true">{customer.email[0]}</span><span className="truncate font-medium">{customer.email}</span></span></TableCell>
+            <TableCell data-end="true" className="text-right">{Object.keys(customer.spent).length ? Object.entries(customer.spent).map(([currency, sum]) => <span key={currency} className="block"><Amount value={sum} currency={currency}/></span>) : <span className="text-[var(--text-3)]">Nothing yet</span>}</TableCell>
+            <TableCell className="text-[var(--text-2)]">{customer.paymentCount} payment{customer.paymentCount === 1 ? "" : "s"}</TableCell>
+            <TableCell data-end="true" className="text-right text-[var(--text-2)]">{customer.lastPayment?.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table></div>}
+    </Pane>
 
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-7xl mx-auto">
-              {customers.length === 0 ? (
-                <Card>
-                  <CardContent className="flex flex-col items-center justify-center py-16 px-4">
-                    <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                      <Users className="w-8 h-8 text-muted-foreground" />
-                    </div>
-                    <h3 className="text-lg font-semibold mb-2">No customers yet</h3>
-                    <p className="text-muted-foreground text-center mb-4 max-w-md">
-                      Customers will appear here once they make a payment with their email address.
-                    </p>
-                    <div className="text-sm text-muted-foreground text-center space-y-2 max-w-md">
-                      <p className="font-medium">Why customers might not appear:</p>
-                      <ul className="list-disc list-inside space-y-1 text-left">
-                        <li>Payment was made without providing an email address</li>
-                        <li>Payment mode doesn't match current view ({testMode ? "Test" : "Live"} mode)</li>
-                        <li>Payment hasn't been confirmed yet</li>
-                      </ul>
-                      <p className="pt-2 text-xs">
-                        💡 Tip: Toggle between Test/Live mode to see customers from different payment modes.
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Customers</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Email</TableHead>
-                          <TableHead>Payments</TableHead>
-                          <TableHead>Total Spent</TableHead>
-                          <TableHead>Last Payment</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {customers.map((customer) => (
-                          <TableRow key={customer.email}>
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                <Mail className="w-4 h-4 text-muted-foreground" />
-                                {customer.email}
-                              </div>
-                            </TableCell>
-                            <TableCell>{customer.paymentCount}</TableCell>
-                            <TableCell className="font-medium">
-                              ${customer.totalSpent.toLocaleString("en-US", {
-                                minimumFractionDigits: 2,
-                              })} USDC
-                            </TableCell>
-                            <TableCell className="text-muted-foreground">
-                              {customer.lastPayment
-                                ? new Date(customer.lastPayment).toLocaleDateString()
-                                : "-"}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              )}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add a test customer</DialogTitle>
+          <DialogDescription>Creates a 0.01 USDC test payment under their name.</DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="form">
+            <FormField control={form.control} name="email" render={({ field }) => <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl><Input type="email" placeholder="customer@example.com" {...field}/></FormControl>
+              <FormMessage/>
+            </FormItem>}/>
+            <FormField control={form.control} name="name" render={({ field }) => <FormItem>
+              <FormLabel>Name (optional)</FormLabel>
+              <FormControl><Input placeholder="Company or person" {...field}/></FormControl>
+              <FormMessage/>
+            </FormItem>}/>
+            <div className="dlg-foot">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={createCustomerMutation.isPending}>{createCustomerMutation.isPending ? "Adding…" : "Add customer"}</Button>
             </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
-  );
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  </Page>;
 }
-

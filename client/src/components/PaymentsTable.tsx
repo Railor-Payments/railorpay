@@ -1,372 +1,102 @@
-import { TokenLogo } from "@/components/TokenLogo";
-import { EmptyState } from "@/components/EmptyState";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, ExternalLink, Copy, RefreshCw, FileCheck, ArrowLeftRight, Zap, Share2, Loader2, Link2, CreditCard } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useLocation } from "wouter";
-import type { Payment } from "@shared/schema";
-import { useToast } from "@/hooks/use-toast";
-import { getExplorerLink } from "@/lib/arc";
+import { Link, useLocation } from "wouter";
+import { useEffect, useState, memo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { useWallet } from "@/lib/wallet-rainbowkit";
 import { useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { parseUnits } from "viem";
-import { useEffect, useState, memo } from "react";
+import { ArrowUpRight, Copy, FileCheck, Link2, Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
+import type { Payment } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Amount, Blank, CopyButton, RowsWait, Status } from "@/components/desk/parts";
+import { useToast } from "@/hooks/use-toast";
+import { getExplorerLink } from "@/lib/arc";
+import { apiRequest } from "@/lib/queryClient";
+import { useWallet } from "@/lib/wallet-rainbowkit";
 
 interface PaymentsTableProps {
-  hideHeading?: boolean;
   payments: Payment[];
   loading?: boolean;
   onRefund?: (id: string) => void;
   search?: string;
 }
 
-// Status labels mapping (theme-independent)
-const statusLabels: Record<string, string> = {
-  created: "Open",
-  pending: "Pending",
-  confirmed: "Success",
-  failed: "Failed",
-  refunded: "Refunded",
-  expired: "Expired",
-};
+const formatDate = (date: Date) => new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-// Status type mapping for semantic classes
-const statusTypes: Record<string, "success" | "failed" | "error" | "pending" | "muted"> = {
-  created: "pending",
-  pending: "pending",
-  confirmed: "success",
-  failed: "failed",
-  expired: "muted",
-  refunded: "pending",
-};
+/** Which network and currency a payment came through, when it was not plain Arc. */
+function route(payment: Payment) {
+  const settles = payment.settlementCurrency || "USDC";
+  const parts: string[] = [];
+  if (payment.conversionPath?.includes("CCTP")) parts.push("CCTP");
+  if (payment.conversionPath && payment.paymentAsset && payment.paymentAsset !== `${settles}_ARC`) parts.push(`${payment.paymentAsset.split("_")[0]} → ${settles}`);
+  if (payment.settlementCurrency && payment.settlementCurrency !== payment.currency) parts.push(`Settles in ${payment.settlementCurrency}`);
+  return parts.join(" · ");
+}
 
-export const PaymentsTable = memo(function PaymentsTable({ hideHeading, payments, loading, onRefund, search = "" }: PaymentsTableProps) {
+export const PaymentsTable = memo(function PaymentsTable({ payments, loading, onRefund, search = "" }: PaymentsTableProps) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const term = search.toLowerCase();
+  const shown = payments.filter(payment =>
+    payment.id.toLowerCase().includes(term) ||
+    payment.description?.toLowerCase().includes(term) ||
+    payment.customerEmail?.toLowerCase().includes(term));
 
-  const filteredPayments = payments.filter((payment) =>
-    payment.id.toLowerCase().includes(search.toLowerCase()) ||
-    payment.description?.toLowerCase().includes(search.toLowerCase()) ||
-    payment.customerEmail?.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const formatAmount = (amount: string, currency: string) => {
-    return `${parseFloat(amount).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })} ${currency}`;
+  const copy = (text: string, label: string) => {
+    void navigator.clipboard.writeText(text);
+    toast({ title: "Copied", description: `${label} copied to clipboard` });
   };
+  const checkoutLink = (id: string) => `${window.location.origin}/checkout/${id}`;
 
-  const formatDate = (date: Date) => {
-    return new Date(date).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  if (loading) return <div data-testid="payments-table"><RowsWait rows={6}/></div>;
+  if (!shown.length) return <div data-testid="payments-table">{payments.length
+    ? <Blank title="No payments match">Try another status filter or clear the search.</Blank>
+    : <Blank icon={Link2} title="No payments yet" action={{ label: "Create payment link", href: "/dashboard/payment-links#new" }}>Share a payment link or QR code. Each payment shows up here the moment it is sent, then confirms on-chain.</Blank>}</div>;
 
-  const copyToClipboard = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    toast({
-      title: "Copied",
-      description: `${label} copied to clipboard`,
-    });
-  };
-
-  const copyPaymentLink = (paymentId: string) => {
-    const paymentLink = `${window.location.origin}/checkout/${paymentId}`;
-    copyToClipboard(paymentLink, "Payment link");
-  };
-
-  if (loading) {
-    return (
-      <div className="border border-border rounded-xl bg-card overflow-hidden dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] shadow-[0_1px_2px_rgba(16,24,40,0.04)]" data-testid="payments-table">
-        {!hideHeading && (<div className="px-6 py-4 border-b border-border bg-card">
-          <h2 className="text-base font-semibold">Recent Payments</h2>
-        </div>)}
-        <div className="p-6">
-          <div className="space-y-3">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="flex items-center gap-6">
-                <div className="w-32 h-4 rounded bg-muted/30 animate-pulse" />
-                <div className="w-24 h-4 rounded bg-muted/30 animate-pulse ml-auto" />
-                <div className="w-20 h-6 rounded-full bg-muted/30 animate-pulse" />
-                <div className="w-24 h-4 rounded bg-muted/30 animate-pulse" />
-                <div className="w-20 h-4 rounded bg-muted/30 animate-pulse" />
-                <div className="w-24 h-4 rounded bg-muted/30 animate-pulse" />
-                <div className="w-8 h-8 rounded bg-muted/30 animate-pulse" />
-              </div>
-            ))}
+  const routed = shown.some(route);
+  return <div className="sheet" data-testid="payments-table">
+    <Table>
+      <TableHeader><TableRow>
+        <TableHead>Customer</TableHead>
+        <TableHead className="text-right">Amount</TableHead>
+        <TableHead>Status</TableHead>
+        {routed && <TableHead>Route</TableHead>}
+        <TableHead>Transaction</TableHead>
+        <TableHead>Date</TableHead>
+        <TableHead><span className="sr-only">Actions</span></TableHead>
+      </TableRow></TableHeader>
+      <TableBody>{shown.map(payment => <TableRow key={payment.id} data-testid={`payment-row-${payment.id}`} className="cursor-pointer" onClick={() => setLocation(`/dashboard/payments/${payment.id}`)}>
+        <TableCell>
+          <Link href={`/dashboard/payments/${payment.id}`} onClick={event => event.stopPropagation()} className="block truncate font-medium hover:underline underline-offset-4 sm:max-w-[34ch]">{payment.customerEmail || payment.description || "No customer"}</Link>
+          <span className="mono block text-sm !text-[var(--text-3)]">{payment.id.slice(0, 8)}</span>
+        </TableCell>
+        <TableCell data-end="true" className="text-right"><Amount value={payment.amount} currency={payment.currency}/></TableCell>
+        <TableCell><Status value={payment.status}/></TableCell>
+        {routed && <TableCell data-hide="true" className="text-[var(--text-2)]">{route(payment)}</TableCell>}
+        <TableCell data-hide="true">{payment.txHash
+          ? <a href={getExplorerLink(payment.txHash)} target="_blank" rel="noopener noreferrer" className="mono inline-flex items-center gap-1.5 text-sm hover:text-foreground" onClick={event => event.stopPropagation()}>{payment.txHash.slice(0, 8)}…<ArrowUpRight size={14}/></a>
+          : <span className="text-[var(--text-3)]">None</span>}</TableCell>
+        <TableCell data-end="true" className="whitespace-nowrap text-[var(--text-2)]">{formatDate(payment.createdAt)}</TableCell>
+        <TableCell data-hide="true">
+          <div className="sheet-tools" onClick={event => event.stopPropagation()}>
+            <CopyButton text={checkoutLink(payment.id)} label="Copy payment link" size="icon" variant="ghost"/>
+            <PaymentProofStatus payment={payment} onShare={() => copy(checkoutLink(payment.id), "Payment link")}/>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="More actions" data-testid={`menu-${payment.id}`}><MoreHorizontal/></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setLocation(`/dashboard/payments/${payment.id}`)}><FileCheck/>View details</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => copy(checkoutLink(payment.id), "Payment link")}><Link2/>Copy link</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => copy(payment.id, "Payment ID")}><Copy/>Copy ID</DropdownMenuItem>
+                {payment.txHash && <DropdownMenuItem onClick={() => window.open(getExplorerLink(payment.txHash!), "_blank")}><ArrowUpRight/>View on explorer</DropdownMenuItem>}
+                {payment.status === "confirmed" && <RecordReceiptMenuItem payment={payment}/>}
+                {payment.status === "confirmed" && onRefund && <DropdownMenuItem onClick={() => onRefund(payment.id)} className="text-[var(--bad)]"><RefreshCw/>Refund</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="border border-border rounded-xl bg-card overflow-hidden dark:shadow-[0_2px_8px_rgba(0,0,0,0.2)] shadow-[0_1px_2px_rgba(16,24,40,0.04)]" data-testid="payments-table">
-      {!hideHeading && (<div className="px-6 py-4 border-b border-border bg-card">
-        <h2 className="text-base font-semibold">Recent Payments</h2>
-      </div>)}
-      <div className="overflow-x-auto bg-card dark:bg-transparent">
-        {filteredPayments.length === 0 ? (
-          <EmptyState
-            icon={CreditCard}
-            title={payments.length === 0 ? "No payments yet" : "No payments match"}
-            description={payments.length === 0
-              ? "Share a payment link or QR code. Each payment shows up here the moment it is sent, then confirms on-chain."
-              : "Try another status filter or clear the search."}
-            action={payments.length === 0 ? { label: "Create payment link", href: "/dashboard/payment-links" } : undefined}
-            compact
-          />
-        ) : (
-          <Table>
-            <TableHeader className="sticky top-0 z-10 bg-card dark:bg-transparent">
-              <TableRow className="border-b border-border hover:bg-transparent">
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider">Customer</TableHead>
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider text-right">Amount</TableHead>
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider">Status</TableHead>
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider">Route</TableHead>
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider">Settlement</TableHead>
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider">Date</TableHead>
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider w-12"></TableHead>
-                <TableHead className="h-12 font-semibold text-xs text-muted-foreground uppercase tracking-wider w-12"></TableHead>
-                <TableHead className="w-12 h-12"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredPayments.map((payment) => {
-                const statusType = statusTypes[payment.status] || "pending";
-                const statusLabel = statusLabels[payment.status] || "Pending";
-                const statusClass = statusType === "failed" || statusType === "error" ? "status-failed" :
-                  statusType === "success" ? "status-success" : "status-pending";
-
-                return (
-                  <TableRow
-                    key={payment.id}
-                    data-testid={`payment-row-${payment.id}`}
-                    className="cursor-pointer border-b border-border/30 dark:border-white/5 group transition-colors"
-                    onClick={() => setLocation(`/dashboard/payments/${payment.id}`)}
-                  >
-                    <TableCell className="py-4 text-sm">
-                      <div className="flex flex-col">
-                        <span className="font-medium text-foreground">
-                          {payment.customerEmail || payment.description || "No customer"}
-                        </span>
-                        <span className="text-xs text-muted-foreground font-mono mt-0.5">
-                          {payment.id.slice(0, 8)}...
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-4 text-right">
-                      <span className="font-semibold text-foreground">
-                        <TokenLogo currency={payment.currency}/> {formatAmount(payment.amount, payment.currency)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      {(() => {
-                        // Define explicit vibrant colors for each status
-                        const statusStyles: Record<string, { bg: string; text: string; border: string }> = {
-                          success: { bg: '#166534', text: '#4ade80', border: 'rgba(74, 222, 128, 0.6)' },
-                          pending: { bg: '#854d0e', text: '#fde047', border: 'rgba(253, 224, 71, 0.5)' },
-                          failed: { bg: '#b91c1c', text: '#fca5a5', border: 'rgba(252, 165, 165, 0.6)' },
-                          error: { bg: '#b91c1c', text: '#fca5a5', border: 'rgba(252, 165, 165, 0.6)' },
-                          muted: { bg: '#e7e5e4', text: '#57534e', border: '#d6d3d1' },
-                        };
-                        const statusType = statusTypes[payment.status] || 'pending';
-                        const colors = statusStyles[statusType];
-
-                        if (payment.status === "failed") {
-                          return (
-                            <span
-                              className="inline-flex items-center whitespace-nowrap text-[10px] h-6 px-2.5 font-medium border rounded-full cursor-pointer"
-                              style={{
-                                backgroundColor: colors.bg,
-                                color: colors.text,
-                                borderColor: colors.border,
-                              }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLocation(`/dashboard/payments/${payment.id}`);
-                              }}
-                            >
-                              Failed · details
-                            </span>
-                          );
-                        }
-
-                        return (
-                          <span
-                            className="inline-flex items-center whitespace-nowrap text-xs h-6 px-2.5 font-medium border rounded-full"
-                            style={{
-                              backgroundColor: colors.bg,
-                              color: colors.text,
-                              borderColor: colors.border,
-                            }}
-                          >
-                            {statusLabel}
-                          </span>
-                        );
-                      })()}
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <div className="flex flex-col gap-1">
-                        {payment.conversionPath && (
-                          <div className="flex items-center gap-1.5">
-                            {payment.conversionPath.includes("CCTP") && (
-                              <Badge variant="outline" className="text-xs px-1.5 py-0 h-5">
-                                <ArrowLeftRight className="w-3 h-3 mr-1" />
-                                CCTP
-                              </Badge>
-                            )}
-                            {payment.paymentAsset && payment.paymentAsset !== `${payment.settlementCurrency || 'USDC'}_ARC` && (
-                              <span className="text-xs text-muted-foreground truncate max-w-[120px]">
-                                {payment.paymentAsset.split('_')[0]} → {payment.settlementCurrency || 'USDC'}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {payment.settlementCurrency && payment.settlementCurrency !== payment.currency && (
-                          <Badge variant="secondary" className="text-xs w-fit">
-                            Settles: {payment.settlementCurrency}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      {payment.txHash ? (
-                        <a
-                          href={getExplorerLink(payment.txHash)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary hover:underline flex items-center gap-1 text-sm"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {payment.txHash.slice(0, 8)}...
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      ) : (
-                        <span className="text-muted-foreground text-sm">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-4 text-sm text-muted-foreground">
-                      {formatDate(payment.createdAt)}
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          copyPaymentLink(payment.id);
-                        }}
-                        title="Copy payment link"
-                      >
-                        <Link2 className="w-4 h-4" />
-                      </Button>
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <PaymentProofStatus
-                        paymentId={payment.id}
-                        status={payment.status}
-                        payment={payment}
-                        iconOnly
-                      />
-                    </TableCell>
-                    <TableCell className="py-4">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            data-testid={`menu-${payment.id}`}
-                            className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <MoreHorizontal className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              copyPaymentLink(payment.id);
-                            }}
-                          >
-                            <Link2 className="w-4 h-4 mr-2" />
-                            Copy Link
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => copyToClipboard(payment.id, "Payment ID")}
-                          >
-                            <Copy className="w-4 h-4 mr-2" />
-                            Copy ID
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setLocation(`/dashboard/payments/${payment.id}`);
-                            }}
-                          >
-                            View Details
-                          </DropdownMenuItem>
-                          {payment.txHash && (
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                window.open(getExplorerLink(payment.txHash!), "_blank");
-                              }}
-                            >
-                              <ExternalLink className="w-4 h-4 mr-2" />
-                              View on Explorer
-                            </DropdownMenuItem>
-                          )}
-                          {payment.status === "confirmed" && (
-                            <RecordReceiptMenuItem payment={payment} />
-                          )}
-                          {payment.status === "confirmed" && onRefund && (
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onRefund(payment.id);
-                              }}
-                              className="text-destructive"
-                            >
-                              <RefreshCw className="w-4 h-4 mr-2" />
-                              Refund
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-      </div>
-    </div>
-  );
+        </TableCell>
+      </TableRow>)}</TableBody>
+    </Table>
+  </div>;
 });
 
 // Invoice Payment Proof ABI
@@ -387,136 +117,6 @@ const INVOICE_PAYMENT_PROOF_ABI = [
 ] as const;
 
 const INVOICE_PAYMENT_PROOF_ADDRESS = (import.meta.env.VITE_INVOICE_PAYMENT_PROOF_ADDRESS || "0x0000000000000000000000000000000000000000") as `0x${string}`;
-
-// Component to display proof status for a payment
-function PaymentProofStatus({ paymentId, status, payment, iconOnly = false }: { paymentId: string; status: string; payment: Payment; iconOnly?: boolean }) {
-  const { toast } = useToast();
-  const { data: proofStatus } = useQuery<{ exists: boolean; proofTxHash?: string; eligible?: boolean }>({
-    queryKey: [`/api/payments/${paymentId}/proof`],
-    enabled: status === "confirmed",
-    refetchInterval: 30000, // Refetch every 30s
-  });
-
-  const handleShare = (e?: React.MouseEvent) => {
-    if (e) {
-      e.stopPropagation();
-    }
-    const checkoutUrl = `${window.location.origin}/checkout/${payment.id}`;
-    navigator.clipboard.writeText(checkoutUrl);
-    toast({
-      title: "Copied",
-      description: "Payment link copied to clipboard",
-    });
-  };
-
-  if (iconOnly) {
-    if (status === "confirmed" && proofStatus?.exists && proofStatus.proofTxHash) {
-      return (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            handleShare(e);
-          }}
-          className="flex items-center justify-center hover:text-primary transition-colors"
-          title="On-chain receipt"
-        >
-          <FileCheck className="w-4 h-4 text-[#22C55E]" />
-        </button>
-      );
-    }
-
-    if (status === "confirmed" && proofStatus?.eligible) {
-      return (
-        <RecordReceiptButton payment={payment} iconOnly />
-      );
-    }
-
-    return (
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          handleShare(e);
-        }}
-        className="flex items-center justify-center hover:text-primary transition-colors opacity-40"
-        title="Receipt"
-      >
-        <FileCheck className="w-4 h-4" />
-      </button>
-    );
-  }
-
-  if (status !== "confirmed") {
-    return (
-      <div className="flex items-center gap-2">
-        <button
-          onClick={handleShare}
-          className="flex items-center gap-1 hover:text-primary transition-colors"
-          title="Copy payment link"
-        >
-          <Share2 className="w-3 h-3" />
-          <span className="text-xs text-muted-foreground hover:text-primary">Share</span>
-        </button>
-      </div>
-    );
-  }
-
-  if (proofStatus?.exists && proofStatus.proofTxHash) {
-    return (
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1.5">
-          <img
-            src="/verifiedmerchant.webp"
-            alt="Verified On-chain Receipt"
-            className="w-5 h-5 object-contain"
-            loading="lazy"
-            width={20}
-            height={20}
-          />
-          <span className="text-xs text-green-500">On-chain</span>
-        </div>
-        <button
-          onClick={handleShare}
-          className="flex items-center gap-1 hover:text-primary transition-colors"
-          title="Copy payment link"
-        >
-          <Share2 className="w-3 h-3" />
-          <span className="text-xs text-muted-foreground hover:text-primary">Share</span>
-        </button>
-      </div>
-    );
-  }
-
-  // Show clickable button if eligible to record
-  if (proofStatus?.eligible) {
-    return (
-      <div className="flex items-center gap-2">
-        <RecordReceiptButton payment={payment} />
-        <button
-          onClick={handleShare}
-          className="flex items-center gap-1 hover:text-primary transition-colors"
-          title="Copy payment link"
-        >
-          <Share2 className="w-3 h-3" />
-          <span className="text-xs text-muted-foreground hover:text-primary">Share</span>
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-muted-foreground">Pending</span>
-      <button
-        onClick={handleShare}
-        className="flex items-center gap-1 hover:text-primary transition-colors"
-        title="Copy payment link"
-      >
-        <Share2 className="w-3 h-3" />
-        <span className="text-xs text-muted-foreground hover:text-primary">Share</span>
-      </button>
-    </div>
-  );
-}
 
 // Shared hook for recording receipt
 function useRecordReceipt(payment: Payment) {
@@ -692,81 +292,32 @@ function useRecordReceipt(payment: Payment) {
   };
 }
 
-// Component for recording receipt button in receipt column
-function RecordReceiptButton({ payment, iconOnly = false }: { payment: Payment; iconOnly?: boolean }) {
-  const { handleRecordProof, isLoading } = useRecordReceipt(payment);
-
-  if (iconOnly) {
-    return (
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          handleRecordProof(e);
-        }}
-        disabled={isLoading}
-        className="flex items-center justify-center hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        title="Record on-chain receipt"
-      >
-        {isLoading ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <FileCheck className="w-4 h-4" />
-        )}
-      </button>
-    );
-  }
-
-  return (
-    <button
-      onClick={handleRecordProof}
-      disabled={isLoading}
-      className="flex items-center gap-1 hover:text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-      title="Record on-chain receipt"
-    >
-      {isLoading ? (
-        <>
-          <Loader2 className="w-3 h-3 animate-spin" />
-          <span className="text-xs">Recording...</span>
-        </>
-      ) : (
-        <>
-          <FileCheck className="w-3 h-3" />
-          <span className="text-xs text-muted-foreground hover:text-primary">Record</span>
-        </>
-      )}
-    </button>
-  );
+/** Receipt state for one payment: green when it is on-chain, a record button when it can be. */
+function PaymentProofStatus({ payment, onShare }: { payment: Payment; onShare: () => void }) {
+  const { data: proof } = useQuery<{ exists: boolean; proofTxHash?: string; eligible?: boolean }>({
+    queryKey: [`/api/payments/${payment.id}/proof`],
+    enabled: payment.status === "confirmed",
+    refetchInterval: 30000, // Refetch every 30s
+  });
+  const recorded = payment.status === "confirmed" && proof?.exists && proof.proofTxHash;
+  if (!recorded && payment.status === "confirmed" && proof?.eligible) return <RecordReceiptButton payment={payment}/>;
+  return <Button type="button" variant="ghost" size="icon" onClick={onShare} title={recorded ? "On-chain receipt" : "Receipt"} aria-label={recorded ? "Share on-chain receipt" : "Share receipt"}>
+    <FileCheck className={recorded ? "text-[var(--ok)]" : "opacity-50"}/>
+  </Button>;
 }
 
-// Component for recording receipt in dropdown menu
+function RecordReceiptButton({ payment }: { payment: Payment }) {
+  const { handleRecordProof, isLoading } = useRecordReceipt(payment);
+  return <Button type="button" variant="ghost" size="icon" onClick={handleRecordProof} disabled={isLoading} title="Record on-chain receipt" aria-label="Record on-chain receipt">
+    {isLoading ? <Loader2 className="animate-spin"/> : <FileCheck/>}
+  </Button>;
+}
+
 function RecordReceiptMenuItem({ payment }: { payment: Payment }) {
   const { handleRecordProof, isLoading, proofStatus } = useRecordReceipt(payment);
-
-  // Don't show if already recorded or not eligible
-  if (proofStatus?.exists && proofStatus.proofTxHash) {
-    return null;
-  }
-
-  if (!proofStatus?.eligible) {
-    return null;
-  }
-
-  return (
-    <DropdownMenuItem
-      onClick={handleRecordProof}
-      disabled={isLoading}
-    >
-      {isLoading ? (
-        <>
-          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          Recording...
-        </>
-      ) : (
-        <>
-          <FileCheck className="w-4 h-4 mr-2" />
-          Record On-chain Receipt
-        </>
-      )}
-    </DropdownMenuItem>
-  );
+  // Hidden once recorded, or when this payment cannot be recorded.
+  if ((proofStatus?.exists && proofStatus.proofTxHash) || !proofStatus?.eligible) return null;
+  return <DropdownMenuItem onClick={handleRecordProof} disabled={isLoading}>
+    {isLoading ? <Loader2 className="animate-spin"/> : <FileCheck/>}{isLoading ? "Recording…" : "Record on-chain receipt"}
+  </DropdownMenuItem>;
 }

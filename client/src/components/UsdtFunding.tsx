@@ -1,4 +1,7 @@
 import {useEffect,useRef,useState} from "react";
+import {ArrowLeft,ArrowRight,ArrowUpRight} from "lucide-react";
+import {Track} from "@/components/rail/Track";
+import "@/styles/bridge.css";
 import {usePublicClient,useWriteContract,useSwitchChain} from "wagmi";
 import {formatUnits,keccak256,stringToHex,parseEventLogs,type Address,type Hash} from "viem";
 import {fundingDomain,fundingQuote,gatewayAbi,usdt,approvalAbi} from "@/lib/bridge/usdtFunding";
@@ -99,19 +102,19 @@ export default function UsdtFunding({gateway,payer,id,chainId,amount,before,back
       setError((e instanceof Error?e.message:"Funding unavailable").split("\n")[0].slice(0,240));
     }finally{active.current=false;setStep("")}
   }
-  return <>
-    <button type="button" className="underline justify-self-start" disabled={!!step} onClick={back}>← Back to checkout</button>
-    <p>Ethereum USDT → USDC · Uniswap v3 → Circle CCTP</p>
-    {quote && !pending && <dl className="grid gap-2 text-sm">
-      <dt>USDT quote</dt><dd>{fmt(quote.price)} USDT</dd>
-      <dt>Maximum debit including 0.5% slippage</dt><dd>{fmt(quote.request.maxUsdt)} USDT</dd>
-      <dt>Circle fee limit included</dt><dd>{fmt(quote.request.maxBridgeFee)} USDC</dd>
-      <dt>Minimum delivery</dt><dd>{amount} USDC</dd>
-      <dt>Receiving wallet</dt><dd className="break-all">{quote.recipient}</dd>
+  return <div className="bridge">
+    <button type="button" className="bridge-back" disabled={!!step} onClick={back}><ArrowLeft size={16}/>Back to checkout</button>
+    <p className="bridge-path"><b>Ethereum USDT</b><ArrowRight size={16}/><b>USDC</b><span>Uniswap v3, then Circle CCTP</span></p>
+    {quote && !pending && <dl className="bridge-rows">
+      <div><dt>USDT quote</dt><dd className="num">{fmt(quote.price)} USDT</dd></div>
+      <div><dt>Maximum debit including 0.5% slippage</dt><dd className="num">{fmt(quote.request.maxUsdt)} USDT</dd></div>
+      <div><dt>Circle fee limit included</dt><dd className="num">{fmt(quote.request.maxBridgeFee)} USDC</dd></div>
+      <div><dt>Minimum delivery</dt><dd className="num">{amount} USDC</dd></div>
+      <div data-stack><dt>Receiving wallet</dt><dd className="mono">{quote.recipient}</dd></div>
     </dl>}
-    <p className="text-sm">Keep ETH for gas. Review your wallet address and spending limit. The swap returns unused USDT. CCTP delivery can outlast the order.</p>
-    {pending && <a href={"https://etherscan.io/tx/"+pending.hash} target="_blank" rel="noreferrer">View Ethereum transaction ↗</a>}
-    <button type="button" className="pay-primary" disabled={!!step||!client} onClick={run}>{step || (pending?"Check delivery and return to checkout":quote?"Swap, bridge & pay":"Get USDT quote")}</button>
-    {error && <p role="alert">{error}</p>}
-  </>;
+    <p className="bridge-note">Keep ETH for gas. Review your wallet address and spending limit. The swap returns unused USDT. CCTP delivery can outlast the order.</p>
+    {pending && <a className="text-link" href={"https://etherscan.io/tx/"+pending.hash} target="_blank" rel="noreferrer">View Ethereum transaction <ArrowUpRight size={16}/></a>}
+    <button type="button" className="btn" disabled={!!step||!client} data-busy={!!step} onClick={run}>{step && <Track count={9} run/>}{step || (pending?"Check delivery and return to checkout":quote?"Swap, bridge & pay":"Get USDT quote")}</button>
+    {error && <p role="alert" className="bridge-alert">{error}</p>}
+  </div>;
 }

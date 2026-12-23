@@ -4,7 +4,6 @@
  */
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Info } from "lucide-react";
 
 export function DemoModeBanner() {
   // Check if we're in demo mode by checking the API base URL
@@ -19,16 +18,8 @@ export function DemoModeBanner() {
     return null;
   }
 
-  return (
-    <Alert className="rounded-none border-b border-yellow-500/20 bg-yellow-500/10">
-      <Info className="h-4 w-4 text-yellow-600" />
-      <AlertTitle className="text-sm font-semibold text-yellow-600">
-        Demo Mode – Settlement is Simulated
-      </AlertTitle>
-      <AlertDescription className="text-sm text-yellow-600/90">
-        This is the public demo server. All settlement, CCTP bridging, and payout operations are simulated.
-        No real transactions are executed. For production use, see the private repository.
-      </AlertDescription>
-    </Alert>
-  );
+  return <Alert>
+    <AlertTitle>Demo mode. Settlement is simulated.</AlertTitle>
+    <AlertDescription>This is the public demo server. Settlement, CCTP bridging and payouts are simulated, and no real transactions run.</AlertDescription>
+  </Alert>;
 }

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import { Loader2 } from "lucide-react";
+import { PageLoad } from "@/components/rail/Track";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -24,14 +24,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     }
   }, [isLoading, isAuthenticated, setLocation]);
 
-  // Show loading state
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin" />
-      </div>
-    );
-  }
+  if (isLoading) return <PageLoad label="Opening your workspace"/>;
 
   // Return null while redirecting
   if (!isAuthenticated) {

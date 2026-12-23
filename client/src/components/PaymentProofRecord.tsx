@@ -7,9 +7,8 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Loader2, CheckCircle2, FileCheck, ExternalLink } from "lucide-react";
+import { Pane, Status } from "@/components/desk/parts";
+import { ArrowUpRight } from "lucide-react";
 import { useWallet } from "@/lib/wallet-rainbowkit";
 import { apiRequest } from "@/lib/queryClient";
 import { getExplorerLink } from "@/lib/arc";
@@ -196,94 +195,20 @@ export function PaymentProofRecord({ payment }: PaymentProofRecordProps) {
     }
   };
 
-  if (statusLoading) {
-    return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center justify-center">
-            <Loader2 className="w-6 h-6 animate-spin" />
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  // Not shown while checking, or when this payment cannot be recorded.
+  if (statusLoading) return null;
 
-  if (proofStatus?.exists && proofStatus.proofTxHash) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <img 
-              src="/verifiedmerchant.webp" 
-              alt="Verified On-chain Receipt" 
-              className="w-6 h-6 object-contain"
-              loading="lazy"
-              width={24}
-              height={24}
-            />
-            On-chain Verified Receipt
-          </CardTitle>
-          <CardDescription>Payment proof recorded on-chain</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-green-500" />
-            <span className="font-medium">Receipt Recorded</span>
-          </div>
-          {proofStatus.invoiceHash && (
-            <div className="text-sm">
-              <span className="text-muted-foreground">Invoice Hash: </span>
-              <span className="font-mono">{proofStatus.invoiceHash.slice(0, 10)}...{proofStatus.invoiceHash.slice(-8)}</span>
-            </div>
-          )}
-          {proofStatus.proofTxHash && (
-            <div className="flex items-center gap-2">
-              <a
-                href={getExplorerLink(proofStatus.proofTxHash)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm text-primary hover:underline flex items-center gap-1"
-              >
-                View on Explorer
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    );
-  }
+  if (proofStatus?.exists && proofStatus.proofTxHash) return <Pane title="On-chain receipt" note="A permanent proof of this payment is recorded on-chain." action={<Status value="confirmed" label="Recorded"/>}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      {proofStatus.invoiceHash && <span className="text-[var(--text-2)]">Invoice hash <code>{proofStatus.invoiceHash.slice(0, 10)}…{proofStatus.invoiceHash.slice(-8)}</code></span>}
+      <a className="pane-link" href={getExplorerLink(proofStatus.proofTxHash)} target="_blank" rel="noopener noreferrer">View on explorer<ArrowUpRight/></a>
+    </div>
+  </Pane>;
 
-  if (!proofStatus?.eligible) {
-    return null; // Don't show if not eligible
-  }
+  if (!proofStatus?.eligible) return null;
 
-  return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <FileCheck className="w-4 h-4 text-muted-foreground" />
-            On-chain receipt <span className="text-xs font-normal text-muted-foreground">Optional</span>
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {isConnected ? "Store a permanent proof of this payment on-chain." : "Connect your wallet to store a permanent proof of this payment on-chain."}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleRecordProof}
-          disabled={!isConnected || isRecording || isConfirming || generateHashMutation.isPending}
-        >
-          {isRecording || isConfirming || generateHashMutation.isPending ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              {generateHashMutation.isPending ? "Preparing..." : isRecording ? "Recording..." : "Confirming..."}
-            </>
-          ) : "Record receipt"}
-        </Button>
-      </CardContent>
-    </Card>
-  );
+  const busy = isRecording || isConfirming || generateHashMutation.isPending;
+  return <Pane title="On-chain receipt" note={isConnected ? "Optional. Store a permanent proof of this payment on-chain." : "Optional. Connect your wallet to store a permanent proof of this payment on-chain."} action={
+    <Button variant="outline" onClick={handleRecordProof} disabled={!isConnected || busy}>{generateHashMutation.isPending ? "Preparing…" : isRecording ? "Recording…" : isConfirming ? "Confirming…" : "Record receipt"}</Button>
+  }/>;
 }

@@ -1,0 +1,28 @@
+/* Customer portal */
+.portal { min-height: 100svh; background: #fff; }
+.portal-top { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 20px; padding: 24px max(var(--gutter), calc((100vw - 1080px) / 2)) 36px; color: #fff; background: #03215b url("/brand/scene/signal.webp") 50% 42% / cover; }
+.portal-top img { width: 145px; height: 38px; }
+.portal-top > span { padding: 8px 12px; border: 1px solid #ffffff59; background: #041a3fb8; font-size: .9375rem; }
+.portal-top h1 { grid-column: 1 / -1; margin-top: clamp(64px, 10vw, 132px); font-size: clamp(2.8rem, 6vw, 5rem); font-weight: 400; font-stretch: 84%; letter-spacing: -.045em; line-height: 1; }
+.portal-main { padding: 20px max(var(--gutter), calc((100vw - 1080px) / 2)) 96px; }
+.portal-load { display: grid; justify-items: center; gap: 16px; padding: 96px 0; color: var(--text-2); }
+.portal-set { padding-top: 44px; }
+.portal-set h2 { margin-bottom: 14px; font-size: 1.625rem; font-weight: 440; font-stretch: var(--narrow); letter-spacing: -.03em; }
+.portal-set > p { padding: 22px 0; border-block: 1px solid var(--line); color: var(--text-2); }
+.portal-set ul { border-top: 1px solid var(--ink); }
+.portal-set li { display: grid; grid-template-columns: 1.1fr 1.2fr 1.3fr .8fr 116px; align-items: center; gap: 6px 20px; min-height: 64px; border-bottom: 1px solid var(--line); color: var(--text-2); overflow-wrap: anywhere; }
+.portal-set li b { font-weight: 550; color: var(--ink); }
+.portal-set .lamp { text-transform: capitalize; }
+.portal-cap { text-transform: capitalize; }
+.portal-act { justify-self: end; font-size: .9375rem; }
+.portal-act :is(button, a) { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-weight: 500; color: var(--ink); }
+.portal-act :is(button, a):hover { color: var(--link); }
+@media (max-width: 760px) {
+  .portal-top { padding: 14px var(--gutter) 28px; background-position: 100% 40%; }
+  .portal-set li { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 0; gap: 2px 14px; }
+  .portal-set li > :nth-child(1) { grid-area: 1 / 1; font-size: 1.125rem; }
+  .portal-set li > :nth-child(2) { grid-area: 2 / 1; }
+  .portal-set li > :nth-child(3) { grid-area: 3 / 1; font-size: .9375rem; }
+  .portal-set li > .lamp { grid-area: 1 / 2; justify-self: end; }
+  .portal-act { grid-area: 2 / 2 / 4; }
+}

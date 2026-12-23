@@ -35,16 +35,16 @@ function render(path: string, component: React.ReactElement) {
 // Hash fragments aren't sent with HTTP requests. Provide a complete readable
 // document to browsers without JS, using the same chapters as the client.
 function Documentation() {
-  return <><Docs/><noscript><div className="pay-width static-docs">
+  return <><Docs/><noscript><div className="wrap static-docs">
     <style>{`
       .static-docs { max-width: 740px; padding-block: 32px; overflow-wrap: anywhere; }
-      .static-docs article { border-top: 1px solid var(--pay-line); padding-block: 32px; }
+      .static-docs article { border-top: 1px solid var(--line); padding-block: 32px; }
       .static-docs :is(p,ol,ul,pre,h4) { margin-block: 1em; }
-      .static-docs h2 { font-size: 26px; font-weight: 650; }
-      .static-docs h4 { font-size: 18px; font-weight: 600; }
-      .static-docs pre { overflow-x: auto; padding: 14px; background: var(--pay-paper); }
+      .static-docs h2 { font-size: 26px; font-weight: 480; }
+      .static-docs h4 { font-size: 18px; font-weight: 500; }
+      .static-docs pre { overflow-x: auto; padding: 14px; background: var(--mist); }
       .static-docs :is(ol,ul) { list-style: revert; padding-left: 20px; }
-      .static-docs a { text-decoration: underline; color: var(--pay-wine); }
+      .static-docs a { text-decoration: underline; color: var(--link); }
     `}</style>
     {parseGuides(source).map(guide => <article key={guide.id} id={guide.id}>
       <h2>{guide.title}</h2><Markdown>{guide.body}</Markdown>

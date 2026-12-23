@@ -1,21 +1,16 @@
-import { TokenLogo } from "@/components/TokenLogo";
-import { EmptyState } from "@/components/EmptyState";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
+import { ArrowDownToLine, ArrowUpRight, Plus } from "lucide-react";
+import { TokenLogo } from "@/components/TokenLogo";
+import { Page } from "@/components/desk/Page";
+import { AmountInput } from "@/components/desk/fields";
+import { Amount, Blank, Failed, Pane, RowsWait, Status } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NumberInput } from "@/components/ui/number-input";
-import { Label } from "@/components/ui/label";
-import { DashboardHeader } from "@/components/DashboardHeader";
-import { Plus, ArrowDownToLine, Wallet, CheckCircle, XCircle, Clock, Coins, Loader2 } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
-import { useTestMode } from "@/hooks/useTestMode";
 import { useToast } from "@/hooks/use-toast";
+import { getExplorerLink } from "@/lib/arc";
+import { apiRequest } from "@/lib/queryClient";
 
 interface Payout {
   id: string;
@@ -34,7 +29,6 @@ interface FeeEarnings {
 }
 
 export default function DashboardPayouts() {
-  const { testMode } = useTestMode();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -44,12 +38,12 @@ export default function DashboardPayouts() {
     destinationWallet: "",
   });
 
-  const { data: payouts = [], isLoading, refetch } = useQuery<Payout[]>({
+  const { data: payouts = [], isLoading, isError, refetch } = useQuery<Payout[]>({
     queryKey: ["/api/payouts"],
     enabled: true,
   });
 
-  const { data: feeEarnings, isLoading: isLoadingFees } = useQuery<FeeEarnings>({
+  const { data: feeEarnings } = useQuery<FeeEarnings>({
     queryKey: ["/api/payouts/fee-earnings"],
     enabled: true,
   });
@@ -69,7 +63,8 @@ export default function DashboardPayouts() {
     },
   });
 
-  const handleCreate = () => {
+  const handleCreate = (event: FormEvent) => {
+    event.preventDefault();
     if (!formData.amount || !formData.destinationWallet) {
       toast({ title: "Error", description: "Please fill in all required fields", variant: "destructive" });
       return;
@@ -95,207 +90,46 @@ export default function DashboardPayouts() {
     claimFeesMutation.mutate(currency);
   };
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "completed":
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
-      case "failed":
-        return <XCircle className="w-4 h-4 text-red-500" />;
-      case "processing":
-        return <Clock className="w-4 h-4 text-yellow-500" />;
-      default:
-        return <Clock className="w-4 h-4 text-muted-foreground" />;
-    }
-  };
+  const earned = Object.entries(feeEarnings?.earningsByCurrency ?? {});
 
-  const style = {
-    "--sidebar-width": "var(--sidebar-width-expanded, 260px)",
-    "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)",
-  };
+  return <Page title="Payouts" actions={<Button onClick={() => setCreateOpen(true)}><Plus/>Withdraw funds</Button>}>
+    {earned.length > 0 && <Pane title="Fees you earned" note="From payment links with your own fee. Claiming adds them to your treasury balance." flush>
+      <div className="rows">{earned.map(([currency, data]) => {
+        const total = parseFloat(data.total);
+        return <div key={currency} className="row">
+          <div className="flex items-center gap-3"><TokenLogo currency={currency} size={28}/><div><b className="text-[1.375rem] !font-normal tracking-[-.02em]"><Amount value={total} currency={currency} logo={false}/></b><p>Ready to claim</p></div></div>
+          <Button variant="outline" onClick={() => handleClaimFees(currency)} disabled={claimFeesMutation.isPending || total === 0}>{claimFeesMutation.isPending ? "Claiming…" : "Claim to wallet"}</Button>
+        </div>;
+      })}</div>
+    </Pane>}
 
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader
-            title="Payouts"
-            rightContent={
-              <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogTrigger asChild>
-                  <Button size="sm" className="h-7 text-xs">
-                    <Plus className="w-3 h-3 mr-1.5" />
-                    Withdraw Funds
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Withdraw Funds</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-4">
-                    <div>
-                      <Label>Amount *</Label>
-                      <NumberInput
-                        step={0.01}
-                        value={formData.amount}
-                        onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                        placeholder="100.00"
-                      />
-                    </div>
-                    <div>
-                      <Label>Currency</Label>
-                      <Input value={formData.currency} disabled />
-                    </div>
-                    <div>
-                      <Label>Destination Wallet *</Label>
-                      <Input
-                        value={formData.destinationWallet}
-                        onChange={(e) => setFormData({ ...formData, destinationWallet: e.target.value })}
-                        placeholder="0x..."
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Funds will be sent to this wallet address
-                      </p>
-                    </div>
-                    <Button onClick={handleCreate} disabled={createMutation.isPending} className="w-full">
-                      {createMutation.isPending ? "Creating..." : "Create Payout"}
-                    </Button>
-                    <p className="text-xs text-muted-foreground text-center">
-                      Note: You'll need to complete the transaction from your wallet
-                    </p>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            }
-          />
+    <Pane title={payouts.length ? "Withdrawals" : undefined} flush>
+      {isLoading ? <RowsWait/>
+        : isError ? <Failed retry={() => void refetch()}>Payouts could not load.</Failed>
+        : !payouts.length ? <Blank icon={ArrowDownToLine} title="No payouts yet" action={{ label: "Withdraw funds", onClick: () => setCreateOpen(true) }} second={{ label: "See balances", href: "/dashboard/treasury" }}>Customer payments already land in your receiving address. Use payouts only to move a balance to another wallet you own.</Blank>
+        : <div className="rows">{[...payouts].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).map(payout => <div key={payout.id} className="row">
+          <div><b><Amount value={payout.amount} currency={payout.currency} digits={6}/></b><p>To <code>{payout.destinationWallet.slice(0, 10)}…{payout.destinationWallet.slice(-8)}</code></p></div>
+          <Status value={payout.status}/>
+          <small className="min-w-24 text-right">{new Date(payout.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
+          {payout.txHash && <a className="pane-link" href={getExplorerLink(payout.txHash)} target="_blank" rel="noopener noreferrer">Transaction<ArrowUpRight/></a>}
+          {payout.failureReason && <p className="wrong w-full">{payout.failureReason}</p>}
+        </div>)}</div>}
+    </Pane>
 
-          <main className="flex-1 overflow-auto p-4 lg:p-6">
-            <div className="max-w-7xl mx-auto space-y-6">
-              {/* Fee Earnings Section */}
-              {feeEarnings && Object.keys(feeEarnings.earningsByCurrency).length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Coins className="w-5 h-5" />
-                      Fee Earnings
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {Object.entries(feeEarnings.earningsByCurrency).map(([currency, data]) => {
-                        const totalAmount = parseFloat(data.total);
-                        return (
-                          <div key={currency} className="flex items-center justify-between p-4 border rounded-lg">
-                            <div>
-                              <p className="font-medium"><TokenLogo currency={currency}/> {currency} Fees</p>
-                              <p className="text-sm text-muted-foreground">
-                                {data.entries.length} payment{data.entries.length !== 1 ? 's' : ''}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-4">
-                              <div className="text-right">
-                                <p className="text-lg font-bold">
-                                  {totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })} {currency}
-                                </p>
-                                <p className="text-xs text-muted-foreground">Available to claim</p>
-                              </div>
-                              <Button
-                                onClick={() => handleClaimFees(currency)}
-                                disabled={claimFeesMutation.isPending || totalAmount === 0}
-                                size="sm"
-                              >
-                                {claimFeesMutation.isPending ? (
-                                  <>
-                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                    Claiming...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Wallet className="w-4 h-4 mr-2" />
-                                    Claim to Wallet
-                                  </>
-                                )}
-                              </Button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-4">
-                      Fees earned from payment links. Claim to add them to your treasury balance.
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Payouts Section */}
-              {isLoading ? (
-                <div className="text-center py-12 text-muted-foreground">Loading payouts...</div>
-              ) : payouts.length === 0 ? (
-                <Card>
-                  <EmptyState
-                    icon={ArrowDownToLine}
-                    title="No payouts yet"
-                    description="Customer payments already land in your receiving address. Use payouts only to move a balance to another wallet you own."
-                    action={{ label: "Withdraw funds", onClick: () => setCreateOpen(true) }}
-                    secondary={{ label: "See balances", href: "/dashboard/treasury" }}
-                  />
-                </Card>
-              ) : (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Payouts</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid gap-4">
-                      {payouts.map((payout) => (
-                    <Card key={payout.id}>
-                      <CardHeader>
-                        <div className="flex items-center justify-between">
-                          <CardTitle className="text-base flex items-center gap-2">
-                            {getStatusIcon(payout.status)}
-                            <TokenLogo currency={payout.currency}/> {payout.amount} {payout.currency}
-                          </CardTitle>
-                          <Badge variant={payout.status === "completed" ? "default" : "secondary"}>
-                            {payout.status}
-                          </Badge>
-                        </div>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <p className="text-muted-foreground">Destination</p>
-                            <p className="font-mono text-xs">{payout.destinationWallet}</p>
-                          </div>
-                          <div>
-                            <p className="text-muted-foreground">Created</p>
-                            <p className="font-medium">{new Date(payout.createdAt).toLocaleString()}</p>
-                          </div>
-                          {payout.txHash && (
-                            <div className="md:col-span-2">
-                              <p className="text-muted-foreground">Transaction Hash</p>
-                              <p className="font-mono text-xs break-all">{payout.txHash}</p>
-                            </div>
-                          )}
-                          {payout.failureReason && (
-                            <div className="md:col-span-2">
-                              <p className="text-muted-foreground">Failure Reason</p>
-                              <p className="text-sm text-red-500">{payout.failureReason}</p>
-                            </div>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
-  );
+    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Withdraw funds</DialogTitle><DialogDescription>You finish the transfer from your own wallet.</DialogDescription></DialogHeader>
+        <form className="form" onSubmit={handleCreate}>
+          <label className="grid gap-2 text-[.9375rem] font-medium">Amount
+            <AmountInput currency={formData.currency} value={formData.amount} onChange={event => setFormData({ ...formData, amount: event.target.value })}/></label>
+          <label className="grid gap-2 text-[.9375rem] font-medium">Send to this wallet
+            <Input className="font-mono" value={formData.destinationWallet} onChange={event => setFormData({ ...formData, destinationWallet: event.target.value })} placeholder="0x…" autoComplete="off"/></label>
+          <div className="dlg-foot">
+            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? "Creating…" : "Create payout"}</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  </Page>;
 }
-

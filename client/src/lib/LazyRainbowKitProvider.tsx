@@ -11,6 +11,8 @@ import { arcNetworks } from "@shared/arcNetwork";
  */
 
 import { useState, useEffect, type ReactNode } from "react";
+import { useLocation } from "wouter";
+import { night } from "@/lib/night";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./queryClient";
 import { WalletProviderContextProvider } from "./WalletProviderContext";
@@ -35,7 +37,7 @@ export function LazyRainbowKitProvider({ children }: LazyRainbowKitProviderProps
         // All wallet libs imported ONLY inside this async function
         const [
           { WagmiProvider, http },
-          { RainbowKitProvider, getDefaultConfig, lightTheme },
+          { RainbowKitProvider, getDefaultConfig, lightTheme, darkTheme },
           { mainnet, sepolia, base, baseSepolia },
         ] = await Promise.all([
           import("wagmi"),
@@ -137,15 +139,23 @@ export function LazyRainbowKitProvider({ children }: LazyRainbowKitProviderProps
         }
 
         // Create the provider component
-        const Providers = ({ children: providerChildren }: { children: ReactNode }) => (
+        const look = { borderRadius: 'none', fontStack: 'system', overlayBlur: 'none' } as const;
+        const fonts = { body: '"Railor Sans", "Helvetica Neue", Arial, sans-serif' };
+        const day = { ...lightTheme({ ...look, accentColor: '#0a0d14', accentColorForeground: '#ffffff' }), fonts };
+        const dark = { ...darkTheme({ ...look, accentColor: '#f3f6f9', accentColorForeground: '#0a0d14' }), fonts };
+        Object.assign(dark.colors, { modalBackground: '#10151d', modalBorder: '#2a3340', profileForeground: '#10151d' });
+        const Providers = ({ children: providerChildren }: { children: ReactNode }) => {
+          const [path] = useLocation();
+          return (
           <WagmiProvider config={wagmiConfig}>
             <QueryClientProvider client={queryClient}>
-              <RainbowKitProvider theme={lightTheme({ accentColor: '#5a0124', accentColorForeground: '#ffffff', borderRadius: 'medium', fontStack: 'system' })}>
+              <RainbowKitProvider theme={night(path) ? dark : day}>
                 {providerChildren}
               </RainbowKitProvider>
             </QueryClientProvider>
           </WagmiProvider>
-        );
+          );
+        };
 
         setWalletProviders(() => Providers);
         setIsLoading(false);

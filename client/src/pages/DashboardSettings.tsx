@@ -1,61 +1,46 @@
-import { CheckoutBrandEditor } from "@/components/CheckoutBrandEditor";
-import { DashboardHeader } from "@/components/DashboardHeader";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { GasPriceDisplay } from "@/components/GasPriceDisplay";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Loader2, Copy, Check, AlertCircle, Fuel, Trash2, Plus, Star, Info, Upload, X } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { useState, useEffect, useRef } from "react";
-import { Link } from "wouter";
-import { AtSign, ShieldCheck, Wallet, ArrowUpRight, Code2 } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
-import { ReceivingWallet } from "@/components/ReceivingWallet";
-import "./merchant-workspace.css";
-
-const sections = [
-  { title: "Security", tabs: [["general","General"], ["wallets","Receiving wallets"]] },
-  { title: "Business settings", tabs: [["business","Profile"], ["verification","Verification"]] },
-  { title: "Payment settings", tabs: [["checkout-brand","Checkout design"], ["gas","Gas sponsorship"]] },
-] as const;
-import { apiRequest } from "@/lib/queryClient";
-import type { Merchant } from "@shared/schema";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  FormDescription,
-} from "@/components/ui/form";
+import { Link } from "wouter";
+import { ArrowUpRight, Fuel, ImagePlus, Palette, Plus, ShieldCheck, Store, Trash2, UserRound, Wallet } from "lucide-react";
+import type { Merchant, MerchantProfile } from "@shared/schema";
+import { CheckoutBrandEditor } from "@/components/CheckoutBrandEditor";
+import { ReceivingWallet } from "@/components/ReceivingWallet";
+import { Page } from "@/components/desk/Page";
+import { CopyButton, CopyLine, Failed, Pane, RowsWait, Status } from "@/components/desk/parts";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import type { MerchantProfile } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+
+const tabs = [
+  { id: "general", label: "Account", icon: UserRound },
+  { id: "business", label: "Business", icon: Store },
+  { id: "wallets", label: "Receiving wallets", icon: Wallet },
+  { id: "verification", label: "Verification", icon: ShieldCheck },
+  { id: "checkout-brand", label: "Checkout design", icon: Palette },
+  { id: "gas", label: "Gas fees", icon: Fuel },
+] as const;
 
 function VerificationStatus() {
   const { data, isLoading } = useQuery<{ verified: boolean }>({ queryKey: ["/api/merchant/verification"] });
-  if (isLoading) return <p className="text-sm text-muted-foreground">Checking verification…</p>;
-  return data?.verified
-    ? <div className="pay-rows"><div><i><ShieldCheck/></i><div>Verified merchant<small>You can take live payments. Customers see a verified mark on your checkout.</small></div></div></div>
-    : <div className="pay-rows"><div><i><ShieldCheck/></i><div>Not verified yet<small>Finish business activation to take live payments. It takes about two minutes and needs no on-chain transaction.</small></div><Link href="/activate">Activate</Link></div></div>;
+  if (isLoading) return <Pane flush><RowsWait rows={3}/></Pane>;
+  return <section className="proof pane" data-on={!!data?.verified}>
+    <div className="proof-art"><img src="/brand/scene/signal-off.webp" alt=""/>{data?.verified && <img src="/brand/scene/signal.webp" alt=""/>}</div>
+    <div>
+      <Status value={data?.verified ? "verified" : "pending"} label={data?.verified ? "Verified" : "Not verified yet"} tone={data?.verified ? "ok" : "wait"}/>
+      <h2>{data?.verified ? "You can take live payments." : "Finish activation to take live payments."}</h2>
+      <p>{data?.verified ? "Customers see a verified mark on your checkout." : "It takes about two minutes and needs no on-chain transaction."}</p>
+      {!data?.verified && <Button asChild><Link href="/activate">Continue activation<ArrowUpRight/></Link></Button>}
+    </div>
+  </section>;
 }
 
 interface WalletAddress {
@@ -72,7 +57,6 @@ const merchantProfileSchema = z.object({
 type MerchantProfileFormData = z.infer<typeof merchantProfileSchema>;
 
 export default function DashboardSettings() {
-  const [copied, setCopied] = useState<string | null>(null);
   const [changeRequestOpen, setChangeRequestOpen] = useState(false);
   const [requestedName, setRequestedName] = useState("");
   const [reason, setReason] = useState("");
@@ -80,12 +64,12 @@ export default function DashboardSettings() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [hash, setHash] = useState(() => window.location.hash.slice(1));
-  const section = sections.find(group => group.tabs.some(([id]) => id === hash)) ?? sections[0];
-  const tab = section.tabs.find(([id]) => id === hash)?.[0] ?? section.tabs[0][0];
+  const tab = tabs.find(item => item.id === hash)?.id ?? "general";
   const [visitedBrand, setVisitedBrand] = useState(false);
   useEffect(() => {
     if (tab === "checkout-brand") setVisitedBrand(true);
   }, [tab]);
+  useEffect(() => { document.querySelector(".settings > nav [aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [tab]);
   const email = user?.email && !user.email.endsWith("@wallet.local") ? user.email : null;
   useEffect(() => {
     const sync = () => setHash(window.location.hash.slice(1));
@@ -117,7 +101,6 @@ export default function DashboardSettings() {
   });
 
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Update form when profile loads
@@ -355,456 +338,103 @@ export default function DashboardSettings() {
     addWalletMutation.mutate(walletAddress);
   };
 
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(id);
-    setTimeout(() => setCopied(null), 2000);
+  const uploading = uploadLogoMutation.isPending;
+  const closeRequest = () => { setChangeRequestOpen(false); setRequestedName(""); setReason(""); };
+  const requestName = () => {
+    if (!requestedName.trim() || requestedName.trim() === profile?.businessName) {
+      toast({ title: "Invalid name", description: "Please enter a different business name", variant: "destructive" });
+      return;
+    }
+    requestNameChangeMutation.mutate({ requestedName: requestedName.trim(), reason: reason.trim() || undefined }, { onSuccess: closeRequest });
   };
 
-  if (isLoading) {
-    return (
-      <SidebarProvider>
-        <div className="flex h-screen w-full items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin" />
-        </div>
-      </SidebarProvider>
-    );
-  }
+  return <Page title="Settings">
+    <div className="settings">
+      <nav aria-label="Settings">
+        {tabs.map(({ id, label, icon: Icon }) => <a key={id} href={"#" + id} aria-current={tab === id ? "page" : undefined}><Icon/>{label}</a>)}
+      </nav>
+      <div className="settings-in">
+        {isLoading ? <Pane flush><RowsWait/></Pane> : isError ? <Pane flush><Failed retry={() => void refetch()}>Settings could not load.</Failed></Pane> : <>
+          {tab === "general" && <Pane title="Account" flush><div className="rows">
+            <div className="row"><div><b>Sign-in</b><p>{email ? email.replace(/^(.).*@/, "$1•••@") : "Wallet sign-in"}</p></div></div>
+            <div className="row"><div><b>Receiving wallet</b><p>{merchant?.walletAddress ? <code>{merchant.walletAddress.slice(0, 8)}…{merchant.walletAddress.slice(-6)}</code> : "No wallet linked"}</p></div><a className="pane-link" href="#wallets">{merchant?.walletAddress ? "Manage" : "Set up"}</a></div>
+            <div className="row"><div><b>Verification</b><p>Whether you can take live payments</p></div><a className="pane-link" href="#verification">View</a></div>
+            <div className="row"><div><b>API access</b><p>Keys for your server and website</p></div><Link className="pane-link" href="/developers/api-keys">Manage</Link></div>
+          </div></Pane>}
 
-  return (
-    <SidebarProvider style={{ 
-      "--sidebar-width": "var(--sidebar-width-expanded, 260px)", 
-      "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)" 
-    } as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader title="Settings" subtitle="Manage your merchant account settings" showSearch={false} />
+          {!merchant?.walletAddress && ["wallets", "business", "gas"].includes(tab) && <ReceivingWallet/>}
 
-          <main className="pay-settings">
-            <div className="pay-layout">
-              <nav aria-label="Settings categories">
-                {sections.map(group => <a key={group.title} href={"#" + group.tabs[0][0]} aria-current={section === group ? "page" : undefined}>{group.title}</a>)}
-                <Link href="/developers/api-keys">API access <ArrowUpRight size={16}/></Link>
-              </nav>
-              <div className="pay-content">
-                <h2>{section.title}</h2>
-                <nav aria-label={section.title}>
-                  {section.tabs.map(([id,label]) => <a key={id} href={"#" + id} aria-current={tab === id ? "page" : undefined}>{label}</a>)}
-                </nav>
-                {isError ? <p role="alert">Could not load settings. <button onClick={() => void refetch()}>Retry</button></p> :
-                <div className="pay-pane">
-                  {tab === "general" && <div className="pay-rows">
-                    <div><i><AtSign/></i><div>Sign-in email<small>{email ? email.replace(/^(.).*@/, "$1•••@") : "Wallet sign-in"}</small></div></div>
-                    <div><i><Wallet/></i><div>Receiving wallet<small>{merchant?.walletAddress ? merchant.walletAddress.slice(0,8)+"…"+merchant.walletAddress.slice(-6) : "No wallet linked"}</small></div><a href="#wallets">{merchant?.walletAddress ? "Manage" : "Connect"}</a></div>
-                    <div><i><ShieldCheck/></i><div>Merchant verification<small>Check whether you can take live payments</small></div><a href="#verification">View</a></div>
-                    <div><i><Code2/></i><div>API access<small>Manage keys and permissions</small></div><Link href="/developers/api-keys">Manage</Link></div>
-                  </div>}
-                  {!merchant?.walletAddress && ["wallets","business","gas"].includes(tab) && <ReceivingWallet/>}
-                  {merchant?.walletAddress && tab === "business" && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Merchant Profile</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {!profile && !profileLoading && (
-                    <p className="text-sm text-muted-foreground mb-4">
-                      Set up your merchant profile to start accepting payments
-                    </p>
-                  )}
-                  <Form {...form}>
-                    <form
-                      onSubmit={form.handleSubmit((data) => saveProfileMutation.mutate(data))}
-                      className="space-y-4"
-                    >
-                      <FormField
-                        control={form.control}
-                        name="businessName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Business / Shop Name</FormLabel>
-                            <FormControl>
-                              {profile?.businessName ? (
-                                <div className="space-y-2">
-                                  <Input 
-                                    value={profile.businessName} 
-                                    readOnly 
-                                    className="bg-muted"
-                                  />
-                                  <Dialog open={changeRequestOpen} onOpenChange={setChangeRequestOpen}>
-                                    <DialogTrigger asChild>
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                      >
-                                        Request Change
-                                      </Button>
-                                    </DialogTrigger>
-                                    <DialogContent>
-                                      <DialogHeader>
-                                        <DialogTitle>Request Business Name Change</DialogTitle>
-                                        <DialogDescription>
-                                          Your request will be reviewed by an administrator. You'll be notified once it's processed.
-                                        </DialogDescription>
-                                      </DialogHeader>
-                                      <div className="space-y-4">
-                                        <div>
-                                          <Label>Current Name</Label>
-                                          <Input value={profile.businessName} readOnly className="bg-muted mt-1" />
-                                        </div>
-                                        <div>
-                                          <Label>New Business Name</Label>
-                                          <Input
-                                            value={requestedName}
-                                            onChange={(e) => setRequestedName(e.target.value)}
-                                            placeholder="Enter new business name"
-                                            className="mt-1"
-                                          />
-                                        </div>
-                                        <div>
-                                          <Label>Reason for Change (Optional)</Label>
-                                          <Textarea
-                                            value={reason}
-                                            onChange={(e) => setReason(e.target.value)}
-                                            placeholder="Explain why you need to change the business name..."
-                                            className="mt-1"
-                                            rows={3}
-                                          />
-                                        </div>
-                                        <div className="flex justify-end gap-2">
-                                          <Button
-                                            variant="outline"
-                                            onClick={() => {
-                                              setChangeRequestOpen(false);
-                                              setRequestedName("");
-                                              setReason("");
-                                            }}
-                                          >
-                                            Cancel
-                                          </Button>
-                                          <Button
-                                            onClick={() => {
-                                              if (!requestedName.trim() || requestedName.trim() === profile.businessName) {
-                                                toast({
-                                                  title: "Invalid name",
-                                                  description: "Please enter a different business name",
-                                                  variant: "destructive",
-                                                });
-                                                return;
-                                              }
-                                              requestNameChangeMutation.mutate(
-                                                {
-                                                  requestedName: requestedName.trim(),
-                                                  reason: reason.trim() || undefined,
-                                                },
-                                                {
-                                                  onSuccess: () => {
-                                                    setChangeRequestOpen(false);
-                                                    setRequestedName("");
-                                                    setReason("");
-                                                  },
-                                                }
-                                              );
-                                            }}
-                                            disabled={requestNameChangeMutation.isPending}
-                                          >
-                                            {requestNameChangeMutation.isPending ? (
-                                              <>
-                                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                                Submitting...
-                                              </>
-                                            ) : (
-                                              "Submit Request"
-                                            )}
-                                          </Button>
-                                        </div>
-                                      </div>
-                                    </DialogContent>
-                                  </Dialog>
-                                  <p className="text-xs text-muted-foreground">
-                                    Business name cannot be changed directly. Click "Request Change" to submit a change request.
-                                  </p>
-                                </div>
-                              ) : (
-                                <Input {...field} placeholder="Enter your business name" />
-                              )}
-                            </FormControl>
-                            <FormDescription>
-                              This name appears on invoices and payment pages
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <div className="space-y-2">
-                        <Label>Profile Picture</Label>
-                        <p className="text-xs text-muted-foreground">
-                          This picture appears in your sidebar profile and on checkout pages
-                        </p>
-                        <div className="flex items-center gap-4">
-                          <div className="relative">
-                            <div
-                              className="w-24 h-24 rounded-full bg-muted border-2 border-border flex items-center justify-center overflow-hidden cursor-pointer hover:opacity-80 transition-opacity group"
-                              onClick={() => fileInputRef.current?.click()}
-                            >
-                              {logoPreview ? (
-                                <img
-                                  src={logoPreview}
-                                  alt="Profile"
-                                  className="w-full h-full object-cover"
-                                  onError={() => setLogoPreview(null)}
-                                />
-                              ) : (
-                                <img
-                                  src="/user.svg"
-                                  alt="Profile placeholder"
-                                  className="w-full h-full object-cover opacity-60"
-                                />
-                              )}
-                              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-                                <Upload className="w-6 h-6 text-white" />
-                              </div>
-                            </div>
-                            {logoPreview && (
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="icon"
-                                className="absolute -top-2 -right-2 w-6 h-6 rounded-full"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  removeLogoMutation.mutate();
-                                }}
-                                disabled={removeLogoMutation.isPending}
-                              >
-                                {removeLogoMutation.isPending ? (
-                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                  <X className="w-3 h-3" />
-                                )}
-                              </Button>
-                            )}
-                          </div>
-                          <div className="flex-1">
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) {
-                                  setIsUploading(true);
-                                  uploadLogoMutation.mutate(file, {
-                                    onSettled: () => {
-                                      setIsUploading(false);
-                                      if (fileInputRef.current) {
-                                        fileInputRef.current.value = "";
-                                      }
-                                    },
-                                  });
-                                }
-                              }}
-                            />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => fileInputRef.current?.click()}
-                              disabled={isUploading || uploadLogoMutation.isPending}
-                            >
-                              {isUploading || uploadLogoMutation.isPending ? (
-                                <>
-                                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                  Uploading...
-                                </>
-                              ) : (
-                                <>
-                                  <Upload className="w-4 h-4 mr-2" />
-                                  {logoPreview ? "Change Picture" : "Upload Picture"}
-                                </>
-                              )}
-                            </Button>
-                            <p className="text-xs text-muted-foreground mt-2">
-                              Click to upload a profile picture. PNG, JPG, SVG, or WebP (max 5MB)
-                            </p>
-                          </div>
+          {merchant?.walletAddress && tab === "business" && <Pane title="Business" note={!profile && !profileLoading ? "Add your name to start accepting payments." : "Customers see this on invoices and payment pages."}>
+            <Form {...form}><form onSubmit={form.handleSubmit(data => saveProfileMutation.mutate(data))} className="form">
+              <div className="logo-pick">
+                <input ref={fileInputRef} id="logo-file" type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={event => {
+                  const file = event.target.files?.[0];
+                  if (file) uploadLogoMutation.mutate(file, { onSettled: () => { if (fileInputRef.current) fileInputRef.current.value = ""; } });
+                }}/>
+                <label htmlFor="logo-file" data-busy={uploading}>{logoPreview ? <img src={logoPreview} alt="Your logo" onError={() => setLogoPreview(null)}/> : <ImagePlus/>}<span className="sr-only">{logoPreview ? "Change logo" : "Upload logo"}</span></label>
+                <div><b>Logo</b><p className="hint">PNG, JPG, SVG or WebP, up to 5 MB</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={uploading}>{uploading ? "Uploading…" : logoPreview ? "Change" : "Upload"}</Button>
+                    {logoPreview && <Button type="button" size="sm" variant="ghost" onClick={() => removeLogoMutation.mutate()} disabled={removeLogoMutation.isPending}>{removeLogoMutation.isPending ? "Removing…" : "Remove"}</Button>}
+                  </div>
+                </div>
+              </div>
+              <FormField control={form.control} name="businessName" render={({ field }) => <FormItem>
+                <FormLabel>Business or shop name</FormLabel>
+                {profile?.businessName ? <div className="name-lock">
+                  <Input value={profile.businessName} readOnly aria-label="Business or shop name"/>
+                  <Dialog open={changeRequestOpen} onOpenChange={open => open ? setChangeRequestOpen(true) : closeRequest()}>
+                    <DialogTrigger asChild><Button type="button" variant="outline">Request change</Button></DialogTrigger>
+                    <DialogContent className="sm:max-w-md">
+                      <DialogHeader><DialogTitle>Change your business name</DialogTitle><DialogDescription>We review each request and tell you when it is done.</DialogDescription></DialogHeader>
+                      <div className="form">
+                        <label className="grid gap-2 text-[.9375rem] font-medium">Now<Input value={profile.businessName} readOnly/></label>
+                        <label className="grid gap-2 text-[.9375rem] font-medium">New name<Input value={requestedName} onChange={event => setRequestedName(event.target.value)} placeholder="Your new business name"/></label>
+                        <label className="grid gap-2 text-[.9375rem] font-medium">Reason (optional)<Textarea value={reason} onChange={event => setReason(event.target.value)} rows={3}/></label>
+                        <div className="dlg-foot">
+                          <Button type="button" variant="outline" onClick={closeRequest}>Cancel</Button>
+                          <Button type="button" onClick={requestName} disabled={requestNameChangeMutation.isPending}>{requestNameChangeMutation.isPending ? "Sending…" : "Send request"}</Button>
                         </div>
                       </div>
-                      <Button
-                        type="submit"
-                        disabled={saveProfileMutation.isPending}
-                      >
-                        {saveProfileMutation.isPending ? (
-                          <>
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            Saving...
-                          </>
-                        ) : (
-                          "Save Profile"
-                        )}
-                      </Button>
-                    </form>
-                  </Form>
-                </CardContent>
-              </Card>
+                    </DialogContent>
+                  </Dialog>
+                </div> : <FormControl><Input {...field} placeholder="Your business name"/></FormControl>}
+                {profile?.businessName && <FormDescription>We check name changes by hand.</FormDescription>}
+                <FormMessage/>
+              </FormItem>}/>
+              <div><Button type="submit" disabled={saveProfileMutation.isPending}>{saveProfileMutation.isPending ? "Saving…" : "Save"}</Button></div>
+            </form></Form>
+          </Pane>}
 
+          {(visitedBrand || tab === "checkout-brand") && <div className="contents" style={tab === "checkout-brand" ? undefined : { display: "none" }}><CheckoutBrandEditor name={profile?.businessName} logo={profile?.logoUrl}/></div>}
 
-              )}
-              {(visitedBrand || tab === "checkout-brand") && <div className="contents" style={tab === "checkout-brand" ? undefined : {display:"none"}}><CheckoutBrandEditor name={profile?.businessName} logo={profile?.logoUrl} /></div>}
-              {merchant?.walletAddress && tab === "wallets" && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Wallet Configuration</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <Label>Merchant Wallet Address</Label>
-                    <Input
-                      value={merchant?.walletAddress || ""}
-                      placeholder="0x..."
-                      className="font-mono text-sm mt-1"
-                      readOnly
-                    />
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Your primary wallet address for receiving payments
-                    </p>
-                  </div>
+          {merchant?.walletAddress && tab === "wallets" && <>
+            <Pane title="Main wallet" note="Payments arrive here, and you can sign in with it."><CopyLine text={merchant.walletAddress} label="Copy address"/></Pane>
+            <Pane title="Payment wallets" note="Up to two addresses. Only the main one can sign in." flush>
+              {walletAddresses.length > 0 && <div className="rows">{walletAddresses.map(wallet => {
+                const isPrimary = merchant.walletAddress?.toLowerCase() === wallet.paymentWalletAddress.toLowerCase();
+                return <div key={wallet.id} className="row">
+                  <div><code className="text-[var(--text)]">{wallet.paymentWalletAddress}</code></div>
+                  {isPrimary ? <Status value="primary" label="Main" tone="ok"/> : <Button variant="outline" size="sm" onClick={() => setPrimaryWalletMutation.mutate(wallet.id)} disabled={setPrimaryWalletMutation.isPending}>Make main</Button>}
+                  <CopyButton text={wallet.paymentWalletAddress} label="Copy address" size="icon" variant="ghost"/>
+                  {!isPrimary && <button type="button" className="desk-icon" aria-label="Remove this wallet" onClick={() => deleteWalletMutation.mutate(wallet.id)} disabled={deleteWalletMutation.isPending}><Trash2/></button>}
+                </div>;
+              })}</div>}
+              {walletAddresses.length < 2 ? <form className="add-line" onSubmit={event => { event.preventDefault(); handleAddWallet(); }}>
+                <Input className="font-mono" aria-label="New wallet address" placeholder="0x…" autoComplete="off" value={walletAddress} onChange={event => setWalletAddress(event.target.value)}/>
+                <Button type="submit" variant="outline" disabled={addWalletMutation.isPending || !walletAddress}><Plus/>{addWalletMutation.isPending ? "Adding…" : "Add wallet"}</Button>
+              </form> : <p className="hint px-5 py-4">You have added the most wallets allowed. Remove one to add another.</p>}
+            </Pane>
+          </>}
 
-                  <div className="border-t pt-4">
-                    <Label className="mb-2 block">Payment Wallet Addresses</Label>
-                    <p className="text-sm text-muted-foreground mb-4">
-                      Add up to 2 wallet addresses where you want to receive payments. Only the primary wallet can be used for login.
-                    </p>
-                    
-                    {walletAddresses.length > 0 && (
-                      <div className="space-y-2 mb-4">
-                        {walletAddresses.map((wallet) => {
-                          const isPrimary = merchant?.walletAddress?.toLowerCase() === wallet.paymentWalletAddress.toLowerCase();
-                          return (
-                            <div
-                              key={wallet.id}
-                              className={`flex items-center justify-between p-3 border rounded-lg ${
-                                isPrimary ? "border-primary bg-primary/5" : ""
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 flex-1">
-                                {isPrimary && (
-                                  <Star className="w-4 h-4 text-primary fill-primary" />
-                                )}
-                                <span className="font-mono text-sm">{wallet.paymentWalletAddress}</span>
-                                {isPrimary && (
-                                  <Badge variant="secondary" className="text-xs">Primary</Badge>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {!isPrimary && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setPrimaryWalletMutation.mutate(wallet.id)}
-                                    disabled={setPrimaryWalletMutation.isPending}
-                                    title="Set as primary payment wallet"
-                                  >
-                                    <Star className="w-4 h-4" />
-                                  </Button>
-                                )}
-                                {!isPrimary && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => deleteWalletMutation.mutate(wallet.id)}
-                                    disabled={deleteWalletMutation.isPending}
-                                  >
-                                    <Trash2 className="w-4 h-4 text-destructive" />
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+          {merchant?.walletAddress && tab === "gas" && <Pane title="Gas fees">
+            <label className="switch-line"><span><b>Pay gas for my customers</b><small>Uses EIP-7702 where the network and wallet support it. Otherwise the customer still pays gas.</small></span>
+              <Switch checked={profile?.defaultGasSponsorship ?? false} onCheckedChange={checked => updateGasSponsorshipMutation.mutate(checked)} disabled={updateGasSponsorshipMutation.isPending}/></label>
+          </Pane>}
 
-                    {walletAddresses.length < 2 && (
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder="0x..."
-                          value={walletAddress}
-                          onChange={(e) => setWalletAddress(e.target.value)}
-                          className="font-mono"
-                        />
-                        <Button
-                          onClick={handleAddWallet}
-                          disabled={addWalletMutation.isPending || !walletAddress}
-                        >
-                          {addWalletMutation.isPending ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <>
-                              <Plus className="w-4 h-4 mr-2" />
-                              Add
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    )}
-
-                    {walletAddresses.length >= 2 && (
-                      <Alert>
-                        <Info className="w-4 h-4" />
-                        <AlertDescription>
-                          Maximum of 2 wallet addresses reached. Only the primary wallet can be used for login.
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              )}
-              {merchant?.walletAddress && tab === "gas" && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Fuel className="w-5 h-5" />
-                    Gas Sponsorship
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label>Enable gas sponsorship by default</Label>
-                      <p className="text-sm text-muted-foreground">
-                        When enabled, gas fees will be sponsored via EIP-7702 where supported
-                      </p>
-                    </div>
-                    <Switch
-                      checked={profile?.defaultGasSponsorship ?? false}
-                      onCheckedChange={(checked) => {
-                        updateGasSponsorshipMutation.mutate(checked);
-                      }}
-                      disabled={updateGasSponsorshipMutation.isPending}
-                    />
-                  </div>
-                  <Alert>
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription className="text-xs">
-                      Gas sponsorship is only available for supported transactions. Users may still pay gas fees for unsupported operations.
-                    </AlertDescription>
-                  </Alert>
-                </CardContent>
-              </Card>
-
-              )}
-              {tab === "verification" && <VerificationStatus/>}
-                </div>}
-              </div>
-            </div>
-          </main>
-        </div>
+          {tab === "verification" && <VerificationStatus/>}
+        </>}
       </div>
-    </SidebarProvider>
-  );
+    </div>
+  </Page>;
 }
-

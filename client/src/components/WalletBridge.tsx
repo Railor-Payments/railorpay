@@ -4,6 +4,12 @@ import { useAccount } from "wagmi";
 import type { Address, EIP1193Provider } from "viem";
 import type { BridgeResult } from "@circle-fin/bridge-kit";
 import { networks, prepareBridge } from "@/lib/bridge/eoaBridge";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { TokenLogo } from "@/components/TokenLogo";
+import { Track } from "@/components/rail/Track";
+import "@/styles/bridge.css";
+
+const chainIcon=(chain:string)=>"/brand/"+(chain.startsWith("Solana")?"chains/solana.svg":chain.startsWith("Base")?"chains/base.svg":chain.startsWith("Ethereum")?"chains/ethereum.svg":"arc-icon.png");
 
 export default function WalletBridge({address,test,back,initialSource,target="Arc",order}:{order?:{amount:string;before:()=>Promise<void>;complete:(recipient:string)=>void};target?:string;initialSource?:string;address:Address;test:boolean;back?:()=>void}) {
   const {connector}=useAccount();
@@ -91,33 +97,40 @@ export default function WalletBridge({address,test,back,initialSource,target="Ar
       setError((e instanceof Error?e.message:"Transfer unavailable").slice(0,280));
     }finally{setBusy(false)}
   }
-  if(back && resume && destination!==receiverChain)return <p>Finish the pending transfer in your merchant dashboard first. <button onClick={back}>Back to checkout</button></p>;
-  return <>
-    {back && <button type="button" className="underline justify-self-start" disabled={busy} onClick={back}>← Back to checkout</button>}
-    <fieldset disabled={busy||resume||!!order} onChange={()=>{setQuote("");setSignedQuote("");setSolanaAccount("");setError("")}} className="grid gap-4">
-      <label>From<span className="rp-asset-select">{!source.startsWith("Arc")&&<img className="rp-token" width="20" height="20" src={source.startsWith("Solana")?"/brand/chains/solana.svg":source.startsWith("Base")?"/brand/chains/base.svg":"/brand/chains/ethereum.svg"} alt=""/>}<select value={source} onChange={e=>{if(e.target.value===destination)setDestination(chains.find(c=>c!==destination&&!c.startsWith("Ethereum"))!);setSource(e.target.value)}}>
-        {chains.filter(c=>!back||c!==receiverChain).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
-      </select></span></label>
-      <label>To<select disabled={!!back} value={destination} onChange={e=>setDestination(e.target.value)}>
-        {chains.filter(c=>c!==source&&!c.startsWith("Ethereum")).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
-      </select></label>
-      <label>Amount in USDC<input value={amount} onChange={e=>setAmount(e.target.value)} inputMode="decimal" placeholder="0.00"/></label>
+  if(back && resume && destination!==receiverChain)return <div className="bridge"><p className="bridge-note">Finish the pending transfer in your merchant dashboard first.</p><button type="button" className="btn btn-line" onClick={back}><ArrowLeft size={16}/>Back to checkout</button></div>;
+  const waiting="Connect Phantom or Solflare during review.";
+  return <div className="bridge">
+    {back && <button type="button" className="bridge-back" disabled={busy} onClick={back}><ArrowLeft size={16}/>Back to checkout</button>}
+    <fieldset disabled={busy||resume||!!order} onChange={()=>{setQuote("");setSignedQuote("");setSolanaAccount("");setError("")}}>
+      <div className="bridge-ends">
+        <label className="bridge-end"><span>From</span><img width="28" height="28" src={chainIcon(source)} alt=""/><select value={source} onChange={e=>{if(e.target.value===destination)setDestination(chains.find(c=>c!==destination&&!c.startsWith("Ethereum"))!);setSource(e.target.value)}}>
+          {chains.filter(c=>!back||c!==receiverChain).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
+        </select></label>
+        <ArrowRight size={18} aria-hidden/>
+        <label className="bridge-end"><span>To</span><img width="28" height="28" src={chainIcon(destination)} alt=""/><select disabled={!!back} value={destination} onChange={e=>setDestination(e.target.value)}>
+          {chains.filter(c=>c!==source&&!c.startsWith("Ethereum")).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
+        </select></label>
+      </div>
+      <label className="bridge-amount"><span>Amount in USDC</span><input value={amount} onChange={e=>setAmount(e.target.value)} inputMode="decimal" placeholder="0.00"/><em><TokenLogo currency="USDC" size={22}/>USDC</em></label>
     </fieldset>
-    {source.startsWith("Solana")&&<p className="text-sm break-all">{test?"Solana Devnet":"Solana Mainnet"} · {solanaAccount||"Connect Phantom or Solflare during review."} You need SOL for gas and an EVM wallet to receive USDC.</p>}
-    <p className="text-sm break-all">Receiving wallet<br/>{destination.startsWith("Solana") ? solanaAccount||"Connect Phantom or Solflare during review. Keep SOL for network fees." : address}</p>
-    <p className="text-sm">Circle CCTP · {source.startsWith("Arc")?"Standard transfer":"Fast transfer requested"}</p>
-    {quote && <p>Estimated fees · {quote}. Network gas is extra. Review all wallet requests.</p>}
-    <button type="button" className="pay-primary disabled:opacity-60" disabled={busy} onClick={run}>
-      {busy?"Working…":resume?"Resume transfer":quote?order?"Bridge & pay "+order.amount+" USDC":"Bridge "+amount+" USDC":order?"Review bridge & payment":"Review transfer"}
+    <dl className="bridge-rows">
+      {source.startsWith("Solana")&&<div data-stack><dt>{test?"Solana Devnet":"Solana Mainnet"} wallet</dt><dd className={solanaAccount?"mono":undefined}>{solanaAccount||waiting}</dd></div>}
+      <div data-stack><dt>Receiving wallet</dt><dd className={destination.startsWith("Solana")&&!solanaAccount?undefined:"mono"}>{destination.startsWith("Solana") ? solanaAccount||waiting : address}</dd></div>
+      <div><dt>Route</dt><dd>Circle CCTP, {source.startsWith("Arc")?"standard transfer":"fast transfer requested"}</dd></div>
+      {quote && <div><dt>Estimated fees</dt><dd className="num">{quote}</dd></div>}
+    </dl>
+    {source.startsWith("Solana")&&<p className="bridge-note">You need SOL for gas and an EVM wallet to receive USDC.</p>}
+    {destination.startsWith("Solana")&&<p className="bridge-note">Keep SOL for network fees.</p>}
+    {quote && <p className="bridge-note">Network gas is extra. Review all wallet requests.</p>}
+    <button type="button" className="btn" disabled={busy} data-busy={busy} onClick={run}>
+      {busy?<><Track count={9} run/>Working…</>:resume?"Resume transfer":quote?order?"Bridge & pay "+order.amount+" USDC":"Bridge "+amount+" USDC":order?"Review bridge & payment":"Review transfer"}
     </button>
-    <div role="status" className="text-sm break-words">
+    <div role="status" className="bridge-status">
       {busy && <p>Keep this page open. Check your wallet for requests.</p>}
-      {error && <p>{error} Check wallet activity before retrying.</p>}
-
-      {result && <><strong>Last transfer · {result.amount} USDC · {result.state}</strong>
-        {result.steps.map((step,i)=><p key={i}>{step.name} · {step.state} {step.explorerUrl?.startsWith("https://")&&<a className="underline" target="_blank" rel="noreferrer" href={step.explorerUrl}>View transaction ↗</a>}</p>)}
-      </>}
+      {error && <p className="bridge-alert">{error} Check wallet activity before retrying.</p>}
+      {result && <div className="bridge-last"><p><b>Last transfer</b><span className="num">{result.amount} USDC</span><span className="lamp" data-tone={result.state==="success"?"ok":result.state==="error"?"bad":"wait"}>{result.state}</span></p>
+        {result.steps.map((step,i)=><p key={i}><span>{step.name}</span><span className="lamp" data-tone={step.state==="success"?"ok":step.state==="error"?"bad":"wait"}>{step.state}</span>{step.explorerUrl?.startsWith("https://")&&<a target="_blank" rel="noreferrer" href={step.explorerUrl} aria-label={"View "+step.name+" transaction"}><ArrowUpRight size={16}/></a>}</p>)}
+      </div>}
     </div>
-  </>
+  </div>
 }
-

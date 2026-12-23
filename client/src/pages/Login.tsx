@@ -1,19 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card, CardContent } from "@/components/ui/card";
-import { Wallet, Loader2, CheckCircle2, Circle, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, KeyRound, Lock, Wallet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAccount, useSignMessage } from "wagmi";
 import { ConnectWalletButtonCustom } from "@/components/ConnectWalletButton";
 import { useWalletProviderReady } from "@/lib/WalletProviderContext";
-import "./workspace.css";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthFrame } from "@/components/AuthFrame";
+import { Track } from "@/components/rail/Track";
 import { useTestMode } from "@/hooks/useTestMode";
-import { useLogo } from "@/hooks/useTheme";
 
 /**
  * Login Content
@@ -299,20 +294,20 @@ function LoginContent() {
 
   return (
     <>
-        <ConnectWalletButtonCustom>{({ account, mounted, openConnectModal, openAccountModal }) => (
-          <div className="rp-auth-controls">
-            {account && <button className="rp-wallet-pill" onClick={openAccountModal}><Wallet size={17} />{account.displayName}<span>Change</span></button>}
-            <details open={Boolean(referralCode || referralCodeError) || undefined}><summary>Have an invite code?</summary>
-              <Label htmlFor="referral-code">Invite code</Label><Input id="referral-code" value={referralCode} autoComplete="off" maxLength={20} onChange={e => {setReferralCodeError(null);setReferralCode(e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase());}} />
-              {referralCodeError && <p role="alert">{referralCodeError}</p>}
-            </details>
-            <button className="rp-action" disabled={!mounted || startingSignIn || isSigning || walletAuthMutation.isPending || showSuccess}
-              onClick={account ? handleSignIn : openConnectModal} data-testid={account ? "button-verify-wallet" : "button-connect-wallet-login"}>
-              {showSuccess ? "Opening workspace…" : walletAuthMutation.isPending ? "Verifying signature…" : isSigning ? "Check your wallet…" : startingSignIn ? "Preparing sign-in…" : account ? "Sign in to your workspace" : "Connect wallet"} <span aria-hidden="true">↗</span>
-            </button>
-          </div>
-        )}</ConnectWalletButtonCustom>
-        <div className="rp-auth-note"><Lock size={14} /> Signing in is free and only verifies wallet ownership.</div>
+      <ConnectWalletButtonCustom>{({ account, mounted, openConnectModal, openAccountModal }) => (
+        <div className="auth-wallet">
+          {account && <button type="button" className="auth-pill" onClick={openAccountModal}><Wallet size={18}/>{account.displayName}<span>Change</span></button>}
+          <details open={Boolean(referralCode || referralCodeError) || undefined}><summary>Have an invite code?</summary>
+            <label className="field" htmlFor="referral-code">Invite code<input id="referral-code" value={referralCode} autoComplete="off" maxLength={20} aria-invalid={Boolean(referralCodeError) || undefined} onChange={e => {setReferralCodeError(null);setReferralCode(e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase());}}/></label>
+            {referralCodeError && <p role="alert">{referralCodeError}</p>}
+          </details>
+          <button type="button" className="btn" disabled={!mounted || startingSignIn || isSigning || walletAuthMutation.isPending || showSuccess}
+            onClick={account ? handleSignIn : openConnectModal} data-testid={account ? "button-verify-wallet" : "button-connect-wallet-login"}>
+            {showSuccess ? "Opening workspace…" : walletAuthMutation.isPending ? "Verifying signature…" : isSigning ? "Check your wallet…" : startingSignIn ? "Preparing sign-in…" : account ? "Sign in to your workspace" : "Connect wallet"} <ArrowRight size={18} aria-hidden="true"/>
+          </button>
+        </div>
+      )}</ConnectWalletButtonCustom>
+      <p className="auth-note"><Lock size={14}/> Signing in is free and only verifies wallet ownership.</p>
     </>
   );
 }
@@ -351,28 +346,24 @@ export default function Login() {
     } catch { setError("Could not reach your workspace. Check your connection and cookies."); }
     finally { setBusy(false); }
   }
-  return <main className="rp-auth identity" data-testid="page-login">
-    <div className="rp-auth-top"><Link href="/" data-testid="link-home"><img src="/brand/railor-pay-light.svg" alt="Railor Pay" /></Link><Link href="/docs">Documentation ↗</Link></div>
-    <section className="rp-auth-card">
-      <h1>{method === "code" ? "Check your inbox" : method === "wallet" ? "Wallet sign-in" : "Sign in to Railor Pay"}</h1>
-      <p>{method === "code" ? "Enter the 8-digit code sent to "+email+". It expires in 10 minutes." : method === "wallet" ? "Sign a free message to confirm wallet ownership." : method === "password" ? "Use your existing workspace password." : "Enter your email to sign in or create a workspace."}</p>
-      {method === "wallet" ? isReady ? <LoginContent/> : <Loader2 className="animate-spin"/> :
-        <form onSubmit={submit}>
-          {method !== "code" && <label>Work email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" autoComplete="email" required placeholder="you@company.com"/></label>}
-          {method === "code" && <label>Sign-in code<input autoFocus required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} autoComplete="one-time-code" value={secret} onChange={e=>setSecret(e.target.value)}/></label>}
-          {method === "password" && <label>Password<input type="password" required autoComplete="current-password" value={secret} onChange={e=>setSecret(e.target.value)}/></label>}
-          <button className="rp-action" disabled={busy || (method==="email" && options?.email===false)}>{busy ? "Please wait…" : method === "email" ? "Continue with email" : "Sign in"} <span>→</span></button>
-        </form>}
-      {error && <p role="alert">{error}</p>}
-      {method==="email" ? <>
-        <div className="identity-or">or</div>
-        {(["google","github"] as const).map(id=><button className="id-provider" key={id} disabled={!options?.[id]} onClick={()=>location.assign("/api/auth/oauth/"+id)}>
-          <img src={"/brand/"+id+".png"} alt="" width="18" height="18"/> Continue with {id==="google"?"Google":"GitHub"}
-        </button>)}
-        {options && (!options.google || !options.github || !options.email) && <small>Dimmed sign-in options aren’t configured here.</small>}
-        <div className="id-switch"><button onClick={()=>select("wallet")} disabled={busy}><Wallet size={15}/> Use wallet</button><button onClick={()=>select("password")} disabled={busy}>Use password</button></div>
-      </> : <div className="id-switch"><button onClick={()=>select("email")} disabled={busy}>← Back to email</button></div>}
-    <small>Read the <a className="underline" href="/legal/terms" target="_blank" rel="noopener">Terms of Service</a> and <a className="underline" href="/legal/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</small>
-    </section>
-  </main>;
+  return <AuthFrame testId="page-login" side={<Link href="/docs" className="text-link">Documentation</Link>}>
+    <h1>{method === "code" ? "Check your inbox" : method === "wallet" ? "Wallet sign-in" : "Sign in to Railor Pay"}</h1>
+    <p>{method === "code" ? "Enter the 8-digit code sent to "+email+". It expires in 10 minutes." : method === "wallet" ? "Sign a free message to confirm wallet ownership." : method === "password" ? "Use your existing workspace password." : "Enter your email to sign in or create a workspace."}</p>
+    {method === "wallet" ? isReady ? <LoginContent/> : <span role="status" aria-label="Loading wallet sign-in"><Track count={12} run/></span> :
+      <form onSubmit={submit}>
+        {method !== "code" && <label className="field">Work email<input value={email} onChange={e=>setEmail(e.target.value)} type="email" autoComplete="email" required placeholder="you@company.com"/></label>}
+        {method === "code" && <label className="field">Sign-in code<input className="auth-code mono" autoFocus required inputMode="numeric" pattern="[0-9]{8}" maxLength={8} autoComplete="one-time-code" value={secret} onChange={e=>setSecret(e.target.value)}/></label>}
+        {method === "password" && <label className="field">Password<input type="password" required autoComplete="current-password" value={secret} onChange={e=>setSecret(e.target.value)}/></label>}
+        <button className="btn" disabled={busy || (method==="email" && options?.email===false)}>{busy ? "Please wait…" : method === "email" ? "Continue with email" : "Sign in"} <ArrowRight size={18} aria-hidden="true"/></button>
+      </form>}
+    {error && <p role="alert">{error}</p>}
+    {method==="email" ? <>
+      <div className="auth-or">or</div>
+      <div className="auth-with">{(["google","github"] as const).map(id=><button type="button" className="btn btn-line" key={id} disabled={!options?.[id]} onClick={()=>location.assign("/api/auth/oauth/"+id)}>
+        <img src={"/brand/"+id+".png"} alt="" width="18" height="18"/> Continue with {id==="google"?"Google":"GitHub"}
+      </button>)}</div>
+      {options && (!options.google || !options.github || !options.email) && <small>Dimmed sign-in options aren’t configured here.</small>}
+      <div className="auth-swap"><button type="button" onClick={()=>select("wallet")} disabled={busy}><Wallet size={16}/> Use wallet</button><button type="button" onClick={()=>select("password")} disabled={busy}><KeyRound size={16}/> Use password</button></div>
+    </> : <div className="auth-swap"><button type="button" onClick={()=>select("email")} disabled={busy}><ArrowLeft size={16}/> Back to email</button></div>}
+  </AuthFrame>;
 }

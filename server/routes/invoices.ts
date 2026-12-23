@@ -82,6 +82,10 @@ export function registerInvoiceRoutes(app: Express) {
       }
 
       const grossAmount = parseFloat(invoice.amount);
+      const total = `${grossAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <small>${esc(invoice.currency)}</small>`;
+      const merchantName = merchantProfile?.businessName || merchant?.name || "Merchant";
+      const day = (value: Date | string) => new Date(value).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+      const open = invoice.status !== "paid" && invoice.status !== "cancelled";
 
       const html = `
 <!DOCTYPE html>
@@ -90,220 +94,84 @@ export function registerInvoiceRoutes(app: Express) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Invoice ${esc(invoice.invoiceNumber)}</title>
+  <link rel="icon" href="/favicon.ico">
   <style>
+    @font-face { font-family: "Railor Sans"; src: url("/brand/type/mona-sans.woff2") format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
+    @font-face { font-family: "Railor Mono"; src: url("/brand/type/geist-mono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      line-height: 1.6;
-      color: #333;
-      background: #f5f5f5;
-      padding: 20px;
-    }
-    .invoice-container {
-      max-width: 800px;
-      margin: 0 auto;
-      background: white;
-      padding: 40px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-      border-radius: 8px;
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 40px;
-      padding-bottom: 20px;
-      border-bottom: 2px solid #eee;
-    }
-    .merchant-info h1 {
-      font-size: 24px;
-      margin-bottom: 10px;
-      color: #1a1a1a;
-    }
-    .invoice-number {
-      text-align: right;
-    }
-    .invoice-number h2 {
-      font-size: 18px;
-      color: #666;
-      margin-bottom: 5px;
-    }
-    .invoice-number .number {
-      font-size: 24px;
-      font-weight: bold;
-      color: #1a1a1a;
-    }
-    .details {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 40px;
-      margin-bottom: 40px;
-    }
-    .detail-section h3 {
-      font-size: 14px;
-      text-transform: uppercase;
-      color: #666;
-      margin-bottom: 10px;
-      letter-spacing: 0.5px;
-    }
-    .detail-section p {
-      margin: 5px 0;
-      color: #1a1a1a;
-    }
-    .items {
-      margin: 40px 0;
-    }
-    .items-table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-    .items-table th {
-      text-align: left;
-      padding: 12px;
-      background: #f9f9f9;
-      border-bottom: 2px solid #eee;
-      font-weight: 600;
-      color: #666;
-      font-size: 14px;
-      text-transform: uppercase;
-    }
-    .items-table td {
-      padding: 15px 12px;
-      border-bottom: 1px solid #eee;
-    }
-    .items-table tr:last-child td {
-      border-bottom: none;
-    }
-    .text-right {
-      text-align: right;
-    }
-    .total-section {
-      margin-top: 20px;
-      padding-top: 20px;
-      border-top: 2px solid #eee;
-    }
-    .total-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 0;
-      font-size: 16px;
-    }
-    .total-row.total {
-      font-size: 20px;
-      font-weight: bold;
-      color: #1a1a1a;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 2px solid #eee;
-    }
-    .status {
-      display: inline-block;
-      padding: 6px 12px;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      margin-top: 10px;
-    }
-    .status.paid { background: #d4edda; color: #155724; }
-    .status.sent { background: #d1ecf1; color: #0c5460; }
-    .status.failed { background: #f8d7da; color: #721c24; }
-    .status.overdue { background: #f8d7da; color: #721c24; }
-    .pay { margin-top: 28px; text-align: center; }
-    .pay button { width: 100%; max-width: 360px; border: 0; border-radius: 10px; background: #5a0124; color: #fff; font-family: inherit; font-weight: 600; font-size: 16px; padding: 16px; cursor: pointer; }
-    .pay button:hover { background: #730530; }
-    .pay p { margin-top: 10px; color: #666; font-size: 13px; }
-    @media print { .pay { display: none; } }
-    .footer {
-      margin-top: 40px;
-      padding-top: 20px;
-      border-top: 2px solid #eee;
-      text-align: center;
-      color: #666;
-      font-size: 12px;
-    }
-    .tx-hash {
-      font-family: monospace;
-      font-size: 12px;
-      color: #666;
-      word-break: break-all;
-    }
-    .tx-hash a {
-      color: #0066cc;
-      text-decoration: none;
-    }
-    .tx-hash a:hover {
-      text-decoration: underline;
-    }
-    @media print {
-      body { background: white; padding: 0; }
-      .invoice-container { box-shadow: none; }
-    }
+    body { min-height: 100vh; font: 400 16px/1.5 "Railor Sans", "Helvetica Neue", Arial, sans-serif; font-variant-numeric: lining-nums; color: #0a0d14; background: #03215b url("/brand/scene/${invoice.status === "paid" ? "signal" : "signal-off"}.webp") 50% 100% / cover fixed no-repeat; -webkit-font-smoothing: antialiased; }
+    .sheet { width: min(760px, calc(100% - 32px)); margin: clamp(16px, 6vh, 72px) auto; background: #fff; }
+    .head, .who, .lines, .sum, .pay, .foot { padding-inline: clamp(22px, 6vw, 56px); }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-top: clamp(26px, 6vw, 52px); }
+    h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 430; font-stretch: 88%; letter-spacing: -.035em; line-height: 1.08; overflow-wrap: anywhere; }
+    .head p { margin-top: 6px; color: #4e5968; }
+    .status { display: inline-flex; align-items: center; gap: 8px; padding-top: 10px; font-size: .9375rem; font-weight: 500; text-transform: capitalize; white-space: nowrap; color: #4e5968; }
+    .status::before { content: ""; width: 9px; height: 9px; background: #8a96a5; }
+    .status.paid { color: #0a7547; } .status.paid::before { background: #12a869; }
+    .status.sent { color: #8f4c0c; } .status.sent::before { background: #e58a35; }
+    .status.failed, .status.overdue { color: #b3261e; } .status.failed::before, .status.overdue::before { background: #d9463c; }
+    .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 22px 28px; margin-top: 44px; padding-block: 24px; border-block: 1px solid #dfe5eb; }
+    .who span, .tx span { display: block; color: #5c6878; font-size: .9375rem; }
+    .who b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+    .lines { margin-top: 28px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-weight: 400; font-size: .9375rem; color: #5c6878; padding: 0 0 10px; border-bottom: 1px solid #0a0d14; }
+    td { padding: 18px 0; border-bottom: 1px solid #dfe5eb; vertical-align: top; overflow-wrap: anywhere; }
+    th + th, td + td { text-align: right; padding-left: 20px; white-space: nowrap; }
+    td small { font-size: .875rem; color: #4e5968; }
+    .sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; padding-block: 26px 34px; }
+    .sum strong { font-size: clamp(2.6rem, 8vw, 4.25rem); font-weight: 400; font-stretch: 82%; letter-spacing: -.045em; line-height: 1; }
+    .sum small { font-size: 1.125rem; font-stretch: 100%; letter-spacing: 0; }
+    .tx { padding: 0 clamp(22px, 6vw, 56px) 28px; }
+    .tx a { font: 400 .875rem/1.5 "Railor Mono", monospace; color: #0b4c95; word-break: break-all; }
+    .pay { padding-bottom: 34px; }
+    .pay button { width: 100%; min-height: 60px; border: 0; border-radius: 2px; background: #0a0d14; color: #fff; font: inherit; font-size: 1.0625rem; font-weight: 500; cursor: pointer; transition: background-color .25s; }
+    .pay button:hover { background: #083a78; }
+    .pay button small { font-size: 1em; }
+    .pay p { margin-top: 12px; font-size: .9375rem; color: #4e5968; }
+    :focus-visible { outline: 2px solid #2f74bd; outline-offset: 3px; }
+    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; padding-block: 18px; border-top: 1px solid #dfe5eb; font-size: .9375rem; color: #5c6878; }
+    @media print { body { background: #fff; } .sheet { width: 100%; margin: 0; } .pay { display: none; } }
   </style>
 </head>
 <body>
-  <div class="invoice-container">
-    <div class="header">
-      <div class="merchant-info">
-        <h1>${esc(merchantProfile?.businessName || merchant?.name || "Merchant")}</h1>
+  <main class="sheet">
+    <div class="head">
+      <div>
+        <h1>${esc(merchantName)}</h1>
         ${merchantProfile?.addressLine1 ? `<p>${esc(merchantProfile.addressLine1)}</p>` : ""}
         ${merchantProfile?.city && merchantProfile?.state ? `<p>${esc(merchantProfile.city)}, ${esc(merchantProfile.state)} ${esc(merchantProfile.postalCode)}</p>` : ""}
       </div>
-      <div class="invoice-number">
-        <h2>Invoice</h2>
-        <div class="number">${esc(invoice.invoiceNumber)}</div>
-        <div class="status ${esc(invoice.status)}">${esc(invoice.status)}</div>
-      </div>
+      <span class="status ${esc(invoice.status)}">${esc(invoice.status)}</span>
     </div>
 
-    <div class="details">
-      <div class="detail-section">
-        <h3>Bill To</h3>
-        ${invoice.customerName ? `<p><strong>${esc(invoice.customerName)}</strong></p>` : ""}
-        <p>${esc(invoice.customerEmail)}</p>
-      </div>
-      <div class="detail-section">
-        <h3>Invoice Details</h3>
-        <p><strong>Date:</strong> ${new Date(invoice.createdAt).toLocaleDateString()}</p>
-        ${invoice.dueDate ? `<p><strong>Due Date:</strong> ${new Date(invoice.dueDate).toLocaleDateString()}</p>` : ""}
-        ${payment?.txHash ? `<p class="tx-hash"><strong>Transaction:</strong> <a href="${esc(getExplorerLink(payment.txHash, payment.isTest, payment.paymentChainId))}" target="_blank" rel="noopener">${esc(payment.txHash)}</a></p>` : ""}
-      </div>
+    <div class="who">
+      <div><span>Invoice</span><b>${esc(invoice.invoiceNumber)}</b></div>
+      <div><span>Bill to</span>${invoice.customerName ? `<b>${esc(invoice.customerName)}</b>` : ""}<b>${esc(invoice.customerEmail)}</b></div>
+      <div><span>Date</span><b>${day(invoice.createdAt)}</b></div>
+      ${invoice.dueDate ? `<div><span>Due date</span><b>${day(invoice.dueDate)}</b></div>` : ""}
     </div>
 
-    <div class="items">
-      <table class="items-table">
-        <thead>
-          <tr>
-            <th>Description</th>
-            <th class="text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>${esc(invoice.description || "Payment")}</td>
-            <td class="text-right">${grossAmount.toFixed(2)} ${esc(invoice.currency)}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <div class="lines"><table>
+      <thead><tr><th>Description</th><th>Amount</th></tr></thead>
+      <tbody><tr><td>${esc(invoice.description || "Payment")}</td><td>${total}</td></tr></tbody>
+    </table></div>
 
-    <div class="total-section">
-      <div class="total-row total">
-        <span>Total due:</span>
-        <span>${grossAmount.toFixed(2)} ${esc(invoice.currency)}</span>
-      </div>
-    </div>
+    <div class="sum"><span>${invoice.status === "paid" ? "Paid" : "Total due"}</span><strong>${total}</strong></div>
 
-    ${invoice.status !== "paid" && invoice.status !== "cancelled" ? `
+    ${payment?.txHash ? `<p class="tx"><span>Transaction</span><a href="${esc(getExplorerLink(payment.txHash, payment.isTest, payment.paymentChainId))}" target="_blank" rel="noopener">${esc(payment.txHash)}</a></p>` : ""}
+
+    ${open ? `
     <form class="pay" method="post" action="/invoice/${esc(invoice.id)}/pay">
-      <button type="submit">Pay ${grossAmount.toFixed(2)} ${esc(invoice.currency)}</button>
+      <button type="submit">Pay ${total}</button>
       <p>Opens Railor Pay checkout. ${payment?.isTest === false ? "" : "Test invoice · Arc Testnet, no real money moves."}</p>
     </form>` : ""}
 
-    <div class="footer">
-      <p>This invoice was generated by Railor Pay</p>
-      ${payment?.txHash ? `<p>Transaction verified on-chain</p>` : ""}
+    <div class="foot">
+      <span>This invoice was generated by Railor Pay</span>
+      ${payment?.txHash ? `<span>Transaction verified on-chain</span>` : ""}
     </div>
-  </div>
+  </main>
 </body>
 </html>
       `;

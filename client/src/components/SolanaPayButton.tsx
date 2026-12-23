@@ -1,4 +1,6 @@
 import {useState,useRef,useEffect} from "react";
+import {ArrowUpRight} from "lucide-react";
+import {Track} from "@/components/rail/Track";
 import type {SolPayment} from "@/lib/bridge/solanaPayment";
 
 interface Attempt {txHash:string;payerWallet:string}
@@ -50,9 +52,9 @@ export function SolanaPayButton({payment,email,refresh,onPending,funded,clear}:{
     finally{setStatus("");active.current=false}
   }
   return <>
-    <p className="checkout-help">Use Phantom or Solflare. One approval covers both transfers. Keep SOL for network fees and any new token accounts.</p>
-    <button type="button" className="checkout-action" disabled={!!status} onClick={()=>run()}>{status || (attempt?"Check transaction":"Pay with Solana")}</button>
-    {attempt && <a className="underline text-sm" target="_blank" rel="noreferrer" href={"https://explorer.solana.com/tx/"+attempt.txHash+(payment.isTest?"?cluster=devnet":"")}>View transaction ↗</a>}
-    {error && <p role="alert" className="checkout-error">{error}</p>}
+    <p className="till-help">Use Phantom or Solflare. One approval covers both transfers. Keep SOL for network fees and any new token accounts.</p>
+    <button type="button" className="btn till-act" disabled={!!status} data-busy={!!status} onClick={()=>run()}>{status && <Track count={9} run/>}{status || (attempt?"Check transaction":"Pay with Solana")}</button>
+    {attempt && <a className="text-link till-tx" target="_blank" rel="noreferrer" href={"https://explorer.solana.com/tx/"+attempt.txHash+(payment.isTest?"?cluster=devnet":"")}>View transaction <ArrowUpRight size={16}/></a>}
+    {error && <p role="alert" className="till-alert">{error}</p>}
   </>;
 }

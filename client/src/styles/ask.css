@@ -1,0 +1,23 @@
+/* Assistant question box, shared by the docs and the workspace */
+.ask { width: 100%; }
+.ask-box { display: flex; align-items: flex-end; gap: 10px; padding: 6px 6px 6px 16px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--panel); transition: border-color var(--fast), box-shadow var(--fast); }
+.ask-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent); }
+.ask-box textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 200px; padding: 10px 0; resize: none; background: none; outline: none; color: var(--text); }
+.ask-box kbd { align-self: center; font-size: .8125rem; color: var(--text-3); }
+.ask-send { width: 44px; height: 44px; display: grid; place-items: center; background: var(--solid); color: var(--on-solid); border-radius: var(--r); transition: background-color var(--fast); }
+.ask-send:hover { background: var(--solid-hover); }
+.ask-send:disabled { background: var(--line); color: var(--text-3); }
+.ask-thread { display: grid; gap: 16px; margin-bottom: 16px; }
+.ask-thread > [data-role="user"] { justify-self: end; max-width: 80%; padding: 12px 16px; background: var(--solid); color: var(--on-solid); }
+.ask-thread > [data-role="assistant"] { padding: 18px 20px; border: 1px solid var(--line); background: var(--panel); line-height: 1.6; }
+.ask-thread > div > * + * { margin-top: 12px; }
+.ask-thread ul { list-style: disc; padding-left: 20px; } .ask-thread ol { list-style: decimal; padding-left: 20px; }
+.ask-code { display: block; border: 1px solid var(--line); background: var(--night); color: #dbe4ee; }
+.ask-code > span { display: flex; align-items: center; justify-content: space-between; padding-left: 16px; border-bottom: 1px solid rgb(255 255 255 / .13); font-size: .875rem; color: #a5b3c4; }
+.ask-code i { font-style: normal; } .ask-code button { color: inherit; }
+.ask-code > code { display: block; padding: 14px 16px; overflow-x: auto; white-space: pre; }
+.ask-thread h1, .ask-thread h2, .ask-thread h3 { font-size: 1.125rem; font-weight: 550; }
+.ask-limit { margin: 12px 0; font-size: .9375rem; color: var(--text-2); }
+.ask-gate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; border: 1px solid var(--line); background: var(--panel); }
+.ask-gate p { display: flex; align-items: center; gap: 10px; }
+@media (max-width: 560px) { .ask-box kbd { display: none; } }

@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useLocation, useParams } from "wouter";
-import { shortAddress } from "@/lib/payment-display";
-import { CheckoutFrame } from "@/components/CheckoutFrame";
+import { formatTokenAmount, shortAddress } from "@/lib/payment-display";
+import { CheckoutFrame, Payee } from "@/components/CheckoutFrame";
+import { TokenLogo } from "@/components/TokenLogo";
+import { Track } from "@/components/rail/Track";
 
 const currencies = ["USDC", "EURC"];
 const amountPattern = /^\d{1,12}(?:\.\d{1,6})?$/;
@@ -53,15 +55,22 @@ export default function QRPayment() {
     }
   }
 
-  return <CheckoutFrame><main className="checkout-message">
-    <p className="checkout-kicker">QR payment</p>
-    <h1>{validWallet ? (merchant?.business_name || (isLoading ? "Finding recipient" : shortAddress(merchantId))) : "Invalid payment link"}</h1>
-    {validWallet ? <form onSubmit={openCheckout}>
-      <label className="checkout-amount-label">Amount in {currency}<input inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} readOnly={fixedAmount} required aria-invalid={!!error} /></label>
-      {error && <p className="checkout-error" role="alert">{error}</p>}
-      <button type="submit" className="checkout-action" disabled={busy}>
-        {busy ? <><Loader2 className="animate-spin" size={16} />Opening checkout</> : <>Continue to checkout <ArrowRight size={17} /></>}
-      </button>
-    </form> : <p>Ask the merchant for a new QR code.</p>}
-  </main></CheckoutFrame>;
+  const name = merchant?.business_name || (isLoading ? "Finding recipient" : shortAddress(merchantId));
+  return <CheckoutFrame order={validWallet ? <section className="till-order">
+    <Payee name={name}/>
+    {fixedAmount && amountPattern.test(amount) && <><p className="till-label">Total due</p>
+      <p className="till-big num"><span>{formatTokenAmount(amount)}</span> <small><TokenLogo currency={currency} size={26}/>{currency}</small></p></>}
+  </section> : undefined}>
+    <div className="till-note">
+      <p className="till-kicker">QR payment</p>
+      <h1>{validWallet ? <>Pay {name}</> : "Invalid payment link"}</h1>
+      {validWallet ? <form onSubmit={openCheckout}>
+        <label className="till-money"><span>Amount in {currency}</span><input inputMode="decimal" placeholder="0.00" value={amount} onChange={event => setAmount(event.target.value)} readOnly={fixedAmount} required aria-invalid={!!error} /><em><TokenLogo currency={currency} size={24}/>{currency}</em></label>
+        {error && <p className="till-alert" role="alert">{error}</p>}
+        <button type="submit" className="btn" disabled={busy} data-busy={busy}>
+          {busy ? <><Track count={9} run/>Opening checkout</> : <>Continue to checkout <ArrowRight size={18} /></>}
+        </button>
+      </form> : <p>Ask the merchant for a new QR code.</p>}
+    </div>
+  </CheckoutFrame>;
 }

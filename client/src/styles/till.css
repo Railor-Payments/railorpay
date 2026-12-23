@@ -1,0 +1,207 @@
+/* Hosted payments: the order beside the payment. */
+.till { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 11fr) minmax(500px, 10fr); background: #fff; color: var(--ink); }
+.till-side { position: sticky; top: 0; height: 100svh; min-height: 620px; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; padding: 28px clamp(28px, 4vw, 60px) clamp(28px, 4vw, 52px); color: #fff; background: #03235c; }
+.till-art { position: absolute; inset: 0; z-index: -1; background: linear-gradient(#04245e, #05306f 40%); }
+.till-art img { position: absolute; left: 0; bottom: 0; width: 100%; height: 84%; object-fit: cover; object-position: 72% 100%; -webkit-mask-image: linear-gradient(transparent, #000 26%); mask-image: linear-gradient(transparent, #000 26%); }
+.till-art .till-art-on { opacity: 0; transition: opacity 1.1s var(--ease-in-out); }
+.till[data-state="paid"] .till-art-on { opacity: 1; animation: signal-on 1.6s .35s both; }
+@keyframes signal-on { 0%, 12% { opacity: 0; } 16% { opacity: .8; } 22% { opacity: .15; } 34%, 100% { opacity: 1; } }
+
+.till-top { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 40px; }
+.till-top img { height: 38px; width: auto; object-fit: contain; object-position: 0 50%; }
+.till-name { display: flex; align-items: center; gap: 13px; min-width: 0; font-size: 1.0625rem; font-weight: 500; }
+.till-name b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.till-name img { width: 40px; height: 40px; background: #fff; }
+.till-secure { display: inline-flex; align-items: center; gap: 8px; font-size: .875rem; white-space: nowrap; }
+
+.till-order { margin-top: clamp(28px, 8.5vh, 92px); animation: rise .8s var(--ease) both; }
+.till-payee { display: flex; align-items: center; gap: 12px; margin-bottom: clamp(18px, 4vh, 36px); font-size: 1.0625rem; font-weight: 500; overflow-wrap: anywhere; }
+.till-payee img, .till-payee i { width: 44px; height: 44px; flex: none; object-fit: cover; background: #fff; }
+.till-payee i { display: grid; place-items: center; color: var(--sky-800); font-style: normal; font-size: 1.25rem; }
+.till-payee > span:last-child:not(:nth-child(2)) { color: var(--sky-300); display: inline-flex; }
+.till-label { display: flex; align-items: center; gap: 12px; font-size: 1rem; }
+.till-test { padding: 3px 9px; font-size: .875rem; font-weight: 500; color: #3f1f02; background: var(--peach); }
+.till-order h1, .till-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 4px; font-size: clamp(3.4rem, 6.6vw, 6.4rem); font-weight: 400; font-stretch: 82%; letter-spacing: -.045em; line-height: 1.02; overflow-wrap: anywhere; }
+.till-order h1 small, .till-big small { display: inline-flex; align-items: center; gap: 9px; font-size: 1.375rem; font-weight: 500; font-stretch: 100%; letter-spacing: -.01em; }
+.till-side .rp-token { background: #fff; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+.till-for { margin-top: 12px; max-width: 34ch; font-size: 1.125rem; overflow-wrap: anywhere; }
+
+/* The order, on a slip of paper */
+.slip { margin-top: auto; width: min(100%, 400px); color: var(--ink); background: #fff; animation: rise .9s .12s var(--ease) both; }
+.slip-toggle { display: none; }
+.slip-body { padding: 8px 22px 20px; }
+.slip-items { max-height: 27vh; overflow-y: auto; margin-inline: -22px; padding-inline: 22px; }
+.slip-items li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.slip-items li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.slip-items li b { font-weight: 500; white-space: nowrap; }
+.slip-items img, .slip-images img { flex: none; width: 44px; height: 44px; object-fit: cover; background: var(--mist); }
+.slip-images { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+.slip-images img { width: 56px; height: 56px; }
+.slip dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.slip dt { color: var(--text-2); }
+.slip dd { text-align: right; overflow-wrap: anywhere; }
+.slip dl > div:last-child { font-weight: 550; border-color: var(--ink); }
+.slip dl > div:last-child dt { color: var(--ink); }
+.slip-facts { display: grid; gap: 9px; padding-top: 16px; font-size: .9375rem; color: var(--text-2); }
+.slip-facts li { display: flex; align-items: center; gap: 11px; }
+.slip-facts svg { color: var(--sky-500); }
+
+/* The payment */
+.till-pay { display: grid; padding: clamp(28px, 5vh, 56px) clamp(24px, 4vw, 64px) 28px; }
+.till-body { width: 100%; max-width: 440px; margin-inline: auto; display: grid; grid-template-rows: 1fr auto; gap: 32px; }
+.till-body > :first-child { align-self: center; min-width: 0; }
+.till-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; font-size: .875rem; color: var(--text-3); }
+.till-foot a { padding: 6px 0; }
+.till-foot a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+.till-tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 28px; }
+.till-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; }
+.till .btn:not(.btn-line) { background: var(--brand-button, var(--ink)); color: var(--brand-text, #fff); }
+.till .btn:not(.btn-line):not([data-busy="true"]):hover { background: color-mix(in oklab, var(--brand-button, var(--sky-800)) 86%, var(--brand-text, var(--sky-800))); }
+.till .btn:not(.btn-line):disabled:not([data-busy="true"]) { background: var(--line); color: var(--text-3); }
+.till[data-brand="true"] .till-tabs button[aria-selected="true"] { background: var(--brand-button); color: var(--brand-text); }
+
+/* QR */
+.scan { display: grid; justify-items: center; }
+.scan-code { --c: var(--brand-button, var(--ink)); position: relative; padding: 24px; overflow: hidden; animation: rise .7s .05s var(--ease) both;
+  background:
+    linear-gradient(var(--c) 0 0) 0 0 / 30px 2px, linear-gradient(var(--c) 0 0) 0 0 / 2px 30px,
+    linear-gradient(var(--c) 0 0) 100% 0 / 30px 2px, linear-gradient(var(--c) 0 0) 100% 0 / 2px 30px,
+    linear-gradient(var(--c) 0 0) 0 100% / 30px 2px, linear-gradient(var(--c) 0 0) 0 100% / 2px 30px,
+    linear-gradient(var(--c) 0 0) 100% 100% / 30px 2px, linear-gradient(var(--c) 0 0) 100% 100% / 2px 30px, #fff;
+  background-repeat: no-repeat; }
+.scan-code svg { display: block; width: 232px; max-width: 100%; height: auto; }
+.scan-code i { position: absolute; inset: 0 14px auto; height: 64px; pointer-events: none; opacity: 0; border-bottom: 2px solid var(--brand-button, var(--sky-500)); background: linear-gradient(transparent, color-mix(in srgb, var(--brand-button, var(--sky-500)) 20%, transparent)); animation: scan-pass 3.4s var(--ease-in-out) infinite; }
+@keyframes scan-pass { 0% { transform: translateY(-64px); opacity: 0; } 12% { opacity: 1; } 52% { opacity: 1; } 62%, 100% { transform: translateY(226px); opacity: 0; } }
+.scan-sum { display: grid; justify-items: center; gap: 2px; margin-top: 18px; text-align: center; overflow-wrap: anywhere; }
+.scan-sum b { font-size: 1.625rem; font-weight: 450; font-stretch: var(--narrow); letter-spacing: -.03em; }
+.scan-sum span { color: var(--text-2); }
+.scan-wait { width: 100%; margin-top: 22px; display: grid; gap: 12px; justify-items: center; text-align: center; font-size: .9375rem; color: var(--text-2); }
+.scan-wait .track { width: 100%; --track: var(--brand-button, var(--sky-700)); }
+.scan-left b { font-weight: 550; color: var(--ink); }
+.scan-steps { width: 100%; margin-top: 22px; counter-reset: s; border-block: 1px solid var(--line); }
+.scan-steps li { counter-increment: s; display: flex; gap: 16px; padding: 12px 0; font-size: .9375rem; }
+.scan-steps li + li { border-top: 1px solid var(--line); }
+.scan-steps li::before { content: counter(s); min-width: 1ch; color: var(--text-3); }
+.scan-links { width: 100%; display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; border: 1px solid var(--line-2); }
+.scan-links button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; font-size: .9375rem; font-weight: 500; transition: background-color var(--fast); }
+.scan-links button + button { border-left: 1px solid var(--line-2); }
+.scan-links button:hover { background: var(--mist); }
+.scan-links button:focus-visible { outline-offset: -2px; }
+.scan small { min-height: 1.4em; margin-top: 10px; font-size: .875rem; color: var(--text-2); word-break: break-all; text-align: center; }
+
+/* Wallet form */
+.till-form { display: grid; gap: 22px; }
+.till-from legend { margin-bottom: 10px; font-weight: 500; }
+.till-from > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.till-from > div button { display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 0 15px; border: 1px solid var(--line-2); font-weight: 500; transition: border-color var(--fast), background-color var(--fast), box-shadow var(--fast); }
+.till-from > div button:hover { border-color: var(--ink); }
+.till-from > div button[aria-pressed="true"] { border-color: var(--brand-button, var(--sky-700)); box-shadow: inset 0 0 0 1px var(--brand-button, var(--sky-700)); background: color-mix(in srgb, var(--brand-button, var(--sky-500)) 6%, #fff); }
+.till-from img { width: 24px; height: 24px; object-fit: contain; }
+.till-from > p, .till-help, .till-from details p { margin-top: 12px; font-size: .9375rem; color: var(--text-2); }
+.till-help { margin: 0; }
+.till-from details { margin-top: 14px; border-block: 1px solid var(--line); }
+.till-from summary { display: flex; align-items: center; justify-content: space-between; min-height: 46px; font-size: .9375rem; font-weight: 500; }
+.till-from details[open] summary svg { transform: rotate(180deg); }
+.till-from details p { margin: 0 0 12px; }
+.till-from details .text-link { margin-bottom: 16px; }
+.till-check { display: flex; align-items: center; gap: 11px; margin-top: 14px; font-size: .9375rem; }
+.till-check input { width: 18px; height: 18px; accent-color: var(--brand-button, var(--ink)); }
+.till-token { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 16px; border: 1px solid var(--line-2); }
+.till-token b { font-weight: 550; }
+.till-token span { margin-left: auto; color: var(--text-2); }
+.till-form .field i { font-style: normal; font-weight: 400; color: var(--text-3); margin-left: 4px; }
+.till-go { display: grid; gap: 14px; }
+.till-act, .till-fund .btn { width: 100%; min-height: 56px; white-space: normal; line-height: 1.25; }
+.till .btn[data-busy="true"] .track, .bridge .btn[data-busy="true"] .track { --line-2: color-mix(in srgb, currentColor 40%, transparent); --track: currentColor; }
+.till-alert { padding: 13px 15px; font-size: .9375rem; color: var(--bad); background: var(--bad-bg); overflow-wrap: anywhere; }
+.till-tx { justify-self: start; }
+.till-fund { display: grid; gap: 14px; }
+
+.till-panel h2, .till-done h2, .till-note h1, .till-note h2 { font-size: clamp(2.1rem, 3.2vw, 2.75rem); font-weight: 430; font-stretch: var(--narrow); letter-spacing: -.038em; line-height: 1.05; overflow-wrap: anywhere; }
+.till-note { display: grid; justify-items: start; gap: 16px; animation: rise .7s var(--ease) both; }
+.till-note > .track { height: 20px; margin-bottom: 8px; }
+.till-note > .track-wide { width: 100%; }
+.till-note p { color: var(--text-2); font-size: 1.0625rem; overflow-wrap: anywhere; }
+.till-note form { width: 100%; display: grid; gap: 18px; margin-top: 10px; }
+.till-note .btn { margin-top: 6px; }
+.till-note form .btn { width: 100%; min-height: 56px; margin: 0; }
+.till-kicker { margin-bottom: -6px; }
+
+.till-money { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 14px 18px 12px; border: 1px solid var(--line-2); transition: border-color var(--fast), box-shadow var(--fast); }
+.till-money:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 24%, transparent); }
+.till-money:has([aria-invalid="true"]) { border-color: var(--bad-dot); }
+.till-money span { grid-column: 1 / -1; font-size: .9375rem; color: var(--text-2); }
+.till-money input { min-width: 0; width: 100%; height: 72px; background: none; border: 0; outline: none; font-size: 3.25rem; font-weight: 400; font-stretch: 82%; letter-spacing: -.045em; font-variant-numeric: lining-nums; }
+.till-money em { display: inline-flex; align-items: center; gap: 9px; font-style: normal; font-weight: 500; }
+.till-form > .till-note { margin-bottom: 6px; }
+
+/* Paid */
+.till-done { display: grid; justify-items: start; gap: 12px; }
+.till-tick { width: 68px; height: 68px; display: grid; place-items: center; margin-bottom: 12px; background: var(--signal); color: #04150d; animation: tick-in .65s .5s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes tick-in { from { transform: scale(.4) rotate(-24deg); opacity: 0; } }
+.till-done > p { font-size: 1.0625rem; color: var(--text-2); overflow-wrap: anywhere; }
+.till-lit { width: 100%; height: 22px; margin: 14px 0 6px; }
+.till-lit i { animation: lit .5s var(--ease) both; animation-delay: calc(.35s + var(--i) * 16ms); }
+@keyframes lit { from { background-color: var(--line-2); transform: scaleY(.45); } }
+.till-done dl { width: 100%; border-top: 1px solid var(--line); }
+.till-done dl > div { display: flex; justify-content: space-between; gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.till-done dt { color: var(--text-2); }
+.till-done dl > div[data-stack] { display: grid; gap: 4px; }
+.till-done dd { overflow-wrap: anywhere; min-width: 0; }
+.till-after { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 14px 0; }
+
+/* Merchant's own colour: no Railor scenery, only the sleepers */
+.till[data-brand="true"] .till-side { background: var(--brand-button); color: var(--brand-text); }
+.till-ties { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 32vh; gap: 12px; align-items: flex-end; -webkit-mask-image: linear-gradient(transparent, #000); mask-image: linear-gradient(transparent, #000); }
+.till-ties i { background: color-mix(in srgb, currentColor 22%, transparent); height: 100%; transform-origin: bottom; animation: ties .9s var(--ease) both; animation-delay: calc(var(--i) * 14ms); }
+.till-ties i.on { background: color-mix(in srgb, currentColor 62%, transparent); }
+.till-ties i:nth-child(n+45) { display: none; }
+@keyframes ties { from { transform: scaleY(0); } }
+
+/* Phone: the amount first, the order folded away, the button under the thumb. */
+@media (max-width: 899px) {
+  .till { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .till-side { position: relative; height: auto; min-height: 30svh; padding: 14px 0 0; }
+  .till[data-order="false"] .till-side { min-height: 34svh; }
+  .till-art img { height: 132%; bottom: -34%; object-position: 96% 0; -webkit-mask-image: linear-gradient(transparent, #000 30%); mask-image: linear-gradient(transparent, #000 30%); }
+  .till-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(78deg, #03215bf2 12%, #03215b99 48%, transparent 78%); }
+  .till[data-order="false"] .till-art::after { display: none; }
+  .till-top, .till-order { padding-inline: var(--gutter); }
+  .till-top img { height: 32px; }
+  .till-name img { width: 34px; height: 34px; }
+  .till-order { margin-top: 26px; padding-bottom: 26px; }
+  .till-payee { margin-bottom: 18px; font-size: 1rem; }
+  .till-payee img, .till-payee i { width: 36px; height: 36px; font-size: 1.0625rem; }
+  .till-order h1, .till-big { font-size: clamp(3.2rem, 15.5vw, 4.6rem); gap: 2px 12px; }
+  .till-order h1 small, .till-big small { font-size: 1.125rem; }
+  .till-for { font-size: 1rem; max-width: 26ch; margin-top: 8px; }
+  .slip { width: 100%; margin-top: 0; border-bottom: 1px solid var(--line); animation: none; }
+  .slip-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 var(--gutter); font-weight: 500; }
+  .slip-toggle svg { transition: transform var(--mid) var(--ease); }
+  .slip[data-open="true"] .slip-toggle svg { transform: rotate(180deg); }
+  .slip-body { display: none; padding: 0 var(--gutter) 20px; }
+  .slip[data-open="true"] .slip-body { display: block; animation: appear .3s both; }
+  .slip-items { max-height: none; margin: 0; padding: 0; }
+  .till-pay { padding: 22px var(--gutter) calc(18px + env(safe-area-inset-bottom)); }
+  .till-body { max-width: 520px; gap: 26px; }
+  .till-body > :first-child { align-self: start; }
+  .till-body > .till-note, .till-done { padding-top: 14px; }
+  .till-tabs { margin-bottom: 22px; }
+  .till-from > div button { min-height: 52px; }
+  .till-go { position: sticky; bottom: 0; z-index: 4; margin-inline: calc(var(--gutter) * -1); padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
+  .till-ties { height: 100%; opacity: .5; }
+}
+@media (min-width: 900px) and (max-height: 760px) {
+  .till-side { padding-block: 22px 28px; }
+  .till-order { margin-top: 24px; }
+  .till-order h1, .till-big { font-size: clamp(3rem, 5vw, 4.6rem); }
+}
+@media print {
+  .till { display: block; }
+  .till-side { position: static; height: auto; min-height: 0; color: #000; background: none; padding: 0; }
+  .till-art, .till-ties, .slip-facts, .slip-toggle, .till-secure { display: none; }
+  .till[data-brand="true"] .till-side { background: none; color: #000; }
+  .slip-body { display: block !important; padding-inline: 0; }
+  .till-pay { padding: 24px 0; }
+}

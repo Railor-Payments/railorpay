@@ -1,377 +1,54 @@
-import { quickstart } from "@/lib/quickstart";
-import { DashboardHeader } from "@/components/DashboardHeader";
 import { useState } from "react";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { DashboardSidebar } from "@/components/DashboardSidebar";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { ArrowUpRight, Download } from "lucide-react";
+import { Link } from "wouter";
+import { Page } from "@/components/desk/Page";
+import { CodeBox, CopyLine, Pane } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { TestModeToggle } from "@/components/TestModeToggle";
-import { StatusIndicator } from "@/components/StatusIndicator";
-import { Plug, Copy, Check, ExternalLink, Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { cn } from "@/lib/utils";
+import { quickstart } from "@/lib/quickstart";
+import neonHandler from "../../../integrations/neon-handler.ts?raw";
+import neonSql from "../../../integrations/neon-schema.sql?raw";
+import supabaseHandler from "../../../integrations/supabase-edge-function.ts?raw";
+import supabaseSql from "../../../integrations/supabase-schema.sql?raw";
+
+const sdks = {
+  node: { name: "Node.js", install: "npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz", code: quickstart.JavaScript, file: "/sdk/railorpay-0.5.1.tgz" },
+  python: { name: "Python", install: "pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl", code: quickstart.Python, file: "/sdk/railorpay-0.5.0-py3-none-any.whl" },
+};
+
+const stores = {
+  supabase: { name: "Supabase", sql: supabaseSql, title: "Add the Edge Function", note: <>Save it as <code>supabase/functions/arcpay-webhook/index.ts</code>, then deploy it.</>, code: supabaseHandler, file: "supabase-edge-function.ts" },
+  neon: { name: "Neon", sql: neonSql, title: "Add the handler", note: "Put it in a Next.js or Express API route.", code: neonHandler, file: "neon-handler.ts" },
+};
 
 export default function DashboardIntegrations() {
-  const { toast } = useToast();
-  const [copied, setCopied] = useState<string | null>(null);
-  const [selectedEvents, setSelectedEvents] = useState<string[]>([
-    "payment.intent.completed",
-    "invoice.paid",
-    "payout.completed",
-  ]);
+  const [sdk, setSdk] = useState<keyof typeof sdks>("node");
+  const [store, setStore] = useState<keyof typeof stores>("supabase");
+  const kit = sdks[sdk], place = stores[store];
 
-  const { data: subscriptions = [] } = useQuery<any[]>({
-    queryKey: ["/api/webhooks/subscriptions"],
-  });
+  return <Page title="Integrations">
+    <div className="ways">
+      <Link href="/dashboard/payment-links#new"><i data-coin=""><img src="/brand/scene/coin-2.webp" alt="" loading="lazy"/></i><div><b>Payment link</b><p>No code. Make a link and share it anywhere.</p><span>Create one<ArrowUpRight/></span></div></Link>
+      <a href="#sdk"><i><img src="/brand/scene/slab.webp" alt="" loading="lazy"/></i><div><b>Hosted checkout</b><p>Create a payment from your server, then send the customer to its checkout page.</p><span>See the code<ArrowUpRight/></span></div></a>
+      <Link href="/developers/webhooks"><i><img src="/brand/scene/signal.webp" alt="" loading="lazy" style={{ objectPosition: "50% 30%" }}/></i><div><b>Webhooks</b><p>Your server hears about each payment the moment it changes.</p><span>Add an endpoint<ArrowUpRight/></span></div></Link>
+    </div>
 
-  const webhookSecret = subscriptions[0]?.secret || "your-webhook-secret";
-
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(id);
-    toast({ title: "Copied", description: "Copied to clipboard" });
-    setTimeout(() => setCopied(null), 2000);
-  };
-
-  const style = {
-    "--sidebar-width": "var(--sidebar-width-expanded, 260px)",
-    "--sidebar-width-icon": "var(--sidebar-width-collapsed, 72px)",
-  };
-
-  return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full">
-        <DashboardSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <DashboardHeader title="Integrations" subtitle="Connect Railor Pay to the tools you use" showSearch={false} />
-
-          <main className="flex-1 overflow-auto bg-background">
-            <div className="max-w-[1200px] mx-auto px-6 py-8">
-              {/* Page Header */}
-              <div className="mb-8">
-                <h2 className="text-2xl font-semibold mb-2">Integration Options</h2>
-                <p className="text-sm text-muted-foreground">
-                  Choose the integration method that works best for your needs.
-                </p>
-              </div>
-
-              {/* Primary Options - Grid Layout */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-                {/* 1. Hosted Checkout (Recommended) */}
-                <Card className="border border-border rounded-[14px] transition-all duration-150 hover:border-border/80 hover:shadow-[0_4px_12px_rgba(16,24,40,0.06)]">
-                  <CardHeader className="pb-4">
-                    <div className="flex items-start justify-between gap-3 mb-2">
-                      <CardTitle className="text-lg font-semibold">Hosted Checkout</CardTitle>
-                      <Badge 
-                        className="bg-[#eef4ff] text-[#3538cd] border-[#c7d7fe] text-xs font-medium px-2 py-0.5 rounded-full"
-                      >
-                        Recommended
-                      </Badge>
-                    </div>
-                    <CardDescription className="text-sm">
-                      No code required. Redirect customers to our secure checkout page.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <p className="text-sm text-muted-foreground">
-                      Create a payment and redirect customers to the checkout URL. Perfect for quick integrations.
-                    </p>
-                    
-                    {/* Code Block - Secondary */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-muted-foreground"><a href="/sdk/railorpay-0.5.1.tgz" download>Download Node.js SDK ↓</a></span>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 px-2 text-xs"
-                          onClick={() => copyToClipboard(quickstart.JavaScript, "hosted-checkout")}
-                        >
-                          {copied === "hosted-checkout" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                        </Button>
-                      </div>
-                      <div className="bg-[#f8fafc] border border-[#e4e7ec] rounded-[10px] p-3.5">
-                        <pre className="text-[13px] font-mono leading-relaxed overflow-x-auto">
-                          <code className="text-foreground">{quickstart.JavaScript}</code>
-                        </pre>
-                      </div>
-                    </div>
-
-                    <Button variant="outline" size="sm" className="w-full" onClick={() => window.open("/docs#quickstart", "_blank")}>
-                      <ExternalLink className="w-3 h-3 mr-1.5" />
-                      View Documentation
-                    </Button>
-                  </CardContent>
-                </Card>
-
-                {/* 2. Payment Links (No code) - Simplified */}
-                <Card className="border border-border rounded-[14px] transition-all duration-150 hover:border-border/80 hover:shadow-[0_4px_12px_rgba(16,24,40,0.06)]">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold mb-2">Payment Links</CardTitle>
-                    <CardDescription className="text-sm">
-                      No code - Create shareable payment links directly from the dashboard.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <p className="text-sm text-muted-foreground">
-                      Generate payment links without writing any code. Share via email, SMS, or embed in your website.
-                    </p>
-                    <Button 
-                      onClick={() => window.location.href = "/dashboard/payment-links"}
-                      className="w-full h-10 font-medium rounded-[10px]"
-                    >
-                      Create Payment Link
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Visual Divider */}
-              <div className="border-t border-border my-8" />
-
-              {/* Advanced Option */}
-              <div className="mb-8">
-                <Card className="border border-border rounded-[14px] transition-all duration-150 hover:border-border/80 hover:shadow-[0_4px_12px_rgba(16,24,40,0.06)]">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-lg font-semibold mb-2">SDK Integration</CardTitle>
-                    <CardDescription className="text-sm">
-                      Advanced - Full control with our Node.js or Python SDKs.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <p className="text-sm text-muted-foreground">
-                      Best for custom checkout flows and advanced routing. For developers who need full control over the payment flow.
-                    </p>
-                    
-                    <Tabs defaultValue="node" className="space-y-4">
-                      <TabsList className="h-8">
-                        <TabsTrigger value="node" className="text-xs px-3 py-1.5">Node.js</TabsTrigger>
-                        <TabsTrigger value="python" className="text-xs px-3 py-1.5">Python</TabsTrigger>
-                      </TabsList>
-                      
-                      <TabsContent value="node" className="space-y-3">
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-medium text-muted-foreground">Set RAILOR_PAY_SECRET_KEY on your server</span>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => copyToClipboard(quickstart.JavaScript, "sdk-node")}
-                            >
-                              {copied === "sdk-node" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                            </Button>
-                          </div>
-                          <div className="bg-[#f8fafc] border border-[#e4e7ec] rounded-[10px] p-3.5">
-                            <pre className="text-[13px] font-mono leading-relaxed overflow-x-auto">
-                              <code className="text-foreground">{`npm install https://pay.railor.xyz/sdk/railorpay-0.5.1.tgz\n\n${quickstart.JavaScript}`}</code>
-                            </pre>
-                          </div>
-                        </div>
-                      </TabsContent>
-                      
-                      <TabsContent value="python" className="space-y-3">
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-medium text-muted-foreground"><a href="/sdk/railorpay-0.5.0-py3-none-any.whl" download>Download Python SDK ↓</a></span>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => copyToClipboard(quickstart.Python, "sdk-python")}
-                            >
-                              {copied === "sdk-python" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                            </Button>
-                          </div>
-                          <div className="bg-[#f8fafc] border border-[#e4e7ec] rounded-[10px] p-3.5">
-                            <pre className="text-[13px] font-mono leading-relaxed overflow-x-auto">
-                              <code className="text-foreground">{`pip install https://pay.railor.xyz/sdk/railorpay-0.5.0-py3-none-any.whl\n\n${quickstart.Python}`}</code>
-                            </pre>
-                          </div>
-                        </div>
-                      </TabsContent>
-                    </Tabs>
-                    
-                    <Button variant="outline" size="sm" className="w-full" onClick={() => window.open("/docs#sdks", "_blank")}>
-                      <ExternalLink className="w-3 h-3 mr-1.5" />
-                      View SDK Documentation
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Database Integrations Section */}
-              <div className="pt-6 border-t border-border">
-                <div className="mb-6">
-                  <h2 className="text-xl font-semibold mb-2">Database Integrations</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Copy and paste these templates to automatically save payment data to your database.
-                  </p>
-                </div>
-
-                <Tabs defaultValue="supabase" className="space-y-4">
-                  <TabsList className="h-9">
-                    <TabsTrigger value="supabase" className="text-sm px-4">Supabase</TabsTrigger>
-                    <TabsTrigger value="neon" className="text-sm px-4">Neon DB</TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value="supabase" className="space-y-4">
-                    <Card className="border border-border rounded-[14px]">
-                      <CardHeader>
-                        <CardTitle className="text-base font-semibold">Supabase Integration</CardTitle>
-                        <CardDescription className="text-sm">
-                          Step 1: Copy the SQL schema and run it in your Supabase SQL Editor
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-medium text-muted-foreground">SQL Schema</span>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => copyToClipboard(`CREATE TABLE arcpay_payments...`, "supabase-sql")}
-                            >
-                              {copied === "supabase-sql" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                            </Button>
-                          </div>
-                          <div className="bg-[#f8fafc] border border-[#e4e7ec] rounded-[10px] p-3.5">
-                            <pre className="text-[13px] font-mono leading-relaxed overflow-x-auto">
-                              <code className="text-foreground">{`-- Run this in Supabase SQL Editor
-CREATE TABLE arcpay_payments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  payment_id TEXT UNIQUE NOT NULL,
-  amount DECIMAL(18, 6) NOT NULL,
-  currency TEXT NOT NULL,
-  status TEXT NOT NULL,
-  tx_hash TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);`}</code>
-                            </pre>
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium mb-2">Step 2: Copy the Edge Function code</p>
-                          <p className="text-xs text-muted-foreground mb-2">
-                            Save to: <code className="bg-muted px-1.5 py-0.5 rounded text-xs">supabase/functions/arcpay-webhook/index.ts</code>
-                          </p>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => window.open("/integrations/supabase-edge-function.ts", "_blank")}
-                          >
-                            <ExternalLink className="w-3 h-3 mr-1.5" />
-                            View Full Template
-                          </Button>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium mb-2">Step 3: Set webhook secret</p>
-                          <div className="flex items-center gap-2">
-                            <code className="bg-[#f8fafc] border border-[#e4e7ec] px-2.5 py-1.5 rounded text-xs flex-1 font-mono">{webhookSecret}</code>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8"
-                              onClick={() => copyToClipboard(webhookSecret, "webhook-secret")}
-                            >
-                              {copied === "webhook-secret" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-
-                  <TabsContent value="neon" className="space-y-4">
-                    <Card className="border border-border rounded-[14px]">
-                      <CardHeader>
-                        <CardTitle className="text-base font-semibold">Neon DB Integration</CardTitle>
-                        <CardDescription className="text-sm">
-                          Step 1: Copy the SQL schema and run it in your Neon SQL Editor
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-medium text-muted-foreground">SQL Schema</span>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => copyToClipboard(`CREATE TABLE arcpay_payments...`, "neon-sql")}
-                            >
-                              {copied === "neon-sql" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                            </Button>
-                          </div>
-                          <div className="bg-[#f8fafc] border border-[#e4e7ec] rounded-[10px] p-3.5">
-                            <pre className="text-[13px] font-mono leading-relaxed overflow-x-auto">
-                              <code className="text-foreground">{`-- Run this in Neon SQL Editor
-CREATE TABLE arcpay_payments (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  payment_id TEXT UNIQUE NOT NULL,
-  amount DECIMAL(18, 6) NOT NULL,
-  currency TEXT NOT NULL,
-  status TEXT NOT NULL,
-  tx_hash TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);`}</code>
-                            </pre>
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium mb-2">Step 2: Copy the handler code</p>
-                          <p className="text-xs text-muted-foreground mb-2">
-                            Add to your Next.js or Express API route
-                          </p>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => window.open("/integrations/neon-handler.ts", "_blank")}
-                          >
-                            <ExternalLink className="w-3 h-3 mr-1.5" />
-                            View Full Template
-                          </Button>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium mb-2">Step 3: Set webhook secret</p>
-                          <div className="flex items-center gap-2">
-                            <code className="bg-[#f8fafc] border border-[#e4e7ec] px-2.5 py-1.5 rounded text-xs flex-1 font-mono">{webhookSecret}</code>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8"
-                              onClick={() => copyToClipboard(webhookSecret, "webhook-secret-neon")}
-                            >
-                              {copied === "webhook-secret-neon" ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-                </Tabs>
-
-                <Card className="border border-border rounded-[14px] mt-6">
-                  <CardHeader>
-                    <CardTitle className="text-base font-semibold">Webhook Setup</CardTitle>
-                    <CardDescription className="text-sm">
-                      Register the HTTPS endpoint from your integration to receive payment events.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <a className="text-sm font-medium underline" href="/developers/webhooks">Manage webhook subscriptions</a>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-          </main>
+    <Pane id="sdk" title="Create a payment from your server" note="Set RAILOR_PAY_SECRET_KEY on your server first." action={<div className="chips" role="group" aria-label="Language">{(Object.keys(sdks) as (keyof typeof sdks)[]).map(key => <button type="button" key={key} aria-pressed={sdk === key} onClick={() => setSdk(key)}>{sdks[key].name}</button>)}</div>}>
+      <div className="form">
+        <CopyLine text={kit.install} label="Copy install command"/>
+        <CodeBox code={kit.code} title={kit.name}/>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><a href={kit.file} download><Download/>Download {kit.name} SDK</a></Button>
+          <Button asChild variant="ghost"><a href="/docs#sdks" target="_blank" rel="noopener">Read the docs<ArrowUpRight/></a></Button>
         </div>
       </div>
-    </SidebarProvider>
-  );
+    </Pane>
+
+    <Pane title="Save payments to your database" note="Three steps, then every payment lands in your own table." action={<div className="chips" role="group" aria-label="Database">{(Object.keys(stores) as (keyof typeof stores)[]).map(key => <button type="button" key={key} aria-pressed={store === key} onClick={() => setStore(key)}>{stores[key].name}</button>)}</div>}>
+      <ol className="steps-down">
+        <li><b>Create the tables</b><CodeBox code={place.sql} title="SQL" label="Copy SQL"/></li>
+        <li><b>{place.title}</b><p>{place.note}</p><CodeBox code={place.code} title={place.file} label="Copy code"/></li>
+        <li><b>Add the endpoint</b><p>Point a webhook at the address of your function. You get a signing secret once. Save it as <code>WEBHOOK_SECRET</code>.</p><div><Button asChild variant="outline"><Link href="/developers/webhooks">Add an endpoint<ArrowUpRight/></Link></Button></div></li>
+      </ol>
+    </Pane>
+  </Page>;
 }

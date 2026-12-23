@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { AppWindow, Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
 
 // Screenshot of an example workspace inside a guide. Opens full size in a dialog.
 export function DocScreen({ src, alt, label }: { src: string; alt: string; label?: string }) {
@@ -8,7 +8,7 @@ export function DocScreen({ src, alt, label }: { src: string; alt: string; label
   return (
     <figure className="doc-shot">
       <button type="button" aria-label={"Enlarge screenshot: " + alt} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
-        <span><AppWindow size={15} />{label || "Example screen"}<i><Maximize2 size={14} />Expand</i></span>
+        <span>{label || "Example screen"}<i><Maximize2 size={14} />Expand</i></span>
         <img src={src} alt={alt} loading="lazy" decoding="async" />
       </button>
       <figcaption>{alt}</figcaption>
