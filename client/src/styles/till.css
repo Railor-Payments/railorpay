@@ -95,8 +95,8 @@
 /* Wallet form */
 .till-form { display: grid; gap: 22px; }
 .till-from legend { margin-bottom: 10px; font-weight: 500; }
-.till-from > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.till-from > div button { display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 0 15px; border: 1px solid var(--line-2); font-weight: 500; transition: border-color var(--fast), background-color var(--fast), box-shadow var(--fast); }
+.till-from > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.till-from > div button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 54px; padding: 0 8px; border: 1px solid var(--line-2); font-weight: 500; transition: border-color var(--fast), background-color var(--fast), box-shadow var(--fast); }
 .till-from > div button:hover { border-color: var(--ink); }
 .till-from > div button[aria-pressed="true"] { border-color: var(--brand-button, var(--sky-700)); box-shadow: inset 0 0 0 1px var(--brand-button, var(--sky-700)); background: color-mix(in srgb, var(--brand-button, var(--sky-500)) 6%, #fff); }
 .till-from img { width: 24px; height: 24px; object-fit: contain; }

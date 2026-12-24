@@ -7,7 +7,7 @@ import { arcNetworks } from "../../shared/arcNetwork.js";
 
 import { addressTopic, hasCheckoutTransfer, TRANSFER_TOPIC, type CheckoutReceipt, type ExpectedTransfer } from "./checkoutReceipt.js";
 
-import { ARC_CHAIN_ID, ARC_RPC_URL, ARC_EXPLORER_URL as ARC_EXPLORER_BASE_URL } from "../config.js";
+import { arcRpc, ARC_CHAIN_ID, ARC_RPC_URL, ARC_EXPLORER_URL as ARC_EXPLORER_BASE_URL } from "../config.js";
 
 // Helper to make RPC calls with SSL error handling
 async function rpcCall(method: string, params: any[], allowInsecureFallback = true, rpcUrl = ARC_RPC_URL): Promise<any> {
@@ -76,7 +76,14 @@ async function rpcCall(method: string, params: any[], allowInsecureFallback = tr
 export function checkoutRpc(chainId: number): string {
   return chainId === 8453 ? process.env.BASE_MAINNET_RPC_URL || "https://mainnet.base.org"
     : chainId === 84532 ? process.env.BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org"
-    : chainId === 5042002 && ARC_CHAIN_ID === 5042 ? arcNetworks[5042002].rpc : ARC_RPC_URL;
+    : arcRpc(chainId === 5042 || chainId === 5042002 ? chainId : ARC_CHAIN_ID);
+}
+
+/** True when this network's RPC answers for the network it should. */
+export async function networkAnswers(chainId: number): Promise<boolean> {
+  const { result } = await rpcCall("eth_chainId", [], false, checkoutRpc(chainId));
+  if (!result) throw new Error("No chain ID returned");
+  return Number(result) === chainId;
 }
 
 export async function checkoutBlock(chainId: number): Promise<number> {

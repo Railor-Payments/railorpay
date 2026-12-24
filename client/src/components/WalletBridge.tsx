@@ -103,12 +103,12 @@ export default function WalletBridge({address,test,back,initialSource,target="Ar
     {back && <button type="button" className="bridge-back" disabled={busy} onClick={back}><ArrowLeft size={16}/>Back to checkout</button>}
     <fieldset disabled={busy||resume||!!order} onChange={()=>{setQuote("");setSignedQuote("");setSolanaAccount("");setError("")}}>
       <div className="bridge-ends">
-        <label className="bridge-end"><span>From</span><img width="28" height="28" src={chainIcon(source)} alt=""/><select value={source} onChange={e=>{if(e.target.value===destination)setDestination(chains.find(c=>c!==destination&&!c.startsWith("Ethereum"))!);setSource(e.target.value)}}>
-          {chains.filter(c=>!back||c!==receiverChain).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
+        <label className="bridge-end"><span>From</span><img width="28" height="28" src={chainIcon(source)} alt=""/><select value={source} onChange={e=>{if(e.target.value===destination)setDestination(chains.find(c=>c!==destination)!);setSource(e.target.value)}}>
+          {(chains.some(c=>c===source)?chains:[source,...chains]).filter(c=>!back||c!==receiverChain).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
         </select></label>
         <ArrowRight size={18} aria-hidden/>
         <label className="bridge-end"><span>To</span><img width="28" height="28" src={chainIcon(destination)} alt=""/><select disabled={!!back} value={destination} onChange={e=>setDestination(e.target.value)}>
-          {chains.filter(c=>c!==source&&!c.startsWith("Ethereum")).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
+          {chains.filter(c=>c!==source).map(c=><option key={c} value={c}>{c.replace("_"," ")}</option>)}
         </select></label>
       </div>
       <label className="bridge-amount"><span>Amount in USDC</span><input value={amount} onChange={e=>setAmount(e.target.value)} inputMode="decimal" placeholder="0.00"/><em><TokenLogo currency="USDC" size={22}/>USDC</em></label>

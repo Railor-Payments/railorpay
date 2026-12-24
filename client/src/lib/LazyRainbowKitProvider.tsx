@@ -38,7 +38,7 @@ export function LazyRainbowKitProvider({ children }: LazyRainbowKitProviderProps
         const [
           { WagmiProvider, http },
           { RainbowKitProvider, getDefaultConfig, lightTheme, darkTheme },
-          { mainnet, sepolia, base, baseSepolia },
+          { base, baseSepolia },
         ] = await Promise.all([
           import("wagmi"),
           import("@rainbow-me/rainbowkit"),
@@ -101,15 +101,13 @@ export function LazyRainbowKitProvider({ children }: LazyRainbowKitProviderProps
           wagmiConfig = getDefaultConfig({
             appName: 'Railor Pay',
             projectId: projectId || '00000000000000000000000000000000',
-            chains: [arcTestnet, arcMainnet, baseSepolia, base, mainnet, sepolia],
+            chains: [arcTestnet, arcMainnet, baseSepolia, base],
             ssr: false,
             transports: {
               [arcTestnet.id]: http(),
               [arcMainnet.id]: http(),
               [baseSepolia.id]: http(),
               [base.id]: http(),
-              [mainnet.id]: http(),
-              [sepolia.id]: http(),
             },
           });
         } catch (wsError: any) {
@@ -122,15 +120,13 @@ export function LazyRainbowKitProvider({ children }: LazyRainbowKitProviderProps
             wagmiConfig = getDefaultConfig({
               appName: 'Railor Pay',
               projectId: projectId || '00000000000000000000000000000000',
-              chains: [arcTestnet, arcMainnet, baseSepolia, base, mainnet, sepolia],
+              chains: [arcTestnet, arcMainnet, baseSepolia, base],
               ssr: false,
               transports: {
                 [arcTestnet.id]: http(),
                 [arcMainnet.id]: http(),
                 [baseSepolia.id]: http(),
                 [base.id]: http(),
-                [mainnet.id]: http(),
-                [sepolia.id]: http(),
               },
             });
           } else {

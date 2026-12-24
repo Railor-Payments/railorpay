@@ -3,13 +3,14 @@ import { createAdapterFromProvider } from "@circle-fin/adapter-viem-v2";
 import type { Address, EIP1193Provider } from "viem";
 
 export const networks = {
-  test: ["Arc_Testnet", "Base_Sepolia", "Ethereum_Sepolia", "Solana_Devnet"],
-  live: ["Arc", "Base", "Ethereum", "Solana"],
+  test: ["Arc_Testnet", "Base_Sepolia", "Solana_Devnet"],
+  live: ["Arc", "Base", "Solana"],
 } as const;
 
 export async function prepareBridge(provider: EIP1193Provider, account: Address, test: boolean, source: string, destination: string, amount: string, expectedSolana?: string) {
   const chains = test ? networks.test : networks.live;
-  const from = chains.find(c => c === source);
+  // Ethereum is no longer offered. A transfer already sent from it can still be finished.
+  const from = ([...chains, test ? "Ethereum_Sepolia" : "Ethereum"] as const).find(c => c === source);
   const to = chains.find(c => c === destination);
   if (!from || !to || from === to) throw new Error("Choose two different networks in the same mode.");
   if (!/^\d+(\.\d{1,6})?$/.test(amount) || !(Number(amount)>0)) throw new Error("Enter a positive USDC amount with up to six decimal places.");
@@ -17,7 +18,6 @@ export async function prepareBridge(provider: EIP1193Provider, account: Address,
   if (wallet?.toLowerCase() !== account.toLowerCase()) throw new Error("Reconnect the selected wallet.");
   const kit = new BridgeKit();
   const adapter = await createAdapterFromProvider({provider});
-  if(to.startsWith("Ethereum")) throw new Error("Ethereum is a funding network only.");
   const toSolana=to.startsWith("Solana");
   const solana = toSolana || from.startsWith("Solana") ? await (await import("./solanaSource")).solanaSource(test,expectedSolana) : undefined;
   const sender=toSolana ? adapter : solana?.adapter ?? adapter;

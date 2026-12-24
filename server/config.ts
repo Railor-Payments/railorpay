@@ -15,7 +15,12 @@ const projectRoot = process.cwd();
 
 export const ARC_CHAIN_ID = Number(process.env.ARC_CHAIN_ID || "5042002");
 const network = arcNetwork(ARC_CHAIN_ID);
-export const ARC_RPC_URL = process.env.ARC_RPC_URL || network.rpc;
+/** ARC_RPC_URL is the older setting. It only ever meant the network this server runs on. */
+export function arcRpc(chainId: number): string {
+  return (chainId === 5042 ? process.env.ARC_MAINNET_RPC_URL : process.env.ARC_TESTNET_RPC_URL)
+    || (chainId === ARC_CHAIN_ID ? process.env.ARC_RPC_URL : undefined) || arcNetwork(chainId).rpc;
+}
+export const ARC_RPC_URL = arcRpc(ARC_CHAIN_ID);
 export const ARC_EXPLORER_URL = process.env.ARC_EXPLORER_URL || network.explorer;
 
 // PaymentRegistry Contract Configuration

@@ -17,8 +17,6 @@ import { checkoutAuthorizationMessage, checkoutIntentMessage } from "@shared/che
 import { CheckoutFrame, Payee } from "@/components/CheckoutFrame";
 import { Track } from "@/components/rail/Track";
 
-const UsdtFunding = lazy(()=>import("@/components/UsdtFunding"));
-const fundingAddress=import.meta.env.VITE_ETHEREUM_CCTP_FUNDING_ADDRESS;
 const WalletBridge = lazy(() => import("@/components/WalletBridge"));
 
 const transferAbi = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"]);
@@ -122,8 +120,6 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
   const publicClient = usePublicClient({ chainId: payment.chainId });
   const [attempt, setAttempt] = useState(() => readAttempt(storageKey));
   const [email, setEmail] = useState("");
-  const [useUsdt,setUseUsdt]=useState(false);
-  const canSwapUsdt=!payment.isTest && payment.currency==="USDC" && fundingAddress && isAddress(fundingAddress);
   const [funding,setFunding] = useState(false);
   const sol=isSolana(payment.chainId);
   const [solPending,setSolPending]=useState(()=>{try{return !!localStorage.getItem("railorpay:sol:"+payment.id)}catch{return false}});
@@ -370,10 +366,7 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
     <h2>Bridge & pay</h2>
     <p className="till-help">Circle CCTP funds your {payment.chainName} wallet. Checkout then requests payment automatically. Keep enough for network gas and approve each step in your wallet.</p>
     <Suspense fallback={<button type="button" className="btn btn-line" onClick={()=>setFunding(false)}>Cancel loading bridge</button>}>
-      {canSwapUsdt && useUsdt && origin==="Ethereum" && targetChain ?
-        <UsdtFunding key={address} gateway={fundingAddress} payer={address} id={payment.id} chainId={targetChain} amount={payment.totalAmount??payment.amount}
-          before={checkOpen} back={()=>{setFunding(false);setUseUsdt(false)}} complete={recipient=>{setFunding(false);setUseUsdt(false);setOrigin(target);setFunded(recipient)}}/> :
-      <WalletBridge key={address} address={address} test={payment.isTest} initialSource={origin} target={target} order={{amount:payment.totalAmount??payment.amount,before:checkOpen,complete:recipient=>{setFunding(false);setOrigin(target);setFunded(recipient)}}} back={()=>{setFunding(false);setOrigin(target)}}/>}
+      <WalletBridge key={address} address={address} test={payment.isTest} initialSource={origin} target={target} order={{amount:payment.totalAmount??payment.amount,before:checkOpen,complete:recipient=>{setFunding(false);setOrigin(target);setFunded(recipient)}}} back={()=>{setFunding(false);setOrigin(target)}}/>
     </Suspense>
   </section>;
 
@@ -381,16 +374,15 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
   return <form onSubmit={pay} className="till-form">
     {!attempt && !solPending && !working && payment.currency==="USDC" ? <fieldset className="till-from">
       <legend>Where is your USDC?</legend>
-      <div role="group" aria-label="USDC source">{["Arc","Solana","Base","Ethereum"].map((name,i)=>
-        <button type="button" key={name} onClick={()=>{setOrigin(name);setUseUsdt(false);setError("")}} aria-pressed={origin===name}>
-          <img src={"/brand/"+["arc-icon.png","chains/solana.svg","chains/base.svg","chains/ethereum.svg"][i]} alt="" width="24" height="24"/>{name}
+      <div role="group" aria-label="USDC source">{["Arc","Solana","Base"].map((name,i)=>
+        <button type="button" key={name} onClick={()=>{setOrigin(name);setError("")}} aria-pressed={origin===name}>
+          <img src={"/brand/"+["arc-icon.png","chains/solana.svg","chains/base.svg"][i]} alt="" width="24" height="24"/>{name}
         </button>)}</div>
       {bridging?<p>{sol?"Connect the EVM source wallet first.":"Connect your "+target+" receiving wallet first."} Bridge USDC from {origin}{payment.isTest?(origin==="Solana"?" Devnet":" Sepolia"):""} with Circle CCTP, then pay the merchant on {target}. {origin==="Solana"||sol?"You’ll also need Phantom or Solflare.":""} Gas and bridge fees may apply.</p>:<p>Pay directly on {payment.chainName}.</p>}
-      {canSwapUsdt && origin==="Ethereum" && <label className="till-check"><input type="checkbox" checked={useUsdt} onChange={e=>setUseUsdt(e.target.checked)}/>Swap Ethereum USDT to USDC in checkout</label>}
-      {!payment.isTest && ((!canSwapUsdt && origin==="Ethereum") || origin==="Solana") && <details>
-        <summary>Have USDT on {origin}?<ChevronDown size={16} aria-hidden/></summary>
+      {!payment.isTest && origin==="Solana" && <details>
+        <summary>Have USDT on Solana?<ChevronDown size={16} aria-hidden/></summary>
         <p>Swap USDT for native USDC in the same wallet first. Check the exchange rate, fees and minimum received, then return here. The swap does not pay this order.</p>
-        <a className="text-link" target="_blank" rel="noreferrer" href={origin==="Solana"?"https://jup.ag/swap/USDT-USDC":"https://app.uniswap.org/swap?chain=mainnet&inputCurrency=0xdac17f958d2ee523a2206206994597c13d831ec7&outputCurrency=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"}>Swap on {origin==="Solana"?"Jupiter":"Uniswap"} <ArrowUpRight size={16}/></a>
+        <a className="text-link" target="_blank" rel="noreferrer" href="https://jup.ag/swap/USDT-USDC">Swap on Jupiter <ArrowUpRight size={16}/></a>
       </details>}
     </fieldset> : <div className="till-token">{payment.currency==="USDC"||payment.currency==="EURC"?<TokenLogo currency={payment.currency} size={28}/>:<Wallet size={20} />}<b>{payment.currency}</b><span>{payment.chainName || "Arc"}</span></div>}
     <label className="field"><span>Email receipt <i>optional</i></span><input type="email" name="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" disabled={!!working} /></label>
@@ -403,7 +395,7 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
       {({ mounted, account, openConnectModal }: { mounted: boolean; account?: unknown; openConnectModal: () => void }) => {
         if (!mounted) return <button className="btn till-act" disabled>Loading wallet…</button>;
         if (!account) return <button className="btn till-act" type="button" onClick={openConnectModal}>{sol?"Connect "+origin+" wallet":bridging?"Connect "+target+" wallet":"Connect wallet"} <ArrowRight size={18} /></button>;
-        if(bridging)return <button type="button" className="btn till-act" onClick={()=>setFunding(true)}>{useUsdt?"Review USDT swap":"Review route from "+origin} <ArrowRight size={18}/></button>;
+        if(bridging)return <button type="button" className="btn till-act" onClick={()=>setFunding(true)}>{"Review route from "+origin} <ArrowRight size={18}/></button>;
 
         return <button className="btn till-act" type="submit" disabled={!!working} data-busy={!!working}>
           {working ? <>{busy}{working}</> : <>

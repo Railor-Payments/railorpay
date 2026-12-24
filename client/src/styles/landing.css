@@ -150,7 +150,8 @@
 .flow-way span { justify-content: center; color: var(--text-3); }
 .flow-way span[data-on="true"] { background: var(--ink); color: #fff; }
 .flow-way svg { width: 1em; height: 1em; }
-.flow-net { gap: .5em; }
+.flow-net { grid-template-columns: repeat(3, 1fr); gap: .4em; }
+.flow-net span { justify-content: center; padding-inline: .3em; }
 .flow-net span { border: 1px solid var(--line-2); }
 .flow-net span[data-on="true"] { border-color: var(--sky-700); box-shadow: inset 0 0 0 1px var(--sky-700); background: var(--sky-100); }
 .flow-net img { width: 1.4em; height: 1.4em; }

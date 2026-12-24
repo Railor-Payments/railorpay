@@ -343,7 +343,7 @@ Every link, invoice, QR code and API checkout opens the same hosted page on `pay
 The left side shows your business name, the amount and the description. The customer sees one total. The right side has two tabs:
 
 - **Scan QR** — open by default on a computer. The customer scans it with their phone camera or wallet app and pays there. A timer shows when the checkout expires, and the page updates by itself once the payment confirms.
-- **Pay with wallet** — open by default on a phone. The customer chooses where their USDC is (Arc, Base, Solana or Ethereum), adds an email for a receipt and connects a wallet.
+- **Pay with wallet** — open by default on a phone. The customer chooses where their USDC is (Arc, Base or Solana), adds an email for a receipt and connects a wallet.
 
 ![Hosted checkout with the order summary on the left and the scan-to-pay QR open on the right](/images/docs/checkout.webp "Checkout")
 

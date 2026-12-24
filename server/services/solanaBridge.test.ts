@@ -8,8 +8,8 @@ test("funding choices use Circle USDC on the correct mainnet or test network",()
   const kit = new BridgeKit();
   for(const mode of ["live","test"] as const){
     const chains=kit.getSupportedChains({isTestnet:mode==="test"});
-    assert.deepEqual(networks[mode].map(name=>chains.find(c=>c.chain===name)?.cctp?.domain),[26,6,0,5]);
-    const mint=chains.find(c=>c.chain===networks[mode][3])?.usdcAddress;
+    assert.deepEqual(networks[mode].map(name=>chains.find(c=>c.chain===name)?.cctp?.domain),[26,6,5]);
+    const mint=chains.find(c=>c.chain===networks[mode][2])?.usdcAddress;
     assert.equal(mint,mode==="live"?"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v":"4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
   }
 });

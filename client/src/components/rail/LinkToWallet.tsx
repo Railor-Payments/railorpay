@@ -21,7 +21,7 @@ function Phone({ step }: { step: number }) {
         <em>Design deposit</em>
       </div>
       <div className="flow-way"><span><QrCode/>Scan QR</span><span data-on="true"><Wallet/>Pay with wallet</span></div>
-      <div className="flow-net">{[["arc-icon.png", "Arc"], ["chains/solana.svg", "Solana"], ["chains/base.svg", "Base"], ["chains/ethereum.svg", "Ethereum"]].map(([src, name], i) =>
+      <div className="flow-net">{[["arc-icon.png", "Arc"], ["chains/solana.svg", "Solana"], ["chains/base.svg", "Base"]].map(([src, name], i) =>
         <span key={name} data-on={i === 0}><img src={"/brand/" + src} alt="" width="22" height="22"/>{name}</span>)}</div>
       <Track count={26} filled={step === 3 ? 15 : 0} state={step > 3 ? "ok" : undefined} wide/>
       <div className="flow-pay" data-paid={step > 3}>{step > 3 ? <><Check/>Paid</> : step === 3 ? "Confirming on Arc" : "Pay 250.00 USDC"}</div>

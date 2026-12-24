@@ -18,7 +18,7 @@ const stages: [DemoStatus, string][] = [["created", "Created"], ["upi_pending", 
 const MOCK_EXCHANGE_RATE = 89.5;
 const DEMO_AMOUNT = 1000;
 const BRIDGE_FEE = .05;
-const chains = [{ id: "ethereum", name: "Ethereum" }, { id: "base", name: "Base" }, { id: "arc", name: "Arc" }];
+const chains = [{ id: "solana", name: "Solana" }, { id: "base", name: "Base" }, { id: "arc", name: "Arc" }];
 const providers = ["PayPal", "Stripe", "Razorpay", "Cashfree", "Instamojo"];
 
 export function MoRDemo({ merchant }: { merchant?: Merchant }) {
@@ -76,7 +76,7 @@ function SwapDemo() {
 }
 
 function BridgeDemo() {
-  const [from, setFrom] = useState("ethereum");
+  const [from, setFrom] = useState("solana");
   const [to, setTo] = useState("base");
   const [input, setInput] = useState("");
   const amount = parseFloat(input);

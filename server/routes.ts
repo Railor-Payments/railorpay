@@ -32,6 +32,7 @@ import { registerVerificationRoutes } from "./routes/verification.js";
 import { registerProofRoutes } from "./routes/proofs.js";
 import { registerQRCodeRoutes } from "./routes/qrCodes.js";
 import { registerSolanaRoutes } from "./routes/solana.js";
+import { registerNetworkRoutes } from "./routes/networks.js";
 import { registerCustomerRoutes } from "./routes/customer.js";
 import { BLOCKED, isBlocked } from "./services/blockedMerchants.js";
 import { registerJobRoutes } from "./routes/jobs.js";
@@ -2111,6 +2112,7 @@ export async function registerRoutes(
   registerProofRoutes(app);
   registerQRCodeRoutes(app);
   registerSolanaRoutes(app);
+  registerNetworkRoutes(app);
   registerCustomerRoutes(app);
   registerJobRoutes(app);
   registerApiKeyRoutes(app);

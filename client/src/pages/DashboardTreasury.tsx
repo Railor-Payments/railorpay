@@ -75,7 +75,7 @@ export default function DashboardTreasury() {
       </div>
     </Scene>
 
-    <Pane title="Move USDC to another network" note="Between Arc, Base and Ethereum, or in from Solana, with Circle CCTP. You see the estimated fees before you confirm in your wallet."
+    <Pane title="Move USDC to another network" note="Between Arc, Base and Solana, with Circle CCTP. You see the estimated fees before you confirm in your wallet."
       action={<Button asChild variant="outline"><Link href="/dashboard/bridge">Bridge USDC</Link></Button>}/>
 
     <Pane title="Recent activity" flush action={<Link href="/dashboard/transactions" className="pane-link">View all<ArrowUpRight/></Link>}>
