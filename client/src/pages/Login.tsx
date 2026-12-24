@@ -363,7 +363,7 @@ export default function Login() {
         <img src={"/brand/"+id+".png"} alt="" width="18" height="18"/> Continue with {id==="google"?"Google":"GitHub"}
       </button>)}</div>
       {options && (!options.google || !options.github || !options.email) && <small>Dimmed sign-in options aren’t configured here.</small>}
-      <div className="auth-swap"><button type="button" onClick={()=>select("wallet")} disabled={busy}><Wallet size={16}/> Use wallet</button><button type="button" onClick={()=>select("password")} disabled={busy}><KeyRound size={16}/> Use password</button></div>
+      <div className="auth-swap"><button type="button" onClick={()=>select("password")} disabled={busy}><KeyRound size={16}/> Use password</button></div>
     </> : <div className="auth-swap"><button type="button" onClick={()=>select("email")} disabled={busy}><ArrowLeft size={16}/> Back to email</button></div>}
   </AuthFrame>;
 }

@@ -178,9 +178,11 @@ Get from a new account to your first test payment in about five minutes. You nee
 
 #### Sign in
 
-Open [Sign in](https://pay.railor.xyz/login) and enter your work email. Railor Pay emails you a one-time code. You can also sign in with a password or by connecting a wallet. A wallet sign-in only proves that you own the address. It never moves funds.
+Open [Sign in](https://pay.railor.xyz/login) and enter your work email. Railor Pay emails you a one-time code. You can also continue with Google or GitHub, or use a password.
 
-![Sign-in page with a work email field and wallet and password options beside a coastal railway at dusk](/images/docs/login.webp "Sign in")
+Signed up with a wallet? Open [Wallet sign-in](https://pay.railor.xyz/login?method=wallet). It only proves that you own the address and never moves funds.
+
+![Sign-in page with a work email field and Google, GitHub and password options beside a coastal railway at dusk](/images/docs/login.webp "Sign in")
 
 #### Add a receiving address
 
