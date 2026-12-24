@@ -21,6 +21,9 @@
 .auth-swap button + button { border-left: 1px solid var(--line); }
 .auth-swap button:hover { color: var(--text); background: var(--mist); }
 .auth-form small { display: block; margin-top: 12px; font-size: .875rem; color: var(--text-3); }
+.auth-old { margin-top: 18px; font-size: .875rem; color: var(--text-3); text-align: center; }
+.auth-old button { padding: 6px 2px; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.auth-old button:hover { color: var(--text); }
 .auth-legal { font-size: .875rem; color: var(--text-3); text-align: center; }
 .auth-legal a { text-decoration: underline; text-underline-offset: 3px; }
 .auth-wallet { display: grid; gap: 14px; }

@@ -364,6 +364,7 @@ export default function Login() {
       </button>)}</div>
       {options && (!options.google || !options.github || !options.email) && <small>Dimmed sign-in options aren’t configured here.</small>}
       <div className="auth-swap"><button type="button" onClick={()=>select("password")} disabled={busy}><KeyRound size={16}/> Use password</button></div>
+      <p className="auth-old">Signed up with a wallet? <button type="button" onClick={()=>select("wallet")} disabled={busy}>Sign in here</button></p>
     </> : <div className="auth-swap"><button type="button" onClick={()=>select("email")} disabled={busy}><ArrowLeft size={16}/> Back to email</button></div>}
   </AuthFrame>;
 }
