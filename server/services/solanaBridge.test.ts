@@ -17,7 +17,7 @@ test("funding choices use Circle USDC on the correct mainnet or test network",()
 test("Solana adapter resolves an injected account without authorizing a transfer",async()=>{
   const publicKey={toBase58:()=>"11111111111111111111111111111111"};
   const wallet={publicKey,connect:async()=>({publicKey}),signTransaction:()=>assert.fail("No signature needed")};
-  Object.defineProperty(globalThis,"window",{value:{phantom:{solana:wallet}},configurable:true});
+  Object.defineProperty(globalThis,"window",{value:{location:{origin:"https://pay.example"},phantom:{solana:wallet}},configurable:true});
   try {
     const {owner,adapter}=await solanaSource(true);
     assert.equal(owner, publicKey.toBase58());

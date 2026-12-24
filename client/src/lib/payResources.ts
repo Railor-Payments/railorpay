@@ -30,7 +30,7 @@ function comparison(slug: string, name: string, description: string, example: st
       section("What would a $1,000 order cost?", example,
         "This example assumes a USD-equivalent subtotal, no surcharge and a merchant-paid processing fee. It excludes network costs, currency conversion, bridge fees and negotiated discounts."),
       section("Where does the money go?", workflow,
-        "With Railor Pay, a customer approves a stablecoin payment in their wallet. The checkout shows the merchant share and the processing fee. The receiving wallet and network determine where the merchant share arrives."),
+        "With Railor Pay, a customer approves a stablecoin payment in their wallet. The customer sees one total. The merchant sees their share and the processing fee in the dashboard. The receiving wallet and network determine where the merchant share arrives."),
       section("Which setup fits your business?", selection, test),
     ],
     links: [...sources, pricing, calculator],

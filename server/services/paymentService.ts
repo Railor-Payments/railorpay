@@ -1,4 +1,4 @@
-import { solanaFee, solanaOwner, verifySolanaOrder } from "./solanaReceipt.js";
+import { solanaFee, solanaOwner, solanaReady, verifySolanaOrder } from "./solanaReceipt.js";
 import { isSolana, acceptsSettlement } from "../../shared/settlement.js";
 /**
  * Payment Service
@@ -12,11 +12,17 @@ import { dispatchWebhook } from "./webhookService.js";
 import { notifyPaymentOutcome } from "./merchantNotifications.js";
 import { verifyTransaction, getExplorerLink, verifyCheckoutTransfers } from "./arcService.js";
 import { recordPaymentProofOnChain } from "./contractService.js";
-import { parseUnits, verifyMessage } from "viem";
-import { checkoutAuthorizationMessage } from "../../shared/checkoutFee.js";
+import { createHmac } from "crypto";
+import { parseUnits } from "viem";
+import { BLOCKED, isBlocked } from "./blockedMerchants.js";
+import { paysForPremium } from "./premiumPayment.js";
+import { signedByPayer } from "./payerSignature.js";
+import { checkoutAuthorizationMessage, checkoutIntentMessage } from "../../shared/checkoutFee.js";
 import { CheckoutError, checkoutNetwork, checkoutMetadata, getCheckoutSpec } from "./checkoutSpec.js";
 import type { ExpectedTransfer } from "./checkoutReceipt.js";
 import { cache, cacheKeys } from "../lib/cache.js";
+
+type CreatedPayment = Omit<typeof payments.$inferSelect, "platformFee" | "platformFeeWallet" | "netMerchantAmount" | "gasSponsored">;
 
 export interface CreatePaymentRequest {
   merchantId: string;
@@ -43,7 +49,7 @@ export interface CreatePaymentRequest {
  * Create a new payment (PaymentIntent)
  * Supports idempotency via idempotencyKey
  */
-export async function createPayment(request: CreatePaymentRequest) {
+export async function createPayment(request: CreatePaymentRequest, again = false): Promise<CreatedPayment> {
   const dbInstance = requireDb();
   const test = request.isTest ?? true;
   const arc = checkoutNetwork(test);
@@ -52,11 +58,12 @@ export async function createPayment(request: CreatePaymentRequest) {
       (request.settlementCurrency && request.settlementCurrency !== request.currency)) {
     throw new CheckoutError(422, "Choose USDC on Base, Solana or Arc, or EURC on Arc. Convert other assets before payment.");
   }
+  if (await isBlocked(request.merchantId, request.merchantWallet)) throw new CheckoutError(403, BLOCKED);
   const sol = isSolana(chainId);
   const feeAddress = sol ? solanaFee(test) : undefined;
   if (sol) {
     if (!solanaOwner(request.merchantWallet)) throw new CheckoutError(422,"Choose a Solana receiving wallet.");
-    if (!feeAddress || !solanaOwner(feeAddress) || !(test ? process.env.VITE_SOLANA_DEVNET_RPC_URL : process.env.VITE_SOLANA_MAINNET_RPC_URL) || !(test ? process.env.SOLANA_DEVNET_RPC_URL : process.env.SOLANA_MAINNET_RPC_URL))
+    if (!solanaReady(test))
       throw new CheckoutError(503,"Solana checkout requires a configured RPC and processing wallet.");
     if (feeAddress === request.merchantWallet) throw new CheckoutError(422,"Choose a different receiving wallet.");
   }
@@ -179,9 +186,15 @@ export async function createPayment(request: CreatePaymentRequest) {
 
   // Insert payment (without platform_fee columns that don't exist yet)
   // Use .returning() with only the ID to avoid selecting missing columns
+  // One key always gives one id, so the database itself refuses a second payment.
+  const secret = process.env.SESSION_SECRET;
+  const digest = request.idempotencyKey && secret
+    ? createHmac("sha256", secret).update(JSON.stringify(["payment", request.merchantId, request.idempotencyKey])).digest("hex") : null;
+  const repeatId = digest && digest.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
   const [inserted] = await dbInstance
     .insert(payments)
     .values({
+      ...(repeatId ? { id: repeatId } : {}),
       merchantId: request.merchantId,
       amount: request.amount,
       currency: request.currency || "USDC",
@@ -202,8 +215,11 @@ export async function createPayment(request: CreatePaymentRequest) {
       metadata,
       idempotencyKey: request.idempotencyKey || null,
     })
+    .onConflictDoNothing({ target: payments.id })
     .returning({ id: payments.id });
 
+  // The same request arrived twice at once and the other one was first. Answer with its payment.
+  if (!inserted && repeatId && !again) return createPayment(request, true);
   if (!inserted) {
     throw new Error("Failed to create payment");
   }
@@ -335,11 +351,10 @@ export async function confirmPayment(
     transfers.push({ hash: feeHash, token: spec.tokenAddress, payer: payerWallet, recipient: fee.wallet, amount: parseUnits(fee.feeAmount, 6) });
   }
 
-  const authorized = sol || submission.payerSignature && await verifyMessage({
-    address: payerWallet as `0x${string}`,
-    signature: submission.payerSignature as `0x${string}`,
-    message: checkoutAuthorizationMessage(paymentId, spec.chainId, txHash, transfers[1]?.hash),
-  }).catch(() => false);
+  const authorized = sol || submission.payerSignature && await signedByPayer(spec.chainId, payerWallet, [
+    checkoutIntentMessage(paymentId, spec.chainId, payerWallet),
+    checkoutAuthorizationMessage(paymentId, spec.chainId, txHash, transfers[1]?.hash),
+  ], submission.payerSignature);
   if (!authorized) throw new CheckoutError(422, "The payer must authorize these transfers for this checkout.");
 
   const verification = await (sol ? verifySolanaOrder({
@@ -592,20 +607,19 @@ export async function confirmPayment(
         merchantId: updatedPayment.merchantId,
       });
 
-      if (metadata?.premiumSubscription && metadata?.subscriptionId) {
+      if (metadata?.premiumSubscription && metadata?.subscriptionId && await paysForPremium(updatedPayment)) {
         console.log(`[Premium] ✅ Premium payment detected! Starting activation for merchant ${updatedPayment.merchantId}`);
 
         const { activatePremium, extendPremiumExpiry, getPremiumStatusForMerchant } = await import("./premiumService.js");
         const { db } = await import("../db.js");
         const { subscriptions } = await import("../../shared/schema.js");
-        const { eq } = await import("drizzle-orm");
 
         // Get subscription to check if it's a renewal or first payment
         console.log(`[Premium] 🔍 Looking up subscription ${metadata.subscriptionId}...`);
         const [subscription] = await db
           .select()
           .from(subscriptions)
-          .where(eq(subscriptions.id, metadata.subscriptionId))
+          .where(and(eq(subscriptions.id, metadata.subscriptionId), eq(subscriptions.merchantId, updatedPayment.merchantId)))
           .limit(1);
 
         if (subscription) {
@@ -885,6 +899,14 @@ async function retryDbOperation<T>(
   throw lastError;
 }
 
+/** Close checkouts whose time is up. */
+export async function expireDuePayments(limit = 200): Promise<number> {
+  const due = await requireDb().select({ id: payments.id }).from(payments)
+    .where(and(inArray(payments.status, ["created", "pending"]), lt(payments.expiresAt, new Date()))).limit(limit);
+  for (const { id } of due) await expirePayment(id);
+  return due.length;
+}
+
 /**
  * Background service: Check pending payments and verify transactions
  */
@@ -950,37 +972,7 @@ export async function checkPendingPayments() {
       }
     }
 
-    // Check for expired payments
-    const now = new Date();
-    const allPayments = await retryDbOperation(() =>
-      dbInstance
-        .select({
-          id: payments.id,
-          merchantId: payments.merchantId,
-          amount: payments.amount,
-          currency: payments.currency,
-          settlementCurrency: payments.settlementCurrency,
-          status: payments.status,
-          expiresAt: payments.expiresAt,
-          isDemo: payments.isDemo,
-        })
-        .from(payments)
-    );
-    const expiredPayments = allPayments.filter(
-      (p) =>
-        p.expiresAt &&
-        new Date(p.expiresAt) < now &&
-        (p.status === "created" || p.status === "pending")
-    );
-
-    for (const payment of expiredPayments) {
-      if (
-        payment.status === "created" ||
-        payment.status === "pending"
-      ) {
-        await expirePayment(payment.id);
-      }
-    }
+    await retryDbOperation(() => expireDuePayments());
   } catch (error) {
     // Only log if it's not a connection error (connection errors are expected and will retry)
     if (!isConnectionError(error)) {

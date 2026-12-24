@@ -20,6 +20,7 @@ export function registerInvoiceRoutes(app: Express) {
   app.get("/api/invoices/by-payment/:paymentId", async (req, res) => {
     try {
       const { paymentId } = req.params;
+      if (!req.session.merchantId) return res.status(401).json({ error: "Unauthorized" });
       if (!db) {
         return res.status(500).json({ error: "Database not configured" });
       }
@@ -27,7 +28,7 @@ export function registerInvoiceRoutes(app: Express) {
       const [invoice] = await db
         .select()
         .from(invoices)
-        .where(eq(invoices.paymentId, paymentId))
+        .where(and(eq(invoices.paymentId, paymentId), eq(invoices.merchantId, req.session.merchantId)))
         .limit(1);
 
       if (!invoice) {

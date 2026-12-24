@@ -78,7 +78,8 @@ export interface IStorage {
   updateMerchant(id: string, updates: Partial<Merchant>): Promise<Merchant | undefined>;
   updateMerchantReferralStats(id: string, referralCount: number, referralTier: string): Promise<Merchant | undefined>;
 
-  getPayments(merchantId: string): Promise<Payment[]>;
+  getPayments(merchantId: string, limit?: number, offset?: number): Promise<Payment[]>;
+  countLivePayments(merchantId: string): Promise<number>;
   getPayment(id: string): Promise<Payment | undefined>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   updatePayment(id: string, updates: Partial<Payment>): Promise<Payment | undefined>;
@@ -178,6 +179,12 @@ export class DatabaseStorage implements IStorage {
       .where(eq(merchants.id, id))
       .returning();
     return updated;
+  }
+
+  /** Confirmed payments in real money. */
+  async countLivePayments(merchantId: string): Promise<number> {
+    this.checkDatabase();
+    return db!.$count(payments, and(eq(payments.merchantId, merchantId), eq(payments.status, "confirmed"), eq(payments.isTest, false)));
   }
 
   async getPayments(merchantId: string, limit: number = 100, offset: number = 0): Promise<Payment[]> {

@@ -5,7 +5,7 @@ import { arcNetworks } from "../../shared/arcNetwork.js";
  * Handles ARC chain interactions: RPC calls, transaction verification, explorer links
  */
 
-import { hasCheckoutTransfer, type CheckoutReceipt, type ExpectedTransfer } from "./checkoutReceipt.js";
+import { addressTopic, hasCheckoutTransfer, TRANSFER_TOPIC, type CheckoutReceipt, type ExpectedTransfer } from "./checkoutReceipt.js";
 
 import { ARC_CHAIN_ID, ARC_RPC_URL, ARC_EXPLORER_URL as ARC_EXPLORER_BASE_URL } from "../config.js";
 
@@ -73,10 +73,53 @@ async function rpcCall(method: string, params: any[], allowInsecureFallback = tr
   }
 }
 
-export async function verifyCheckoutTransfers(chainId: number, transfers: ExpectedTransfer[]) {
-  const rpc = chainId === 8453 ? process.env.BASE_MAINNET_RPC_URL || "https://mainnet.base.org"
+export function checkoutRpc(chainId: number): string {
+  return chainId === 8453 ? process.env.BASE_MAINNET_RPC_URL || "https://mainnet.base.org"
     : chainId === 84532 ? process.env.BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org"
     : chainId === 5042002 && ARC_CHAIN_ID === 5042 ? arcNetworks[5042002].rpc : ARC_RPC_URL;
+}
+
+export async function checkoutBlock(chainId: number): Promise<number> {
+  const { result } = await rpcCall("eth_blockNumber", [], false, checkoutRpc(chainId));
+  if (!/^0x[0-9a-f]+$/i.test(result)) throw new Error("Latest block unavailable");
+  return Number(result);
+}
+
+/** Did this transaction send exactly this amount of a token to the customer? Any wallet may send a refund. */
+export async function verifyRefundTransfer(chainId: number, hash: string, token: string, customer: string, amount: bigint) {
+  const { result: receipt, error } = await rpcCall("eth_getTransactionReceipt", [hash], false, checkoutRpc(chainId));
+  if (error) throw new Error("Refund receipt lookup failed");
+  if (!receipt) return { state: "pending" } as const;
+  const sent = receipt.status === "0x1" && (receipt as CheckoutReceipt).logs.some(log => !log.removed &&
+    log.address?.toLowerCase() === token.toLowerCase() && log.topics?.length === 3 &&
+    log.topics[0].toLowerCase() === TRANSFER_TOPIC && log.topics[1].toLowerCase() !== addressTopic(customer) &&
+    log.topics[2].toLowerCase() === addressTopic(customer) && /^0x[0-9a-f]{64}$/i.test(log.data) && BigInt(log.data) === amount);
+  if (!sent) return { state: "invalid" } as const;
+  const { result: block } = await rpcCall("eth_getBlockByNumber", [receipt.blockNumber, false], false, checkoutRpc(chainId));
+  if (!block?.timestamp) throw new Error("Refund block time is unavailable");
+  return { state: "verified", timestamp: new Date(Number(block.timestamp) * 1000) } as const;
+}
+
+/** The network has recorded this transaction as failed. */
+export async function transferFailed(chainId: number, hash: string): Promise<boolean> {
+  const { result } = await rpcCall("eth_getTransactionReceipt", [hash], false, checkoutRpc(chainId));
+  return result?.status === "0x0";
+}
+
+/** Successful token transfers of exactly this amount, oldest first, within 9,000 blocks of a start. */
+export async function findCheckoutTransfers(chainId: number, transfer: Omit<ExpectedTransfer, "hash">, fromBlock: number): Promise<string[]> {
+  const latest = await checkoutBlock(chainId);
+  const { result, error } = await rpcCall("eth_getLogs", [{
+    address: transfer.token, topics: [TRANSFER_TOPIC, addressTopic(transfer.payer), addressTopic(transfer.recipient)],
+    fromBlock: "0x" + fromBlock.toString(16), toBlock: "0x" + Math.min(latest, fromBlock + 9000).toString(16),
+  }], false, checkoutRpc(chainId));
+  if (error || !Array.isArray(result)) throw new Error("Transfer lookup failed");
+  return result.filter(log => !log.removed && /^0x[0-9a-f]{64}$/i.test(log.data) && BigInt(log.data) === transfer.amount)
+    .map(log => String(log.transactionHash).toLowerCase());
+}
+
+export async function verifyCheckoutTransfers(chainId: number, transfers: ExpectedTransfer[]) {
+  const rpc = checkoutRpc(chainId);
   const network = await rpcCall("eth_chainId", [], false, rpc);
   if (Number(network.result) !== chainId) throw new Error("Checkout RPC returned the wrong chain");
 

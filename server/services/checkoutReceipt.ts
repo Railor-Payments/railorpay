@@ -14,8 +14,8 @@ export interface ExpectedTransfer {
   amount: bigint;
 }
 
-const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-const addressTopic = (address: string) => "0x" + address.toLowerCase().slice(2).padStart(64, "0");
+export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+export const addressTopic = (address: string) => "0x" + address.toLowerCase().slice(2).padStart(64, "0");
 
 export function hasCheckoutTransfer(receipt: CheckoutReceipt, transfer: ExpectedTransfer): boolean {
   return receipt.status === "0x1" && receipt.transactionHash?.toLowerCase() === transfer.hash.toLowerCase() &&

@@ -12,6 +12,7 @@ import { requireApiKey, optionalApiKey } from "../middleware/apiKeyAuth.js";
 import { ProjectError, projectFor } from "../middleware/workspace.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import { enforceTestLiveIsolation } from "../middleware/testLiveIsolation.js";
+import { saveAttempt } from "../services/paymentAttempts.js";
 import { createPayment, confirmPayment, failPayment, expirePayment } from "../services/paymentService.js";
 import { storage } from "../storage.js";
 import { and, desc, eq } from "drizzle-orm";
@@ -40,11 +41,23 @@ const createPaymentSchema = z.object({
   projectId: z.string().max(64).nullable().optional(), // Project inside the business
 });
 
+// 65 bytes from ordinary wallets, longer from smart-contract wallets.
+const payerSignature = z.string().max(16384).regex(/^0x(?:[0-9a-fA-F]{2}){65,}$/, "Invalid payer signature");
+const evmHash = z.string().regex(/^0x[a-fA-F0-9]{64}$/, "Invalid transaction hash");
+const attemptSchema = z.object({
+  payerWallet: z.string().regex(/^(?:0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/, "Invalid wallet address"),
+  payerSignature: payerSignature.optional(),
+  platformFeeTxHash: evmHash.optional(),
+  txHash: z.string().regex(/^(?:0x[a-fA-F0-9]{64}|[1-9A-HJ-NP-Za-km-z]{64,88})$/, "Invalid transaction hash").optional(),
+  customerEmail: z.string().email("Invalid email").optional(),
+  droppedTxHash: evmHash.optional(),
+});
+
 const confirmPaymentSchema = z.object({
   paymentId: z.string().uuid(),
   txHash: z.string().regex(/^(?:0x[a-fA-F0-9]{64}|[1-9A-HJ-NP-Za-km-z]{64,88})$/, "Invalid transaction hash"),
   platformFeeTxHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, "Invalid processing-fee transaction hash").optional(),
-  payerSignature: z.string().regex(/^0x[0-9a-fA-F]{130}$/, "Invalid payer signature").optional(),
+  payerSignature: payerSignature.optional(),
   payerWallet: z.string().refine((val) => /^(?:0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(val), "Invalid wallet address"),
   customerEmail: z.string().email("Invalid email").optional().or(z.literal("").transform(() => undefined)),
   customerName: z.string().max(256).optional(),
@@ -239,6 +252,19 @@ export function registerPaymentRoutes(app: Express) {
   });
 
   // Public hosted checkout finalizes only after matching the on-chain transfers.
+  // The checkout page reports each step, so a paid order completes even if the page closes.
+  app.post("/api/payments/:id/attempt", rateLimit, async (req, res) => {
+    const parsed = attemptSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });
+    try {
+      res.set("Cache-Control", "no-store").json(await saveAttempt(req.params.id, parsed.data));
+    } catch (error) {
+      if (error instanceof CheckoutError) return res.status(error.status).json({ error: error.message });
+      console.error("Payment attempt error:", error instanceof Error ? error.message : error);
+      res.status(503).json({ error: "Could not save this step." });
+    }
+  });
+
   app.post(["/api/payments/submit-tx", "/api/payments/confirm"], rateLimit, async (req, res) => {
     const parsed = confirmPaymentSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0].message });

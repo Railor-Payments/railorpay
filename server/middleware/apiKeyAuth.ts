@@ -1,3 +1,4 @@
+import { BLOCKED, isBlocked } from "../services/blockedMerchants.js";
 import { receivingAddress } from "../services/receivingAddress.js";
 import type { Request, Response, NextFunction } from "express";
 import { createHash } from "node:crypto";
@@ -44,6 +45,7 @@ export async function requireApiKey(
     if (!record || record.archivedAt)
       return res.status(401).json({ error: "Invalid or revoked API key." });
     const { key, merchant } = record;
+    if (req.method !== "GET" && await isBlocked(merchant.id, merchant.walletAddress)) return res.status(403).json({ error: BLOCKED });
     if (key.mode === "live" && merchant.status !== "verified") return res.status(403).json({ error: "Live access requires a verified workspace." });
     const scopes = needed(String(req.route?.path), req.method);
     if (

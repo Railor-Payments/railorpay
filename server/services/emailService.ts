@@ -38,6 +38,9 @@ interface EmailOptions {
   text?: string;
 }
 
+/** Merchants and customers choose this text, so it must never be read as HTML. */
+const esc = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
 /**
  * Get or create global email config (singleton)
  */
@@ -439,13 +442,13 @@ export async function sendPaymentSuccessEmail(
           <h2>Payment Confirmed</h2>
           <p>Your payment has been successfully processed.</p>
           <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Amount:</strong> ${payment.amount} ${payment.currency}</p>
-            ${payment.description ? `<p><strong>Description:</strong> ${payment.description}</p>` : ""}
-            ${payment.txHash ? `<p><strong>Transaction:</strong> ${payment.txHash}</p>` : ""}
+            <p><strong>Amount:</strong> ${esc(String(payment.amount))} ${esc(String(payment.currency))}</p>
+            ${payment.description ? `<p><strong>Description:</strong> ${esc(String(payment.description))}</p>` : ""}
+            ${payment.txHash ? `<p><strong>Transaction:</strong> ${esc(String(payment.txHash))}</p>` : ""}
           </div>
           <p><a href="${invoiceUrl}">View Invoice</a></p>
           <p style="color: #666; font-size: 12px; margin-top: 30px;">
-            This is an automated message from ${merchantName} via Railor Pay.
+            This is an automated message from ${esc(String(merchantName))} via Railor Pay.
           </p>
         </div>
       `,
@@ -470,7 +473,6 @@ export async function sendInvoiceReceiptEmail(
   if (!invoice.sendEmail) {
     return;
   }
-  const esc = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
   const merchant = await storage.getMerchant(merchantId);
   const merchantProfile = merchant?.walletAddress
@@ -564,11 +566,11 @@ export async function sendSubscriptionChargedEmail(
           <h2>Subscription Payment Processed</h2>
           <p>Your subscription payment has been processed.</p>
           <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Amount:</strong> ${subscription.amount} ${subscription.currency}</p>
+            <p><strong>Amount:</strong> ${esc(String(subscription.amount))} ${esc(String(subscription.currency))}</p>
           </div>
           ${invoiceUrl ? `<p><a href="${invoiceUrl}">View Invoice</a></p>` : ""}
           <p style="color: #666; font-size: 12px; margin-top: 30px;">
-            This is an automated message from ${merchantName} via Railor Pay.
+            This is an automated message from ${esc(String(merchantName))} via Railor Pay.
           </p>
         </div>
       `,
@@ -611,12 +613,12 @@ export async function sendSubscriptionActivatedEmail(
           <h2>Subscription Activated</h2>
           <p>Your subscription has been successfully activated.</p>
           <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Amount:</strong> ${subscription.amount} ${subscription.currency}</p>
-            <p><strong>Interval:</strong> ${subscription.interval}</p>
+            <p><strong>Amount:</strong> ${esc(String(subscription.amount))} ${esc(String(subscription.currency))}</p>
+            <p><strong>Interval:</strong> ${esc(String(subscription.interval))}</p>
           </div>
           <p><a href="${customerPortalUrl}">Manage Subscription</a></p>
           <p style="color: #666; font-size: 12px; margin-top: 30px;">
-            This is an automated message from ${merchantName} via Railor Pay.
+            This is an automated message from ${esc(String(merchantName))} via Railor Pay.
           </p>
         </div>
       `,
@@ -656,9 +658,9 @@ export async function sendPremiumActivatedEmail(
           <h2>🎉 Premium Activated!</h2>
           <p>Your Railor Pay Premium subscription has been successfully activated.</p>
           <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Merchant:</strong> ${merchantName}</p>
+            <p><strong>Merchant:</strong> ${esc(String(merchantName))}</p>
             <p><strong>Renewal Date:</strong> ${new Date(premium.expiresAt).toLocaleDateString()}</p>
-            <p><strong>Currency:</strong> ${premium.currency}</p>
+            <p><strong>Currency:</strong> ${esc(String(premium.currency))}</p>
           </div>
           <p><strong>Premium Benefits:</strong></p>
           <ul>
@@ -713,9 +715,9 @@ export async function sendPaymentFailedEmail(
           <h2>Payment Failed</h2>
           <p>A payment has failed in your Railor Pay account.</p>
           <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Payment ID:</strong> ${payment.id}</p>
-            <p><strong>Amount:</strong> ${payment.amount} ${payment.currency}</p>
-            ${payment.reason ? `<p><strong>Reason:</strong> ${payment.reason}</p>` : ""}
+            <p><strong>Payment ID:</strong> ${esc(String(payment.id))}</p>
+            <p><strong>Amount:</strong> ${esc(String(payment.amount))} ${esc(String(payment.currency))}</p>
+            ${payment.reason ? `<p><strong>Reason:</strong> ${esc(String(payment.reason))}</p>` : ""}
           </div>
           <p style="color: #666; font-size: 12px; margin-top: 30px;">
             This is an automated message from Railor Pay.
@@ -755,7 +757,7 @@ export async function sendPremiumExpiredEmail(
           <h2>Premium Subscription Expired</h2>
           <p>Your Railor Pay Premium subscription has expired.</p>
           <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p><strong>Merchant:</strong> ${merchantName}</p>
+            <p><strong>Merchant:</strong> ${esc(String(merchantName))}</p>
             <p>Your account has been reverted to the Free plan. Premium features are no longer available.</p>
           </div>
           <p><strong>What happens now:</strong></p>
@@ -828,13 +830,13 @@ export async function sendPaymentLinkEmail(
           </div>
           
           <p style="color: #333; font-size: 16px; line-height: 1.5;">Hello,</p>
-          <p style="color: #333; font-size: 16px; line-height: 1.5;"><strong>${merchantName}</strong> has sent you an invoice.</p>
+          <p style="color: #333; font-size: 16px; line-height: 1.5;"><strong>${esc(String(merchantName))}</strong> has sent you an invoice.</p>
           
           <div style="background: #f8f9fa; padding: 24px; border-radius: 12px; margin: 24px 0; border: 1px solid #e9ecef;">
             <p style="font-size: 32px; font-weight: bold; margin: 0 0 8px 0; color: #1a1a1a; text-align: center;">
-              ${payment.amount} ${payment.currency}
+              ${esc(String(payment.amount))} ${esc(String(payment.currency))}
             </p>
-            ${payment.description ? `<p style="color: #666; margin: 8px 0 0 0; text-align: center; font-size: 14px;">${payment.description}</p>` : ""}
+            ${payment.description ? `<p style="color: #666; margin: 8px 0 0 0; text-align: center; font-size: 14px;">${esc(String(payment.description))}</p>` : ""}
           </div>
           
           <div style="text-align: center; margin: 32px 0;">
@@ -850,7 +852,7 @@ export async function sendPaymentLinkEmail(
           <hr style="border: none; border-top: 1px solid #e9ecef; margin: 32px 0;">
           
           <div style="color: #999; font-size: 12px; text-align: center; line-height: 1.5;">
-            <p style="margin: 0 0 8px 0;">This email was sent by ${merchantName} via Railor Pay.</p>
+            <p style="margin: 0 0 8px 0;">This email was sent by ${esc(String(merchantName))} via Railor Pay.</p>
             <p style="margin: 0 0 8px 0;">If you did not request this payment, you can safely ignore this email.</p>
             <p style="margin: 0;">Railor Pay • Secure Crypto Payments</p>
           </div>

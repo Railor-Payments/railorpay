@@ -119,14 +119,8 @@ function LoginContent() {
           // Set the auth data in query cache
           queryClient.setQueryData(["/api/auth/me"], authData);
 
-          // Ensure new users default to demo mode (test mode = true)
-          // Check if test mode is not set or is false, and set it to true
-          const currentTestMode = localStorage.getItem("railor_pay_test_mode") ?? localStorage.getItem("arcpaykit_test_mode");
-          if (currentTestMode === null || currentTestMode === "false") {
-            setTestMode(true);
-            localStorage.setItem("railor_pay_test_mode", "true");
-            console.log("✅ Set test mode to demo (true) for new user");
-          }
+          // New here: start with test money. Otherwise keep the mode chosen last time.
+          if ((localStorage.getItem("railor_pay_test_mode") ?? localStorage.getItem("arcpaykit_test_mode")) === null) setTestMode(true);
 
           // Check for return URL and premium action
           const params = new URLSearchParams(window.location.search);

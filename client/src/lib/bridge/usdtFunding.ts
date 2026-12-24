@@ -1,3 +1,4 @@
+import { realBuffer } from "./buffer";
 import { parseAbi, parseUnits, keccak256, stringToHex, zeroHash, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { solanaMint } from "@shared/settlement";
 
@@ -42,8 +43,7 @@ export async function fundingQuote(client:PublicClient, gateway:Address, payer:A
   if(domain===5){
     const {solanaSource}=await import("./solanaSource");
     recipient=(await solanaSource(false)).owner;
-    const {Buffer}=await import("buffer");
-    globalThis.Buffer??=Buffer;
+    realBuffer();
     const {PublicKey}=await import("@solana/web3.js");
     const {getAssociatedTokenAddressSync}=await import("@solana/spl-token");
     const owner=new PublicKey(recipient);

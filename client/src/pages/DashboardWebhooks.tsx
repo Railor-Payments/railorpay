@@ -17,7 +17,7 @@ import { apiRequest } from "@/lib/queryClient";
 
 const eventGroups = [
   { name: "Payments", events: ["payment.succeeded", "payment.failed", "payment.refunded", "payment.intent.created", "payment.intent.completed", "payment.intent.failed", "refund.processed"] },
-  { name: "Invoices", events: ["invoice.paid", "invoice.failed"] },
+  { name: "Invoices", events: ["invoice.paid"] },
   { name: "Subscriptions", events: ["subscription.created", "subscription.charged", "subscription.billed", "subscription.failed", "subscription.canceled"] },
 ];
 const usual = ["payment.succeeded", "payment.failed"];

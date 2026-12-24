@@ -210,6 +210,9 @@ const assistRequestSchema = z.object({
   mode: z.enum(["docs", "assistant"]).optional().default("assistant"),
 });
 
+// Google keeps this name pointing at a current model. Set GEMINI_MODEL to choose one.
+const defaultModels = ["gemini-flash-latest"];
+
 /**
  * Response guardrail - prevents invalid SDK names from reaching users
  */
@@ -450,8 +453,8 @@ SELF-CHECK 3: API ENDPOINT VALIDATION
 - Do NOT guess endpoints
 
 SELF-CHECK 4: NETWORK VALIDATION
-- Railor Pay runs on ARC Network (testnet in beta)
-- Do NOT mention Ethereum, Solana, Polygon, etc unless explicitly documented
+- Customers can pay on Arc, Base or Solana with USDC, and on Arc with EURC
+- Do NOT mention other networks unless explicitly documented
 
 SELF-CHECK 5: FEATURE SCOPE
 - Answer ONLY Railor Pay-related questions
@@ -478,11 +481,11 @@ If any self-check fails, regenerate the answer before showing it to the user.
 JavaScript / TypeScript (Frontend & Backend):
 - npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 - yarn add https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
-- Import: import { ArcPayClient } from "railorpay";
+- Import: import RailorPay from "railorpay";
 
 Python SDK:
 - pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
-- Import: from railorpay import ArcPayClient
+- Import: from railorpay import RailorPay
 
 ❌ THERE IS NO PACKAGE NAMED:
 - arcpay-sdk (WRONG)
@@ -560,11 +563,10 @@ npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 Then import and use:
 
 \`\`\`typescript
-import { ArcPayClient } from "railorpay";
+import RailorPay from "railorpay";
 
-const client = new ArcPayClient({
-  apiKey: "your_api_key_here"
-});
+// On your server only. Never put the key in browser code.
+const pay = new RailorPay(process.env.RAILOR_PAY_SECRET_KEY);
 \`\`\`
 
 EXAMPLE BAD RESPONSE (NEVER DO THIS):
@@ -591,7 +593,7 @@ npm install arcpay-sdk  ❌ WRONG PACKAGE NAME
  * - Python package name: railorpay
  * - JS install command: npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
  * - Python install command: pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
- * - Network: ARC Network (testnet during beta)
+ * - Networks: Arc, Base and Solana, each in test and live mode
  * - Product type: Stablecoin payment gateway
  * 
  * FAILSAFE:
@@ -609,40 +611,32 @@ npm install arcpay-sdk  ❌ WRONG PACKAGE NAME
 const ARCPAY_DOCS_CONTEXT = `
 Railor Pay Integration Documentation (Authoritative):
 
-🧠 WHAT IS ARCPAY:
-Railor Pay is a crypto-native payment gateway, similar to Stripe or Razorpay, but designed for stablecoin payments on blockchain.
+🧠 WHAT IS RAILOR PAY:
+Railor Pay is checkout software for stablecoin payments. It never holds the money: payments go from the customer's wallet straight to the merchant's wallet.
 
-Railor Pay allows developers and merchants to:
-- Accept USDC / EURC / USYC payments
-- Generate payment links
-- Use hosted checkout
-- Create QR code payments
-- Handle subscriptions & recurring billing
-- Issue invoices
-- Process refunds
-- Track analytics & reports
-- Manage fees & splits
-- Use SDKs or REST APIs
-- Receive webhooks for payment events
+Merchants and developers can:
+- Accept USDC and EURC
+- Share payment links, QR codes and invoices
+- Sell products through a hosted checkout
+- Group products, keys and webhooks into projects
+- Record refunds they send from their own wallet
+- Receive signed webhooks
 
-Railor Pay is currently running in public beta on ARC testnet.
-
-🌐 SUPPORTED NETWORK:
-- Blockchain: ARC Network
-- Environment: Testnet (Beta)
-- Chain ID: 5042002
-- Settlement Currency: Stablecoins only (USDC, EURC, USYC)
-- Gas Fees: Paid on ARC network
+🌐 SUPPORTED NETWORKS:
+- USDC on Arc, Base and Solana. EURC on Arc.
+- Test mode uses Arc Testnet (chain ID 5042002), Base Sepolia (84532) and Solana Devnet. No real money moves.
+- Live mode uses Arc (5042), Base (8453) and Solana, and needs a verified business. A network appears only when it is available.
+- The processing fee is 0.5%, taken from the merchant's share. The customer's wallet pays the network fee.
 
 📦 OFFICIAL SDKs (CORRECT NAMES - DO NOT CHANGE):
 JavaScript / TypeScript (Frontend & Backend):
 - npm install https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
 - yarn add https://pay.railor.xyz/sdk/railorpay-0.6.0.tgz
-- Import: import { ArcPayClient } from "railorpay";
+- Import: import RailorPay from "railorpay";
 
 Python SDK:
 - pip install https://pay.railor.xyz/sdk/railorpay-0.6.0-py3-none-any.whl
-- Import: from railorpay import ArcPayClient
+- Import: from railorpay import RailorPay
 
 ❌ INCORRECT PACKAGE NAMES (NEVER USE):
 - arcpay-sdk (WRONG)
@@ -650,46 +644,23 @@ Python SDK:
 - arcpay-kit (WRONG)
 
 🔑 AUTHENTICATION:
-Railor Pay uses API keys. API keys can be sent using:
-- Authorization Header: "Authorization: Bearer YOUR_API_KEY"
-- x-api-key Header: "x-api-key: YOUR_API_KEY"
-- Query Parameter: ?apiKey=YOUR_API_KEY
+Send the key from a server: "Authorization: Bearer pay_..." or "x-api-key: pay_...". The key decides test or live mode. Never put a key in browser code or in a URL.
 
 🧩 CORE API ENDPOINTS:
-Create Payment:
+- GET /api/me (what this key can do)
 - POST /api/payments/create
-
-Confirm Payment:
-- POST /api/payments/confirm
-
-Submit Transaction:
-- POST /api/payments/submit-tx
-
-Retrieve Payment:
-- GET /api/payments/:id
-
-Payment Links:
-- POST /api/payment-links/create
-- GET /api/payment-links/:id
-
-Invoices:
-- POST /api/invoices/create
-- GET /api/invoices/:id
-
-Subscriptions:
-- POST /api/subscriptions/create
-- GET /api/subscriptions
-
-Webhooks:
-- POST /api/webhooks/subscriptions
+- GET /api/payments (list) and GET /api/payments/:id
+- POST /api/payments/:id/refund, then POST /api/refunds/:id/complete with the transaction hash
+- POST /api/payments/submit-tx (only for a custom wallet flow; hosted checkout does this itself)
+- Products, projects and webhook subscriptions: see https://pay.railor.xyz/docs
+There is no API for creating invoices or payment links. Use the dashboard, or create a payment and share its checkout_url.
 
 Webhook events include:
-- payment.success
-- payment.failed
+- payment.created, payment.succeeded, payment.failed, payment.refunded
+- refund.processed
 - invoice.paid
-- subscription.created
-- subscription.charged
-- subscription.failed
+- subscription.created, subscription.charged, subscription.failed, subscription.canceled
+Each request has an x-arc-signature header: a hex HMAC-SHA256 of the exact body, made with the subscription's secret.
 
 📧 EMAIL SYSTEM (PREMIUM FEATURE):
 - Emails are opt-in only
@@ -712,7 +683,6 @@ Premium ($10/month):
 - Emails enabled
 - Merchant logo in QR
 - Premium analytics
-- Experimental UPI/MOA access
 - AI Assistant access
 - 5 email recipients max
 
@@ -911,12 +881,7 @@ export function registerAIAssistantRoutes(app: Express) {
         // List of models to try (in order of preference)
         const modelsToTry = process.env.GEMINI_MODEL
           ? [process.env.GEMINI_MODEL] // If user specified, try that first
-          : [
-            "gemini-1.5-flash",      // Most widely available, fast
-            "gemini-1.5-pro",        // More capable
-            "gemini-2.0-flash-exp",   // Latest experimental
-            "gemini-pro",            // Legacy (may not be available)
-          ];
+          : defaultModels;
 
         let model;
         let modelName;
@@ -1024,7 +989,7 @@ CRITICAL INSTRUCTIONS:
           if (errorMessage.includes("not found") || errorMessage.includes("404")) {
             const triedModels = process.env.GEMINI_MODEL
               ? [process.env.GEMINI_MODEL]
-              : ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash-exp", "gemini-pro"];
+              : defaultModels;
 
             console.error(`[AI Assistant] Model not found. Tried: ${triedModels.join(", ")}`);
             console.error(`[AI Assistant] Your API key may not have access to these models.`);

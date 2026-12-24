@@ -32,7 +32,7 @@ export default function DashboardPaymentDetails() {
 
   const [refundError, setRefundError] = useState("");
   const [refundTx, setRefundTx] = useState<Record<string, string>>({});
-  const { data: refunds = [], refetch: refetchRefunds } = useQuery<Refund[]>({
+  const { data: refunds = [], refetch: refetchRefunds } = useQuery<Array<Refund & { explorerLink?: string | null }>>({
     queryKey: [`/api/payments/${id}/refunds`],
     enabled: !!id,
   });
@@ -88,7 +88,7 @@ export default function DashboardPaymentDetails() {
 
     {payment.status === "confirmed" && <PaymentProofRecord payment={payment}/>}
 
-    {canRefund && <Pane title="Refund" note="Railor Pay does not hold your funds. After you create the refund, send the amount from your wallet and record the transfer below.">
+    {canRefund && <Pane title="Refund" note="Railor Pay does not hold your funds. After you create the refund, send exactly that amount to the customer's wallet and record the transfer below. We check it on the network.">
       <form className="form" onSubmit={event => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
@@ -107,13 +107,13 @@ export default function DashboardPaymentDetails() {
       <div className="rows">{refunds.map(refund => <div key={refund.id} className="row">
         <div><b><Amount value={refund.amount} currency={refund.currency} digits={6}/></b>{refund.reason && <p>{refund.reason}</p>}</div>
         <Status value={refund.status}/>
-        {refund.txHash && <a className="pane-link" href={getExplorerLink(refund.txHash)} target="_blank" rel="noopener noreferrer"><code>{refund.txHash.slice(0, 10)}…{refund.txHash.slice(-6)}</code><ArrowUpRight/></a>}
+        {refund.txHash && <a className="pane-link" href={(refund.explorerLink ?? getExplorerLink(refund.txHash))} target="_blank" rel="noopener noreferrer"><code>{refund.txHash.slice(0, 10)}…{refund.txHash.slice(-6)}</code><ArrowUpRight/></a>}
         {!refund.txHash && refund.status !== "completed" && <form className="flex w-full flex-col gap-2 pt-2 sm:flex-row" onSubmit={event => {
           event.preventDefault();
           completeRefund.mutate({ refundId: refund.id, txHash: refundTx[refund.id] ?? "" });
         }}>
           <label className="sr-only" htmlFor={"refund-tx-" + refund.id}>Refund transaction hash</label>
-          <Input id={"refund-tx-" + refund.id} className="font-mono" required pattern="0x[a-fA-F0-9]{64}" placeholder="Refund transaction hash (0x…)" value={refundTx[refund.id] ?? ""} onChange={event => setRefundTx({ ...refundTx, [refund.id]: event.target.value })}/>
+          <Input id={"refund-tx-" + refund.id} className="font-mono" required pattern="0x[a-fA-F0-9]{64}|[1-9A-HJ-NP-Za-km-z]{64,88}" placeholder="Refund transaction hash" value={refundTx[refund.id] ?? ""} onChange={event => setRefundTx({ ...refundTx, [refund.id]: event.target.value })}/>
           <Button type="submit" variant="outline" className="min-h-11" disabled={completeRefund.isPending}>{completeRefund.isPending ? "Recording…" : "Record transfer"}</Button>
         </form>}
       </div>)}</div>

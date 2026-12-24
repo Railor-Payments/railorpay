@@ -1,6 +1,6 @@
 import { receivingAddress } from "../services/receivingAddress.js";
 import { destinations, settlementFields } from "../../shared/settlement.js";
-import { solanaOwner,solanaFee } from "../services/solanaReceipt.js";
+import { solanaOwner,solanaFee,solanaReady } from "../services/solanaReceipt.js";
 import { parseUnits } from "viem";
 import { getArcChainConfig } from "../services/arcService.js";
 import { createPayment } from "../services/paymentService.js";
@@ -141,7 +141,7 @@ export function registerQRCodeRoutes(app: Express) {
         const test=isTest??true;
         const fee=solanaFee(test);
         if(!solanaWallet || !solanaOwner(solanaWallet) || solanaWallet===fee) return res.status(400).json({error:"Enter a Solana owner address."});
-        if(!fee || !solanaOwner(fee) || !(test?process.env.SOLANA_DEVNET_RPC_URL && process.env.VITE_SOLANA_DEVNET_RPC_URL:process.env.SOLANA_MAINNET_RPC_URL && process.env.VITE_SOLANA_MAINNET_RPC_URL))
+        if(!solanaReady(test))
           return res.status(503).json({error:"Solana checkout is not configured yet."});
       }
       const qrCode = await storage.createQRCode(qrCodeData,{destination,solanaWallet:destination==="USDC_SOLANA"?solanaWallet:undefined});

@@ -4,8 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BadgeCheck, Check, Copy } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { formatTokenAmount, shortAddress } from "@/lib/payment-display";
-import { TokenLogo } from "@/components/TokenLogo";
+import { shortAddress } from "@/lib/payment-display";
 import { Track } from "@/components/rail/Track";
 import "@/styles/site.css";
 import "@/styles/pages.css";
@@ -16,7 +15,6 @@ interface PublicMerchantData {
   logo_url: string | null;
   verified: boolean;
   stats: { total_transactions: number };
-  payment_links: Array<{ id: string; title: string; amount: string; currency: string; url: string }>;
 }
 
 export default function PublicMerchant() {
@@ -66,12 +64,6 @@ export default function PublicMerchant() {
         </div>
         <div className="open-art"><img src="/brand/scene/slab.webp" alt=""/></div>
       </header>
-      {merchant && <section className="wrap shop-links" aria-labelledby="merchant-links">
-        <h2 id="merchant-links">Payment links</h2>
-        {merchant.payment_links.length ? <ul>{merchant.payment_links.map(payment => <li key={payment.id}>
-          <Link href={payment.url}><span>{payment.title}</span><b className="num">{formatTokenAmount(payment.amount)}</b><em><TokenLogo currency={payment.currency} size={22}/>{payment.currency}</em><ArrowRight size={20} aria-hidden/></Link>
-        </li>)}</ul> : <p>No open payment links.</p>}
-      </section>}
     </main>
     <Footer />
   </div>;

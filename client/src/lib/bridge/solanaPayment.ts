@@ -2,6 +2,8 @@ import { Buffer } from "buffer";
 import bs58 from "bs58";
 import { parseUnits } from "viem";
 import { assertSolanaCluster, memoProgram, solanaMint } from "@shared/settlement";
+import { realBuffer } from "./buffer";
+import { solanaRpcUrl, solanaWallet } from "./solanaWallet";
 import type { Transaction } from "@solana/web3.js";
 
 interface Wallet {
@@ -13,22 +15,22 @@ export type SolPayment = {
   platformFeeInfo?:{netMerchantAmount:string;wallet:string|null;feeAmount:string}|null;
 };
 
+/** Solana checked the transaction and turned it down, so nothing was sent. */
+export class PaymentRefused extends Error {}
+
 export async function signOrder(order:SolPayment,expected?:string) {
-  const rpc=order.isTest?import.meta.env.VITE_SOLANA_DEVNET_RPC_URL:import.meta.env.VITE_SOLANA_MAINNET_RPC_URL;
-  if(!rpc)throw new Error("The Solana checkout RPC is not configured.");
-  const browser=window as Window & {phantom?:{solana?:Wallet};solflare?:Wallet;solana?:Wallet};
-  const wallet=browser.phantom?.solana ?? browser.solflare ?? browser.solana;
+  const wallet=solanaWallet<Wallet>();
   if(!wallet?.signTransaction)throw new Error("Open this checkout in Phantom or Solflare.");
   const fee=order.platformFeeInfo;
   if(!fee || !order.merchantWallet || order.tokenAddress!==solanaMint(order.isTest))throw new Error("Invalid checkout instructions.");
-  globalThis.Buffer ??= Buffer;
-  const {Connection,PublicKey,Transaction,TransactionInstruction}=await import("@solana/web3.js");
+  realBuffer();
+  const {Connection,PublicKey,SendTransactionError,Transaction,TransactionInstruction}=await import("@solana/web3.js");
   const {createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync,createTransferCheckedInstruction}=await import("@solana/spl-token");
   const payer=new PublicKey((await wallet.connect()).publicKey.toBase58());
   if(expected && payer.toBase58()!==expected)throw new Error("Reconnect the Solana wallet that received the bridge transfer.");
   const mint=new PublicKey(order.tokenAddress);
   const source=getAssociatedTokenAddressSync(mint,payer);
-  const client=new Connection(rpc,"confirmed");
+  const client=new Connection(solanaRpcUrl(order.isTest),"confirmed");
   assertSolanaCluster(order.isTest, await client.getGenesisHash());
   const block=await client.getLatestBlockhash();
   const tx=new Transaction({...block,feePayer:payer});
@@ -51,5 +53,23 @@ export async function signOrder(order:SolPayment,expected?:string) {
   const raw=signed.serialize();
   if(!signed.signature) throw new Error("Missing wallet signature.");
   const txHash=bs58.encode(signed.signature);
-  return {attempt:{payerWallet:payer.toBase58(),txHash},send:()=>client.sendRawTransaction(raw,{maxRetries:3})};
+  return {attempt:{payerWallet:payer.toBase58(),txHash,lastValidBlockHeight:block.lastValidBlockHeight},send:async()=>{
+    try{return await client.sendRawTransaction(raw,{maxRetries:3})}
+    catch(e){
+      if(!(e instanceof SendTransactionError) || /already been processed/i.test(e.message))throw e;
+      throw new PaymentRefused("Solana refused this payment, so nothing was sent. Check that your wallet has enough USDC and a little SOL for fees, then try again.");
+    }
+  }};
+}
+
+/** True only when Solana can no longer accept this transaction and never did, so paying again is safe. */
+export async function neverLanded(test:boolean,attempt:{txHash:string;lastValidBlockHeight?:number}) {
+  if(!attempt.lastValidBlockHeight)return false;
+  realBuffer();
+  const {Connection}=await import("@solana/web3.js");
+  const client=new Connection(solanaRpcUrl(test),"finalized");
+  // Height first: a transaction that landed before this height shows up in the status that follows.
+  if(await client.getBlockHeight("finalized")<=attempt.lastValidBlockHeight+150)return false;
+  const {value:[status]}=await client.getSignatureStatuses([attempt.txHash],{searchTransactionHistory:true});
+  return status===null;
 }

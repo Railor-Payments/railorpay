@@ -17,6 +17,7 @@ import {
 } from "../services/premiumService.js";
 import { createSubscription } from "../services/subscriptionService.js";
 import { createPayment } from "../services/paymentService.js";
+import { PREMIUM_PRICE, premiumIsTest } from "../services/premiumPayment.js";
 import { getPlatformFeeWallet } from "../services/platformFeeService.js";
 
 const createPremiumCheckoutSchema = z.object({
@@ -125,7 +126,7 @@ export function registerPremiumRoutes(app: Express) {
         const subscription = await createSubscription({
           merchantId: req.merchant.id,
           customerEmail: req.merchant.userId ? (await storage.getUser(req.merchant.userId))?.email || "premium@pay.railor.xyz" : "premium@pay.railor.xyz",
-          amount: "10", // $10/month
+          amount: PREMIUM_PRICE,
           currency,
           interval: "monthly",
           metadata: {
@@ -137,13 +138,13 @@ export function registerPremiumRoutes(app: Express) {
         // Create payment for first billing (premium checkout)
         const payment = await createPayment({
           merchantId: req.merchant.id,
-          amount: "10",
+          amount: PREMIUM_PRICE,
           currency,
           settlementCurrency: currency,
           description: "Railor Pay Premium Subscription",
           customerEmail: subscription.customerEmail,
           merchantWallet: platformFeeWallet, // Premium payments go to platform
-          isTest: true, // ARC testnet
+          isTest: premiumIsTest(),
           metadata: JSON.stringify({
             premiumSubscription: true,
             subscriptionId: subscription.id,

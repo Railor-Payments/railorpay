@@ -25,7 +25,7 @@ function Merchant({ scene, step }: { scene: Scene; step: number }) {
   if (scene.id === "api") return <div className="st-code">
     {["import { checkout } from \"railorpay\";", "", "const url = await checkout(\"29.00\");", "", step > 1 ? "→ https://pay.railor.xyz/checkout/…" : ""].map((line, i) =>
       <code key={i} data-on={step > 0 || i === 0} data-out={i === 4} style={{ "--i": i } as CSSProperties}>{line || " "}</code>)}
-    <div className="st-event" data-on={step > 5}><Check size={15}/>payment.confirmed <span>signature valid</span></div>
+    <div className="st-event" data-on={step > 5}><Check size={15}/>payment.succeeded <span>signature valid</span></div>
   </div>;
   return <div className="st-form">
     {scene.id === "invoice" ? <div className="st-lines">

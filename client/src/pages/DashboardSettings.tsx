@@ -8,6 +8,7 @@ import { ArrowUpRight, Fuel, ImagePlus, Palette, Plus, ShieldCheck, Store, Trash
 import type { Merchant, MerchantProfile } from "@shared/schema";
 import { CheckoutBrandEditor } from "@/components/CheckoutBrandEditor";
 import { ReceivingWallet } from "@/components/ReceivingWallet";
+import { MakeMainWallet } from "@/components/MakeMainWallet";
 import { Page } from "@/components/desk/Page";
 import { CopyButton, CopyLine, Failed, Pane, RowsWait, Status } from "@/components/desk/parts";
 import { Button } from "@/components/ui/button";
@@ -304,28 +305,6 @@ export default function DashboardSettings() {
     },
   });
 
-  // Set primary wallet address mutation
-  const setPrimaryWalletMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("POST", `/api/business/wallet-addresses/${id}/set-primary`);
-    },
-    onSuccess: () => {
-      toast({
-        title: "Primary wallet updated",
-        description: "The selected wallet address is now set as your primary payment wallet.",
-      });
-      refetchWallets();
-      queryClient.invalidateQueries({ queryKey: ["/api/merchants"] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to set primary wallet address",
-        variant: "destructive",
-      });
-    },
-  });
-
   const handleAddWallet = () => {
     if (!walletAddress || !/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) {
       toast({
@@ -415,7 +394,7 @@ export default function DashboardSettings() {
                 const isPrimary = merchant.walletAddress?.toLowerCase() === wallet.paymentWalletAddress.toLowerCase();
                 return <div key={wallet.id} className="row">
                   <div><code className="text-[var(--text)]">{wallet.paymentWalletAddress}</code></div>
-                  {isPrimary ? <Status value="primary" label="Main" tone="ok"/> : <Button variant="outline" size="sm" onClick={() => setPrimaryWalletMutation.mutate(wallet.id)} disabled={setPrimaryWalletMutation.isPending}>Make main</Button>}
+                  {isPrimary ? <Status value="primary" label="Main" tone="ok"/> : <MakeMainWallet id={wallet.id} address={wallet.paymentWalletAddress} done={() => { refetchWallets(); queryClient.invalidateQueries({ queryKey: ["/api/merchants"] }); queryClient.invalidateQueries({ queryKey: ["/api/merchant/profile"] }); }}/>}
                   <CopyButton text={wallet.paymentWalletAddress} label="Copy address" size="icon" variant="ghost"/>
                   {!isPrimary && <button type="button" className="desk-icon" aria-label="Remove this wallet" onClick={() => deleteWalletMutation.mutate(wallet.id)} disabled={deleteWalletMutation.isPending}><Trash2/></button>}
                 </div>;

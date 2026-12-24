@@ -21,3 +21,14 @@ export function checkoutAuthorizationMessage(paymentId: string, chainId: number,
     "Processing fee transfer: " + (platformFeeTxHash?.toLowerCase() ?? "none"),
   ].join("\n");
 }
+
+/** Signed before paying. It ties the payer to one order, so the order completes even if their page closes. */
+export function checkoutIntentMessage(paymentId: string, chainId: number, payer: string) {
+  return [
+    "Start my Railor Pay payment",
+    "Payment: " + paymentId,
+    "Chain: " + chainId,
+    "Paying from: " + payer.toLowerCase(),
+    "Signing is free and does not move any money.",
+  ].join("\n");
+}

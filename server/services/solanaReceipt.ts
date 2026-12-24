@@ -1,5 +1,6 @@
 import { PublicKey, Connection, type ParsedTransactionWithMeta } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { solanaRpc } from "./solanaRpc.js";
 import { assertSolanaCluster, memoProgram, solanaMint } from "../../shared/settlement.js";
 
 export function solanaOwner(key: string) {
@@ -11,6 +12,11 @@ export function solanaOwner(key: string) {
 
 export function solanaFee(test: boolean) {
   return test ? process.env.SOLANA_DEVNET_FEE_WALLET : process.env.SOLANA_MAINNET_FEE_WALLET;
+}
+
+export function solanaReady(test: boolean): boolean {
+  const fee = solanaFee(test);
+  return !!solanaRpc(test) && !!fee && solanaOwner(fee);
 }
 
 export interface SolanaOrder {
@@ -40,7 +46,7 @@ export function matchesOrder(tx: ParsedTransactionWithMeta, order:SolanaOrder) {
 }
 
 export async function verifySolanaOrder(order:SolanaOrder) {
-  const rpc=order.test?process.env.SOLANA_DEVNET_RPC_URL : process.env.SOLANA_MAINNET_RPC_URL;
+  const rpc=solanaRpc(order.test);
   if(!rpc)throw new Error("Solana RPC unavailable");
   const connection=new Connection(rpc,{commitment:"finalized",disableRetryOnRateLimit:true});
   assertSolanaCluster(order.test, await connection.getGenesisHash());
@@ -48,4 +54,19 @@ export async function verifySolanaOrder(order:SolanaOrder) {
   if(!tx || !tx.blockTime) return [{state:"pending"}] as const;
   if(!matchesOrder(tx,order))return [{state:"invalid"}] as const;
   return [{state:"verified",timestamp:new Date(tx.blockTime*1000)}] as const;
+}
+
+/** Did this transaction add exactly this amount of USDC to the customer's wallet? */
+export async function verifySolanaRefund(test:boolean, signature:string, customer:string, amount:bigint) {
+  const rpc=solanaRpc(test);
+  if(!rpc)throw new Error("Solana RPC unavailable");
+  const connection=new Connection(rpc,{commitment:"finalized",disableRetryOnRateLimit:true});
+  assertSolanaCluster(test, await connection.getGenesisHash());
+  const tx=await connection.getParsedTransaction(signature,{commitment:"finalized",maxSupportedTransactionVersion:0});
+  if(!tx || !tx.blockTime) return {state:"pending"} as const;
+  const mint=solanaMint(test);
+  const total=(balances:NonNullable<ParsedTransactionWithMeta["meta"]>["postTokenBalances"])=>(balances??[])
+    .filter(b=>b.owner===customer && b.mint===mint).reduce((sum,b)=>sum+BigInt(b.uiTokenAmount.amount),BigInt(0));
+  if(!tx.meta || tx.meta.err!==null || total(tx.meta.postTokenBalances)-total(tx.meta.preTokenBalances)!==amount) return {state:"invalid"} as const;
+  return {state:"verified",timestamp:new Date(tx.blockTime*1000)} as const;
 }

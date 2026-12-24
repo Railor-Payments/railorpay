@@ -62,7 +62,6 @@ const adminLoginSchema = z.object({
 
 const updateMerchantSchema = z.object({
   active: z.boolean().optional(),
-  walletAddress: z.string().optional(),
 });
 
 const updateConfigSchema = z.object({
@@ -235,7 +234,6 @@ export function registerAdminRoutes(app: Express) {
           id: merchants.id,
           userId: merchants.userId,
           name: merchants.name,
-          webhookSecret: merchants.webhookSecret,
           walletAddress: merchants.walletAddress,
           logoUrl: merchants.logoUrl,
           status: merchants.status,
@@ -322,7 +320,8 @@ export function registerAdminRoutes(app: Express) {
       if (!merchant) {
         return res.status(404).json({ error: "Merchant not found" });
       }
-      res.json(merchant);
+      const { apiKey: _key, webhookSecret: _secret, ...visible } = merchant;
+      res.json(visible);
     } catch (error) {
       console.error("Get merchant error:", error);
       res.status(500).json({ error: "Failed to get merchant" });
@@ -330,7 +329,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Update merchant (approve/disable)
-  app.patch("/api/admin/merchants/:id", requireAdmin, async (req, res) => {
+  app.patch("/api/admin/merchants/:id", requireSuperAdmin, async (req, res) => {
     try {
       const result = updateMerchantSchema.safeParse(req.body);
       if (!result.success) {
@@ -351,9 +350,14 @@ export function registerAdminRoutes(app: Express) {
         metadata: JSON.stringify(result.data),
       });
 
-      // For now, we'll just update what we can
-      // Note: merchants table might need an "active" field
-      res.json(merchant);
+      // A stopped business keeps its records but cannot take new payments.
+      if (result.data.active !== undefined) {
+        const entry = await storage.getBlocklistEntry("merchant", merchant.id);
+        if (!result.data.active && !entry) await storage.createBlocklistEntry({ type: "merchant", value: merchant.id, reason: "Stopped by an administrator", blockedBy: req.session.adminId! });
+        if (result.data.active && entry) await storage.deleteBlocklistEntry(entry.id);
+      }
+      const { apiKey: _key, webhookSecret: _secret, ...visible } = merchant;
+      res.json(visible);
     } catch (error) {
       console.error("Update merchant error:", error);
       res.status(500).json({ error: "Failed to update merchant" });
@@ -546,7 +550,8 @@ export function registerAdminRoutes(app: Express) {
     try {
       const dbInstance = requireDb();
       const allSubscriptions = await dbInstance.select().from(webhookSubscriptions).orderBy(desc(webhookSubscriptions.createdAt));
-      res.json(allSubscriptions);
+      // Signing secrets belong to the merchant only.
+      res.json(allSubscriptions.map(({ secret: _secret, ...subscription }) => subscription));
     } catch (error) {
       console.error("Get webhooks error:", error);
       res.status(500).json({ error: "Failed to get webhooks" });
@@ -581,7 +586,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Update config
-  app.put("/api/admin/config/:key", requireAdmin, async (req, res) => {
+  app.put("/api/admin/config/:key", requireSuperAdmin, async (req, res) => {
     try {
       if (req.params.key.startsWith("receiving-address:")) return res.sendStatus(403);
       const result = updateConfigSchema.safeParse(req.body);
@@ -1237,7 +1242,7 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // Upgrade merchant to Enterprise (unlimited emails)
-  app.post("/api/admin/merchants/:merchantId/upgrade-enterprise", requireAdmin, async (req, res) => {
+  app.post("/api/admin/merchants/:merchantId/upgrade-enterprise", requireSuperAdmin, async (req, res) => {
     try {
       const dbInstance = requireDb();
       const merchant = await dbInstance

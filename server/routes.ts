@@ -31,6 +31,13 @@ import { registerWebhookRoutes } from "./routes/webhooks.js";
 import { registerVerificationRoutes } from "./routes/verification.js";
 import { registerProofRoutes } from "./routes/proofs.js";
 import { registerQRCodeRoutes } from "./routes/qrCodes.js";
+import { registerSolanaRoutes } from "./routes/solana.js";
+import { registerCustomerRoutes } from "./routes/customer.js";
+import { BLOCKED, isBlocked } from "./services/blockedMerchants.js";
+import { registerJobRoutes } from "./routes/jobs.js";
+import { finishAttempts } from "./services/paymentAttempts.js";
+import { publicPayment } from "./services/publicPayment.js";
+import { movePrimaryWallet } from "./services/primaryWallet.js";
 import { registerApiKeyRoutes } from "./routes/apiKeys.js";
 import { registerBridgeRoutes } from "./routes/bridge.js";
 import { startPaymentChecker } from "./services/paymentService.js";
@@ -43,7 +50,7 @@ import sharp from "sharp";
 
 declare module "express-session" {
   interface SessionData {
-    walletLogin?: { linkTo?: string; address: string; message: string; expiresAt: number };
+    walletLogin?: { linkTo?: string; primary?: string; address: string; message: string; expiresAt: number };
     userId?: string;
     merchantId?: string;
     adminId?: string;
@@ -76,12 +83,6 @@ function requireMerchant(req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
-
-const registerSchema = z.object({
-  email: z.string().email("Invalid email"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  name: z.string().min(1, "Name is required"),
-});
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email"),
@@ -125,6 +126,14 @@ export async function registerRoutes(
   // Trust proxy - CRITICAL for Vercel/serverless to set cookies correctly
   // Without this, Express thinks requests are HTTP (insecure) when they're actually HTTPS behind Vercel's proxy
   app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    // Pages here approve payments, so other sites may not put them in a frame.
+    res.set({
+      "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    });
+    next();
+  });
 
   // CORS middleware for API routes
   app.use((req, res, next) => {
@@ -189,61 +198,6 @@ export async function registerRoutes(
 
   registerIdentityRoutes(app);
   registerBusinessRoutes(app);
-  app.post("/api/auth/register", rateLimit, async (req, res) => {
-    try {
-      const result = registerSchema.safeParse(req.body);
-      if (!result.success) {
-        return res.status(400).json({ error: result.error.errors[0].message });
-      }
-
-      const { email, password, name } = result.data;
-      if (email.toLowerCase().endsWith("@wallet.local")) return res.status(400).json({ error: "Use your business email" });
-
-      const existingUser = await storage.getUserByEmail(email);
-      if (existingUser) {
-        return res.status(400).json({ error: "Email already registered" });
-      }
-
-      const hashedPassword = hashPassword(password);
-      const user = await storage.createUser({
-        email,
-        password: hashedPassword,
-        name,
-      });
-
-      const merchant = await storage.createMerchant({
-        userId: user.id,
-        name: `${name}'s Business`,
-        apiKey: legacyMerchantReference(),
-        webhookSecret: generateWebhookSecret(),
-      });
-
-      await storage.createTreasuryBalance({
-        merchantId: merchant.id,
-        currency: "USDC",
-        balance: "0",
-      });
-
-      await storage.createTreasuryBalance({
-        merchantId: merchant.id,
-        currency: "EURC",
-        balance: "0",
-      });
-
-      req.session.userId = user.id;
-      await countReferral(req,null,true);
-      req.session.merchantId = merchant.id;
-
-      res.json({
-        user: { id: user.id, email: user.email, name: user.name },
-        merchant: { id: merchant.id, name: merchant.name },
-      });
-    } catch (error) {
-      console.error("Registration error:", error);
-      res.status(500).json({ error: "Registration failed" });
-    }
-  });
-
   app.post("/api/auth/login", rateLimit, async (req, res) => {
     try {
       const result = loginSchema.safeParse(req.body);
@@ -260,6 +214,8 @@ export async function registerRoutes(
 
       const merchant = await storage.getMerchantByUserId(user.id);
 
+      // A new session id, so one planted before sign-in is useless.
+      await new Promise<void>((done, fail) => req.session.regenerate(error => error ? fail(error) : done()));
       req.session.userId = user.id;
       req.session.merchantId = merchant?.id;
 
@@ -303,9 +259,11 @@ export async function registerRoutes(
     const address = parsed.data.toLowerCase();
     const linkTo = req.body.link === true ? req.session.merchantId : undefined;
     if (req.body.link === true && !linkTo) return res.status(401).json({error:"Sign in first."});
-    const message = [linkTo ? "Link this receiving wallet to Railor Pay workspace " + linkTo : "Sign in to the Railor Pay merchant workspace.", publicOrigin(),
+    const primary = typeof req.body.primary === "string" ? req.session.merchantId : undefined;
+    if (req.body.primary !== undefined && !primary) return res.status(401).json({error:"Sign in first."});
+    const message = [primary ? "Make this the main wallet for Railor Pay workspace " + primary : linkTo ? "Link this receiving wallet to Railor Pay workspace " + linkTo : "Sign in to the Railor Pay merchant workspace.", publicOrigin(),
       "Wallet: " + address, "Nonce: " + randomBytes(32).toString("hex")].join("\n");
-    req.session.walletLogin = { linkTo, address, message, expiresAt: Date.now() + 300_000 };
+    req.session.walletLogin = { linkTo, primary, address, message, expiresAt: Date.now() + 300_000 };
     req.session.save(error => {
       if (error) return res.status(503).json({ error: "Unable to start sign-in. Try again." });
       res.setHeader("Cache-Control", "no-store");
@@ -322,7 +280,7 @@ export async function registerRoutes(
       if (!parsed.success) return res.status(400).json({ error: "Invalid wallet address" });
       const normalizedAddress = parsed.data.toLowerCase() as `0x${string}`;
       const challenge = req.session.walletLogin;
-      if (!challenge || challenge.address !== normalizedAddress || challenge.expiresAt <= Date.now() ||
+      if (!challenge || challenge.primary || challenge.address !== normalizedAddress || challenge.expiresAt <= Date.now() ||
           challenge.message !== message || typeof signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(signature)) {
         return res.status(401).json({ error: "Request a new sign-in message and sign it with your wallet." });
       }
@@ -422,7 +380,7 @@ export async function registerRoutes(
           }
         }
 
-        const hashedPassword = hashPassword(normalizedAddress);
+        const hashedPassword = hashPassword(randomBytes(32).toString("hex"));
         user = await storage.createUser({
           email: walletEmail,
           password: hashedPassword,
@@ -1114,30 +1072,8 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Merchant not found" });
       }
 
-      // Get all payments for stats calculation
-      const allPayments = await storage.getPayments(merchant.id);
-      const confirmedPayments = allPayments.filter((p) => p.status === "confirmed");
-
-      // Calculate stats
-      const totalVolume = confirmedPayments.reduce((sum, p) => sum + parseFloat(p.amount), 0);
-      const totalTransactions = confirmedPayments.length;
-
-      // Get active payment links (payments with status created/pending, not expired)
-      const now = new Date();
-      const activePaymentLinks = allPayments
-        .filter((p) => {
-          if (p.status !== "created" && p.status !== "pending") return false;
-          if (p.expiresAt && new Date(p.expiresAt) < now) return false;
-          return true;
-        })
-        .slice(0, 50) // Limit to 50 most recent
-        .map((p) => ({
-          id: p.id,
-          title: p.description || `Payment ${p.id.slice(0, 8)}`,
-          amount: p.amount,
-          currency: p.currency,
-          url: `/pay/${p.id}`,
-        }));
+      // Revenue and open orders belong to the merchant, so only a count is public.
+      const totalTransactions = await storage.countLivePayments(merchant.id);
 
       // Check verification status
       const { isMerchantVerified } = await import("./services/merchantVerification.js");
@@ -1151,10 +1087,8 @@ export async function registerRoutes(
         verified,
         created_at: profile.createdAt.toISOString(),
         stats: {
-          total_volume: totalVolume.toFixed(2),
           total_transactions: totalTransactions,
         },
-        payment_links: activePaymentLinks,
       });
     } catch (error) {
       console.error("Public merchant profile error:", error);
@@ -1403,38 +1337,26 @@ export async function registerRoutes(
     }
   });
 
-  // Set wallet address as primary payment wallet
-  app.post("/api/business/wallet-addresses/:id/set-primary", requireAuth, async (req, res) => {
+  // Set wallet address as primary payment wallet. The owner of that wallet has to sign for it.
+  app.post("/api/business/wallet-addresses/:id/set-primary", requireAuth, rateLimit, async (req, res) => {
     try {
-      if (!req.session.merchantId) {
-        return res.status(400).json({ error: "No merchant associated with account" });
+      const challenge = req.session.walletLogin;
+      const signature = req.body?.signature;
+      if (!req.session.merchantId || !challenge || challenge.primary !== req.session.merchantId || challenge.expiresAt <= Date.now() ||
+          typeof signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(signature)) {
+        return res.status(401).json({ error: "Connect the wallet you want to make main and sign the message." });
       }
-
-      const merchant = await storage.getMerchant(req.session.merchantId);
-      if (!merchant || !merchant.walletAddress) {
-        return res.status(404).json({ error: "Merchant wallet address not found" });
-      }
-
-      // Get the wallet address to set as primary
-      const walletAddresses = await storage.getBusinessWalletAddresses(merchant.walletAddress);
-      const walletToSet = walletAddresses.find((w) => w.id === req.params.id);
-
-      if (!walletToSet) {
-        return res.status(404).json({ error: "Wallet address not found" });
-      }
-
-      // Update merchant's walletAddress to the selected payment wallet address
-      const updated = await storage.updateMerchant(merchant.id, {
-        walletAddress: walletToSet.paymentWalletAddress.toLowerCase(),
-      });
-
-      if (!updated) {
-        return res.status(500).json({ error: "Failed to update merchant wallet address" });
-      }
-
-      res.json({ success: true, walletAddress: updated.walletAddress });
+      delete req.session.walletLogin;
+      const verified = await verifyMessage({
+        address: challenge.address as `0x${string}`, message: challenge.message, signature: signature as `0x${string}`,
+      }).catch(() => false);
+      if (!verified) return res.status(401).json({ error: "Invalid wallet signature" });
+      const result = await movePrimaryWallet(req.session.merchantId, req.params.id, challenge.address);
+      if (result === "taken") return res.status(409).json({ error: "This wallet already belongs to another workspace." });
+      if (result === "missing") return res.status(404).json({ error: "Wallet address not found" });
+      res.json({ success: true, walletAddress: challenge.address });
     } catch (error) {
-      console.error("Set primary wallet address error:", error);
+      console.error("Set primary wallet address error:", error instanceof Error ? error.message : error);
       res.status(500).json({ error: "Failed to set primary wallet address" });
     }
   });
@@ -1445,9 +1367,9 @@ export async function registerRoutes(
         return res.json([]);
       }
 
-      // Add pagination support (limit to 100 by default for faster loading)
-      const limit = parseInt(req.query.limit as string) || 100;
-      const offset = parseInt(req.query.offset as string) || 0;
+      // Dashboard totals are added up from this list, so it has to reach further back than one page.
+      const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 1000, 1), 1000);
+      const offset = Math.max(parseInt(req.query.offset as string) || 0, 0);
 
       const payments = await storage.getPayments(req.session.merchantId, limit, offset);
       res.json(payments);
@@ -1546,13 +1468,22 @@ export async function registerRoutes(
 
   // Legacy endpoint for session-based auth (dashboard)
   // Public access allowed for checkout pages
+  // Give a started checkout a few seconds to complete, without holding the page up.
+  const finishSoon = (id: string) => Promise.race([
+    finishAttempts(id).catch(error => { console.error("Checkout recovery failed:", error instanceof Error ? error.message : error); return 0; }),
+    new Promise<number>(resolve => setTimeout(resolve, 5000, 0)),
+  ]);
+
   app.get("/api/payments/:id", async (req, res, next) => {
     res.setHeader("Cache-Control","no-store");
     // API-key reads go through merchant authentication and sandbox isolation.
     if (req.headers.authorization || req.headers["x-api-key"] || req.query.apiKey) return next();
-    const payment = await storage.getPayment(req.params.id);
+    let payment = await storage.getPayment(req.params.id);
     if (!payment) {
       return res.status(404).json({ error: "Payment not found" });
+    }
+    if ((payment.status === "created" || payment.status === "expired") && await finishSoon(payment.id)) {
+      payment = await storage.getPayment(req.params.id) ?? payment;
     }
 
     // Anyone with the link may open a checkout, including a merchant paying another business.
@@ -1577,6 +1508,7 @@ export async function registerRoutes(
     let checkout = {};
     if (payment.status === "created" || payment.status === "pending") {
       try {
+        if (await isBlocked(payment.merchantId, payment.merchantWallet)) throw new CheckoutError(403, BLOCKED);
         checkout = await getCheckoutSpec(payment);
       } catch (error) {
         checkout = {
@@ -1587,7 +1519,7 @@ export async function registerRoutes(
     const brand = await readBrand(payment.merchantId).catch(()=>defaultBrand);
     const project = await checkoutProject(payment).catch(()=>null);
     const response = {
-      ...payment,
+      ...(payment.merchantId === req.session.merchantId ? payment : publicPayment(payment)),
       ...checkout,
       checkoutBrand: project?.brand ?? (brand.enabled && merchantProfile?.businessName ? brand : null),
       // The legal business stays visible next to the project's name.
@@ -1768,7 +1700,8 @@ export async function registerRoutes(
       }
 
       if (!payment.txHash || !payment.payerWallet) {
-        return res.status(409).json({ error: "A submitted checkout transfer is required." });
+        if (await finishAttempts(payment.id)) return res.json(await storage.getPayment(payment.id));
+        return res.status(409).json({ error: "No finished transfer was found for this payment yet." });
       }
       const { confirmPayment } = await import("./services/paymentService.js");
       const updatedPayment = await confirmPayment(payment.id, payment.txHash, payment.payerWallet);
@@ -2048,160 +1981,6 @@ export async function registerRoutes(
     res.json(events);
   });
 
-  // Customer Portal Routes (wallet-based auth)
-  app.get("/api/customer/subscriptions", async (req, res) => {
-    try {
-      const walletAddress = req.query.walletAddress as string;
-      if (!walletAddress || !walletAddress.startsWith("0x")) {
-        return res.status(400).json({ error: "Valid wallet address required" });
-      }
-
-      if (!db) {
-        return res.status(500).json({ error: "Database not configured" });
-      }
-
-      const { subscriptions: subscriptionsTable } = await import("../shared/schema.js");
-      const { eq, and, inArray } = await import("drizzle-orm");
-
-      // Get subscriptions by customer wallet
-      const normalizedWallet = walletAddress.toLowerCase();
-      const customerSubscriptions = await db
-        .select()
-        .from(subscriptionsTable)
-        .where(
-          and(
-            eq(subscriptionsTable.customerWallet, normalizedWallet),
-            inArray(subscriptionsTable.status, ["active", "paused"])
-          )
-        );
-
-      res.json(customerSubscriptions);
-    } catch (error) {
-      console.error("Get customer subscriptions error:", error);
-      res.status(500).json({ error: "Failed to get subscriptions" });
-    }
-  });
-
-  app.get("/api/customer/invoices", async (req, res) => {
-    try {
-      const walletAddress = req.query.walletAddress as string;
-      if (!walletAddress || !walletAddress.startsWith("0x")) {
-        return res.status(400).json({ error: "Valid wallet address required" });
-      }
-
-      if (!db) {
-        return res.status(500).json({ error: "Database not configured" });
-      }
-
-      const { payments: paymentsTable, invoices: invoicesTable } = await import("../shared/schema.js");
-      const { eq, inArray, desc } = await import("drizzle-orm");
-
-      // Get invoices for payments made by this wallet
-      const normalizedWallet = walletAddress.toLowerCase();
-      const customerPayments = await db
-        .select({ id: paymentsTable.id })
-        .from(paymentsTable)
-        .where(eq(paymentsTable.payerWallet, normalizedWallet));
-
-      const paymentIds = customerPayments.map((p) => p.id);
-      if (paymentIds.length === 0) {
-        return res.json([]);
-      }
-
-      const customerInvoices = await db
-        .select()
-        .from(invoicesTable)
-        .where(inArray(invoicesTable.paymentId, paymentIds))
-        .orderBy(desc(invoicesTable.createdAt));
-
-      res.json(customerInvoices);
-    } catch (error) {
-      console.error("Get customer invoices error:", error);
-      res.status(500).json({ error: "Failed to get invoices" });
-    }
-  });
-
-  app.get("/api/customer/payments", async (req, res) => {
-    try {
-      const walletAddress = req.query.walletAddress as string;
-      if (!walletAddress || !walletAddress.startsWith("0x")) {
-        return res.status(400).json({ error: "Valid wallet address required" });
-      }
-
-      if (!db) {
-        return res.status(500).json({ error: "Database not configured" });
-      }
-
-      const { payments: paymentsTable } = await import("../shared/schema.js");
-      const { eq, desc } = await import("drizzle-orm");
-
-      const normalizedWallet = walletAddress.toLowerCase();
-      const customerPayments = await db
-        .select()
-        .from(paymentsTable)
-        .where(eq(paymentsTable.payerWallet, normalizedWallet))
-        .orderBy(desc(paymentsTable.createdAt))
-        .limit(100);
-
-      res.json(customerPayments);
-    } catch (error) {
-      console.error("Get customer payments error:", error);
-      res.status(500).json({ error: "Failed to get payments" });
-    }
-  });
-
-  app.post("/api/customer/subscriptions/:id/cancel", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const walletAddress = req.query.walletAddress as string || req.body.walletAddress as string;
-      if (!walletAddress || !walletAddress.startsWith("0x")) {
-        return res.status(400).json({ error: "Valid wallet address required" });
-      }
-
-      if (!db) {
-        return res.status(500).json({ error: "Database not configured" });
-      }
-
-      const { subscriptions: subscriptionsTable } = await import("../shared/schema.js");
-      const { eq, and } = await import("drizzle-orm");
-
-      const normalizedWallet = walletAddress.toLowerCase();
-      const [subscription] = await db
-        .select()
-        .from(subscriptionsTable)
-        .where(
-          and(
-            eq(subscriptionsTable.id, id),
-            eq(subscriptionsTable.customerWallet, normalizedWallet)
-          )
-        )
-        .limit(1);
-
-      if (!subscription) {
-        return res.status(404).json({ error: "Subscription not found" });
-      }
-
-      if (subscription.status !== "active") {
-        return res.status(400).json({ error: "Subscription is not active" });
-      }
-
-      // Cancel subscription
-      await db
-        .update(subscriptionsTable)
-        .set({
-          status: "canceled",
-          canceledAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(subscriptionsTable.id, id));
-
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Cancel subscription error:", error);
-      res.status(500).json({ error: "Failed to cancel subscription" });
-    }
-  });
-
   // Test webhook endpoint (ping)
   app.post("/api/webhooks/subscriptions/:id/test", requireAuth, async (req, res) => {
     try {
@@ -2239,8 +2018,9 @@ export async function registerRoutes(
       }
 
       // Get all confirmed payments for this merchant
-      const allPayments = await storage.getPayments(req.session.merchantId);
-      const confirmedPayments = allPayments.filter((p) => p.status === "confirmed");
+      const allPayments = await storage.getPayments(req.session.merchantId, 10000);
+      // Test money is not a balance.
+      const confirmedPayments = allPayments.filter((p) => p.status === "confirmed" && !p.isTest);
 
       // Group by currency and calculate totals
       const balanceByCurrency: Record<string, number> = {};
@@ -2289,41 +2069,6 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/stats", requireAuth, async (req, res) => {
-    if (!req.session.merchantId) {
-      return res.json({
-        totalVolume: "0",
-        totalPayments: 0,
-        successRate: 100,
-        avgSettlement: 0,
-      });
-    }
-
-    const payments = await storage.getPayments(req.session.merchantId);
-    const successfulPayments = payments.filter((p) => p.status === "confirmed");
-
-    const totalVolume = successfulPayments.reduce(
-      (sum, p) => sum + parseFloat(p.amount),
-      0
-    );
-
-    const avgSettlement =
-      successfulPayments.length > 0
-        ? successfulPayments.reduce((sum, p) => sum + (p.settlementTime || 0), 0) /
-        successfulPayments.length
-        : 0;
-
-    res.json({
-      totalVolume: totalVolume.toFixed(2),
-      totalPayments: payments.length,
-      successRate:
-        payments.length > 0
-          ? Math.round((successfulPayments.length / payments.length) * 100)
-          : 100,
-      avgSettlement: Math.round(avgSettlement),
-    });
-  });
-
   // Health check endpoint
   app.get("/healthz", async (_req, res) => {
     try {
@@ -2365,6 +2110,9 @@ export async function registerRoutes(
   registerVerificationRoutes(app);
   registerProofRoutes(app);
   registerQRCodeRoutes(app);
+  registerSolanaRoutes(app);
+  registerCustomerRoutes(app);
+  registerJobRoutes(app);
   registerApiKeyRoutes(app);
   registerProductRoutes(app);
   registerProjectRoutes(app);

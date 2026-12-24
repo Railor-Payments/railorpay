@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireApiKey } from "../middleware/apiKeyAuth.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import { createRefundIntent, completeRefund, getRefund, getRefundsByPayment } from "../services/refundService.js";
+import { CheckoutError } from "../services/checkoutSpec.js";
 import { storage } from "../storage.js";
 import { getExplorerLink } from "../services/arcService.js";
 import type { Request, Response, NextFunction } from "express";
@@ -32,8 +33,14 @@ const createRefundSchema = z.object({
 
 const completeRefundSchema = z.object({
   refundId: z.string().min(1, "Refund ID is required"),
-  txHash: z.string().refine((val) => /^0x[a-fA-F0-9]{64}$/.test(val), "Invalid transaction hash"),
+  txHash: z.string().refine((val) => /^(?:0x[a-fA-F0-9]{64}|[1-9A-HJ-NP-Za-km-z]{64,88})$/.test(val), "Invalid transaction hash"),
 });
+
+/** Link to the network the payment used. */
+async function refundLink(refund: { paymentId: string; txHash: string | null }) {
+  const payment = refund.txHash ? await storage.getPayment(refund.paymentId) : undefined;
+  return payment ? getExplorerLink(refund.txHash!, payment.isTest, payment.paymentChainId) : null;
+}
 
 export function registerRefundRoutes(app: Express) {
   // Create refund intent
@@ -106,10 +113,11 @@ export function registerRefundRoutes(app: Express) {
         success: true,
         refund: {
           ...completedRefund,
-          explorerLink: getExplorerLink(result.data.txHash),
+          explorerLink: await refundLink(completedRefund),
         },
       });
     } catch (error) {
+      if (error instanceof CheckoutError) return res.status(error.status).json({ error: error.message });
       console.error("Complete refund error:", error);
       const message = error instanceof Error ? error.message : "Failed to complete refund";
       res.status(400).json({ error: message });
@@ -130,7 +138,7 @@ export function registerRefundRoutes(app: Express) {
 
       res.json({
         ...refund,
-        explorerLink: refund.txHash ? getExplorerLink(refund.txHash) : null,
+        explorerLink: await refundLink(refund),
       });
     } catch (error) {
       console.error("Get refund error:", error);
@@ -155,7 +163,7 @@ export function registerRefundRoutes(app: Express) {
       res.json(
         refunds.map((refund) => ({
           ...refund,
-          explorerLink: refund.txHash ? getExplorerLink(refund.txHash) : null,
+          explorerLink: refund.txHash ? getExplorerLink(refund.txHash, payment.isTest, payment.paymentChainId) : null,
         }))
       );
     } catch (error) {

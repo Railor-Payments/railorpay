@@ -538,7 +538,7 @@ export async function authorizeSubscription(
 
   // Verify signature
   try {
-    const isValid = verifyMessage({
+    const isValid = await verifyMessage({
       address: authorization.customerWallet as `0x${string}`,
       message: authorization.message,
       signature: authorization.signature as `0x${string}`,

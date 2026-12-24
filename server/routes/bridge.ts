@@ -5,6 +5,7 @@
 
 import type { Express, Request, Response, NextFunction } from "express";
 import { z } from "zod";
+import { storage } from "../storage.js";
 import { rateLimit } from "../middleware/rateLimit.js";
 import { estimateBridge, isValidCCTPRoute } from "../services/bridgeService.js";
 import { estimateCCTPBridge } from "../services/cctpService.js";
@@ -20,6 +21,13 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.session?.userId) {
     return res.status(401).json({ error: "Unauthorized" });
   }
+  next();
+}
+
+/** These routes send money from Railor Pay's own Circle wallets, so only an administrator may use them. */
+async function requirePlatform(req: Request, res: Response, next: NextFunction) {
+  const admin = req.session?.adminId ? await storage.getAdminUser(req.session.adminId).catch(() => undefined) : undefined;
+  if (!admin?.active || admin.role !== "SUPER_ADMIN") return res.status(403).json({ error: "Connect your own wallet to move funds." });
   next();
 }
 
@@ -152,7 +160,7 @@ export function registerBridgeRoutes(app: Express) {
   });
 
   // Execute bridge using Circle Wallets (server-side)
-  app.post("/api/bridge/circle-wallets", requireAuth, rateLimit, async (req, res) => {
+  app.post("/api/bridge/circle-wallets", requirePlatform, rateLimit, async (req, res) => {
     try {
       const result = bridgeInitiateSchema.safeParse({
         ...req.body,
@@ -217,7 +225,7 @@ export function registerBridgeRoutes(app: Express) {
   });
 
   // Retry bridge operation
-  app.post("/api/bridge/retry", requireAuth, rateLimit, async (req, res) => {
+  app.post("/api/bridge/retry", requirePlatform, rateLimit, async (req, res) => {
     try {
       const retrySchema = z.object({
         transferId: z.string().min(1),
@@ -279,7 +287,7 @@ export function registerBridgeRoutes(app: Express) {
   });
 
   // Legacy initiate endpoint (for backwards compatibility)
-  app.post("/api/bridge/initiate", requireAuth, rateLimit, async (req, res) => {
+  app.post("/api/bridge/initiate", requirePlatform, rateLimit, async (req, res) => {
     try {
       const result = bridgeInitiateSchema.safeParse({
         ...req.body,

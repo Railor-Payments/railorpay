@@ -59,6 +59,7 @@ export function rateLimit(
   }
 
   if (entry.count >= API_RATE_LIMIT_MAX_REQUESTS) {
+    res.set("Retry-After", String(Math.ceil((entry.resetAt - now) / 1000)));
     return res.status(429).json({
       error: "Rate limit exceeded",
       message: `Maximum ${API_RATE_LIMIT_MAX_REQUESTS} requests per ${API_RATE_LIMIT_WINDOW / 1000} seconds`,

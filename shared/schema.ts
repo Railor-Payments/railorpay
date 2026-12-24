@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, decimal, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, bigint, timestamp, boolean, decimal, pgEnum, primaryKey } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -102,6 +102,21 @@ export const paymentTransferClaims = pgTable("payment_transfer_claims", {
   txHash: text("tx_hash").primaryKey(),
   paymentId: varchar("payment_id").notNull().references(() => payments.id),
 });
+
+export const paymentAttempts = pgTable("payment_attempts", {
+  paymentId: varchar("payment_id").notNull().references(() => payments.id, { onDelete: "cascade" }),
+  payerWallet: text("payer_wallet").notNull(),
+  payerSignature: text("payer_signature"),
+  feeTxHash: text("fee_tx_hash"),
+  txHash: text("tx_hash"),
+  startBlock: bigint("start_block", { mode: "number" }),
+  customerEmail: text("customer_email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  note: text("note"),
+}, table => [primaryKey({ columns: [table.paymentId, table.payerWallet] })]);
 
 export const invoices = pgTable("invoices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

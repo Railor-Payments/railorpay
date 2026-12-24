@@ -13,7 +13,7 @@ import { ConnectWalletButtonCustom } from "@/components/ConnectWalletButton";
 import { useWalletProviderReady } from "@/lib/WalletProviderContext";
 import type { Payment } from "@shared/schema";
 import { formatTokenAmount, shortAddress, tokenAmountPattern } from "@/lib/payment-display";
-import { checkoutAuthorizationMessage } from "@shared/checkoutFee";
+import { checkoutAuthorizationMessage, checkoutIntentMessage } from "@shared/checkoutFee";
 import { CheckoutFrame, Payee } from "@/components/CheckoutFrame";
 import { Track } from "@/components/rail/Track";
 
@@ -39,7 +39,8 @@ type PublicPayment = Pick<Payment, "id" | "amount" | "currency" | "status" | "de
   explorerLink?: string;
 };
 
-interface PaymentAttempt { payer: Address; feeHash?: Hash; merchantHash?: Hash; payerSignature?: Hex }
+interface PaymentAttempt { payer: Address; feeHash?: Hash; merchantHash?: Hash; payerSignature?: Hex; intentSignature?: Hex }
+const signaturePattern = /^0x(?:[0-9a-f]{2})+$/i;
 interface LineItem { name: string; price?: number | string; quantity?: number; imageUrl?: string; uploadedImageUrl?: string }
 
 function readDetails(metadata: string | null | undefined) {
@@ -60,16 +61,22 @@ function readDetails(metadata: string | null | undefined) {
 function readAttempt(key: string): PaymentAttempt | null {
   try {
     const attempt = JSON.parse(localStorage.getItem(key) || "null");
-    if (!attempt || !isAddress(attempt.payer) || (!hashPattern.test(attempt.feeHash) && !hashPattern.test(attempt.merchantHash))) return null;
+    if (!attempt || !isAddress(attempt.payer) || (!hashPattern.test(attempt.feeHash) && !hashPattern.test(attempt.merchantHash) && !signaturePattern.test(attempt.intentSignature))) return null;
     return {
       payer: attempt.payer,
       feeHash: hashPattern.test(attempt.feeHash) ? attempt.feeHash : undefined,
       merchantHash: hashPattern.test(attempt.merchantHash) ? attempt.merchantHash : undefined,
-      payerSignature: /^0x(?:[0-9a-f]{2})+$/i.test(attempt.payerSignature) ? attempt.payerSignature : undefined,
+      payerSignature: signaturePattern.test(attempt.payerSignature) ? attempt.payerSignature : undefined,
+      intentSignature: signaturePattern.test(attempt.intentSignature) ? attempt.intentSignature : undefined,
     };
   } catch {
     return null;
   }
+}
+
+/** This browser has already sent money for the order. */
+function hasStarted(key: string, id: string) {
+  try { return !!readAttempt(key)?.merchantHash || !!localStorage.getItem("railorpay:sol:" + id); } catch { return false; }
 }
 
 function money(amount: string, currency: string) {
@@ -154,7 +161,7 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
   const resumed=useRef(false);
   useEffect(()=>{
     // Only resubmit existing proofs. Never initiate a transfer on page load.
-    if(!resumed.current && attempt?.merchantHash && attempt.payerSignature && !unavailable && !active.current && publicClient && !submitted){
+    if(!resumed.current && attempt?.merchantHash && (attempt.payerSignature || attempt.intentSignature) && !unavailable && !active.current && publicClient && !submitted){
       resumed.current=true;
       void pay();
     }
@@ -190,9 +197,24 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
       return replacement !== "cancelled" && receipt.status === "success" ? receipt.transactionHash : null;
     }
 
+    // Tell the server about each step, so the order completes even if this page closes.
+    // It also answers with transfers it can see, so a lost page never leads to paying twice.
+    async function remember(droppedTxHash?: Hash) {
+      if (!current?.intentSignature) return;
+      const response = await fetch(`/api/payments/${encodeURIComponent(payment.id)}/attempt`, {
+        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payerWallet: current.payer, payerSignature: current.intentSignature, platformFeeTxHash: current.feeHash, txHash: current.merchantHash, customerEmail: email || undefined, droppedTxHash }),
+      }).catch(() => null);
+      if (!response?.ok) return;
+      const known = await response.json().catch(() => null) as { platformFeeTxHash?: string | null; txHash?: string | null } | null;
+      const feeHash = current.feeHash ?? (known?.platformFeeTxHash as Hash | null) ?? undefined;
+      const merchantHash = current.merchantHash ?? (known?.txHash as Hash | null) ?? undefined;
+      if (feeHash !== current.feeHash || merchantHash !== current.merchantHash) saveAttempt(current = { ...current, feeHash, merchantHash });
+    }
+
     async function processPayment() {
       current = readAttempt(storageKey) ?? current;
-      if(!current?.payerSignature && address && targetChain && chainId!==targetChain){
+      if(!current?.payerSignature && !(current?.merchantHash && current.intentSignature) && address && targetChain && chainId!==targetChain){
         setWorking("Switching to "+target);
         await switchChainAsync({chainId:targetChain});
       }
@@ -209,10 +231,6 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
         if (feeAmount > BigInt(0) && (!feeWallet || !isAddress(feeWallet))) {
           throw new Error("The processing fee wallet is currently unavailable.");
         }
-        const transfer = (to: Address, amount: bigint) => writeContractAsync({
-          address: token as Address, chainId: targetChain, account: address, abi: transferAbi,
-          functionName: "transfer", args: [to, amount],
-        });
 
         current = current ?? { payer: address };
         if(!current.feeHash){
@@ -221,6 +239,22 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
           if(target==="Arc" && payment.currency==="USDC" && balance===total)throw new Error("Keep extra USDC on Arc to cover network gas before payment.");
           if(balance < total) throw new Error("Your "+target+" balance is below the checkout total. Check incoming funds before trying again.");
         }
+        if (!current.intentSignature) {
+          setWorking("Sign to start");
+          const intentSignature = await signMessageAsync({ account: address, message: checkoutIntentMessage(payment.id, targetChain!, address) });
+          current = { ...current, intentSignature };
+          saveAttempt(current);
+        }
+        setWorking("Checking payment status");
+        await remember();
+      }
+      if (current && !current.merchantHash) {
+        const feeWallet = fee!.wallet;
+        const feeAmount = parseUnits(fee!.feeAmount, 6);
+        const transfer = (to: Address, amount: bigint) => writeContractAsync({
+          address: token as Address, chainId: targetChain, account: address, abi: transferAbi,
+          functionName: "transfer", args: [to, amount],
+        });
         if (feeAmount > BigInt(0) && feeWallet) {
           let feeHash = current.feeHash;
           if (!feeHash) {
@@ -228,12 +262,14 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
             feeHash = await transfer(feeWallet as Address, feeAmount);
             current = { ...current, feeHash };
             saveAttempt(current);
+            void remember();
           }
           setWorking("Confirming the processing fee");
           const confirmedFeeHash = await waitForTransfer(feeHash);
           if (!confirmedFeeHash) {
-            try { localStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
-            setAttempt(null);
+            current = { ...current, feeHash: undefined };
+            saveAttempt(current);
+            await remember(feeHash);
             throw new Error("The fee transfer was cancelled or reverted. You can retry the payment.");
           }
           if (confirmedFeeHash !== feeHash) {
@@ -246,19 +282,21 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
         setWorking("Approve the merchant transfer");
         current = { ...current, merchantHash: await transfer(merchant as Address, parseUnits(fee!.netMerchantAmount, 6)) };
         saveAttempt(current);
+        void remember();
       }
 
-      let merchantHash = current.merchantHash;
-      if (!merchantHash || !targetChain) throw new Error("The merchant transfer is missing.");
-      if (!current.payerSignature) {
+      let merchantHash = current?.merchantHash;
+      if (!current || !merchantHash || !targetChain) throw new Error("The merchant transfer is missing.");
+      if (!current.payerSignature && !current.intentSignature) {
         if (!address || address.toLowerCase() !== current.payer.toLowerCase()) {
           throw new Error(`Reconnect the payer wallet (${shortAddress(current.payer)}) on the checkout network to sign the confirmation.`);
         }
         setWorking("Confirming the merchant transfer");
         const confirmedMerchantHash = await waitForTransfer(merchantHash);
         if (!confirmedMerchantHash) {
+          const dropped = merchantHash;
           current = { ...current, merchantHash: undefined };
-          if (current.feeHash) saveAttempt(current);
+          if (current.feeHash || current.intentSignature) { saveAttempt(current); await remember(dropped); }
           else {
             setAttempt(null);
             try { localStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
@@ -287,7 +325,7 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paymentId: payment.id, txHash: signedAttempt.merchantHash, platformFeeTxHash: signedAttempt.feeHash,
-          payerWallet: signedAttempt.payer, payerSignature: signedAttempt.payerSignature, customerEmail: email || undefined, sendCheckoutEmail: !!email }),
+          payerWallet: signedAttempt.payer, payerSignature: signedAttempt.payerSignature ?? signedAttempt.intentSignature, customerEmail: email || undefined, sendCheckoutEmail: !!email }),
       });
       let response = await submit();
       for(let n=0;response.status===425 && n<8;n++) {
@@ -359,7 +397,7 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
     {error && <p className="till-alert" role="alert">{error}</p>}
     {attempt?.feeHash && !attempt.merchantHash && <p className="till-help">Your fee transaction is saved. Continue with the same payer wallet.</p>}
     <div className="till-go">
-    {sol && !bridging ? <SolanaPayButton funded={funded} clear={()=>setFunded("")} payment={payment} email={email} refresh={refresh} onPending={()=>setSolPending(true)}/> : attempt?.merchantHash && attempt.payerSignature ? <button type="submit" className="btn till-act" disabled={!!working} data-busy={!!working}>
+    {sol && !bridging ? <SolanaPayButton funded={funded} clear={()=>setFunded("")} payment={payment} email={email} refresh={refresh} onPending={setSolPending}/> : attempt?.merchantHash && (attempt.payerSignature || attempt.intentSignature) ? <button type="submit" className="btn till-act" disabled={!!working} data-busy={!!working}>
       {working ? <>{busy}{working}</> : <>Check payment <ArrowRight size={18} /></>}</button>
     : <ConnectWalletButtonCustom>
       {({ mounted, account, openConnectModal }: { mounted: boolean; account?: unknown; openConnectModal: () => void }) => {
@@ -369,12 +407,12 @@ function PaymentActions({ payment, storageKey, unavailable, receipt, refresh }: 
 
         return <button className="btn till-act" type="submit" disabled={!!working} data-busy={!!working}>
           {working ? <>{busy}{working}</> : <>
-            {attempt?.merchantHash ? "Sign payment confirmation" : attempt?.feeHash ? "Resume payment" : `Pay ${money(payment.totalAmount ?? payment.amount, payment.currency)}`} <ArrowRight size={18} /></>}</button>;
+            {attempt?.merchantHash ? "Sign payment confirmation" : attempt ? "Resume payment" : `Pay ${money(payment.totalAmount ?? payment.amount, payment.currency)}`} <ArrowRight size={18} /></>}</button>;
       }}
     </ConnectWalletButtonCustom>}
     </div>
 
-    <p className="till-help">{payment.isTest ? "Use testnet funds for this payment." : "Review the details in your wallet before signing."} {!sol && "Your wallet may ask for separate transfer approvals and a final confirmation signature. Network fees may apply."}</p>
+    <p className="till-help">{payment.isTest ? "Use testnet funds for this payment." : "Review the details in your wallet before signing."} {!sol && "Your wallet may ask for a free signature first, then separate transfer approvals. Network fees may apply."}</p>
   </form>;
 }
 
@@ -386,10 +424,13 @@ function CheckoutContent({ id }: { id: string }) {
   const [method,setMethod]=useState<PayMethod>(()=>readAttempt(key)?"wallet":defaultPayMethod());
   const [showOrder,setShowOrder]=useState(false);
   const scan = method==="scan";
+  const started=hasStarted(key,id);
   const paymentQuery = useQuery<PublicPayment>({
     queryKey: [`/api/payments/${encodeURIComponent(id)}`],
     retry: false,
-    refetchInterval: query => query.state.data?.status === "pending" ? 2500 : scan && query.state.data?.status==="created" ? 3500 : false,
+    refetchInterval: query => query.state.data?.status === "pending" ? 2500 : scan && query.state.data?.status==="created" ? 3500
+      // A started payment can be completed by the server while this page waits.
+      : hasStarted(key,id) && ["created","expired"].includes(query.state.data?.status ?? "") ? 8000 : false,
   });
   const payment = paymentQuery.data;
   const confirmed = payment?.status === "confirmed";
@@ -411,6 +452,20 @@ function CheckoutContent({ id }: { id: string }) {
     if (!confirmed) return;
     try { localStorage.removeItem(key); localStorage.removeItem("railorpay:sol:"+id); } catch { /* Storage is optional. */ }
   }, [confirmed, key, id]);
+
+  // A transfer made in time still counts after the link closes, so let it finish.
+  const finishing = !!payment && hasStarted(key, id) && (payment.status === "expired" ||
+    payment.status === "created" && !!payment.expiresAt && Date.parse(String(payment.expiresAt)) <= Date.now());
+  useEffect(() => {
+    if (!finishing) return;
+    const evm = readAttempt(key);
+    let sol: { txHash?: string; payerWallet?: string } | null = null;
+    try { sol = JSON.parse(localStorage.getItem("railorpay:sol:" + id) || "null"); } catch { /* Not a Solana payment. */ }
+    const body = evm?.merchantHash ? { txHash: evm.merchantHash, platformFeeTxHash: evm.feeHash, payerWallet: evm.payer, payerSignature: evm.payerSignature ?? evm.intentSignature }
+      : sol?.txHash && sol.payerWallet ? { txHash: sol.txHash, payerWallet: sol.payerWallet } : null;
+    if (body) void fetch("/api/payments/submit-tx", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paymentId: id, ...body }) })
+      .then(response => { if (response.ok) void paymentQuery.refetch(); }).catch(() => undefined);
+  }, [finishing, id, key]);
 
   const { data: verification } = useQuery<{ verified: boolean }>({
     queryKey: ["/api/merchant/verification", payment?.merchantWallet],
@@ -486,7 +541,9 @@ function CheckoutContent({ id }: { id: string }) {
           <button className="btn btn-line" type="button" onClick={() => window.print()}><Printer size={18}/>Print receipt</button>
         </div>
         {!brand && <Link href="/customer" className="text-link no-print">Manage subscriptions <ArrowRight size={16} /></Link>}
-      </div> : payment.status === "pending" && !wallet.isReady ? <Notice title="Confirming payment" waiting><p>This page updates automatically.</p></Notice>
+      </div> : finishing ? <Notice title="Checking your payment" waiting><p>This link has closed. If your transfer went through in time, it is confirmed here automatically.</p>
+        <p>Still waiting after a few minutes? Do not pay again. Send the merchant your transaction from your wallet.</p></Notice>
+      : payment.status === "pending" && !wallet.isReady ? <Notice title="Confirming payment" waiting><p>This page updates automatically.</p></Notice>
       : payment.status === "pending" && scan ? <Notice title="Confirming payment" waiting><p>We saw your transfer. This page updates automatically.</p></Notice>
       : <>
       {!unavailable && payment.status==="created" && <PayMethodTabs value={method} onChange={setMethod}/>}

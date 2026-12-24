@@ -5,7 +5,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowRight, ArrowUpRight, X } from "lucide-react";
 import { CheckoutFrame } from "@/components/CheckoutFrame";
@@ -15,12 +15,10 @@ import "@/styles/portal.css";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ConnectWalletButtonCustom } from "@/components/ConnectWalletButton";
-import { useAccount } from "wagmi";
+import { useAccount, useSignMessage } from "wagmi";
 
 interface Subscription {
   id: string;
-  merchantId: string;
-  customerEmail: string;
   amount: string;
   currency: string;
   interval: string;
@@ -45,6 +43,7 @@ interface Payment {
   currency: string;
   status: string;
   txHash: string | null;
+  explorerLink: string | null;
   createdAt: string;
   description: string | null;
 }
@@ -54,40 +53,37 @@ export default function CustomerPortal() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Fetch customer data
-  const { data: subscriptions = [], isLoading: subscriptionsLoading } = useQuery<Subscription[]>({
-    queryKey: ["/api/customer/subscriptions", address],
-    queryFn: async () => {
-      const response = await fetch(`/api/customer/subscriptions?walletAddress=${address}`);
-      if (!response.ok) throw new Error("Failed to fetch subscriptions");
-      return response.json();
-    },
-    enabled: isConnected && !!address,
-  });
+  const { signMessageAsync } = useSignMessage();
+  const [signing, setSigning] = useState(false);
+  const [error, setError] = useState("");
+  const wallet = address?.toLowerCase();
+  const session = useQuery<{ address: string | null }>({ queryKey: ["/api/customer/session"], enabled: !!wallet });
+  // The page only opens for the wallet that signed, not any wallet that is connected.
+  const ready = !!wallet && session.data?.address === wallet;
 
-  const { data: invoices = [], isLoading: invoicesLoading } = useQuery<Invoice[]>({
-    queryKey: ["/api/customer/invoices", address],
-    queryFn: async () => {
-      const response = await fetch(`/api/customer/invoices?walletAddress=${address}`);
-      if (!response.ok) throw new Error("Failed to fetch invoices");
-      return response.json();
-    },
-    enabled: isConnected && !!address,
-  });
+  const { data: subscriptions = [], isLoading: subscriptionsLoading } = useQuery<Subscription[]>({ queryKey: ["/api/customer/subscriptions"], enabled: ready });
+  const { data: invoices = [], isLoading: invoicesLoading } = useQuery<Invoice[]>({ queryKey: ["/api/customer/invoices"], enabled: ready });
+  const { data: payments = [], isLoading: paymentsLoading } = useQuery<Payment[]>({ queryKey: ["/api/customer/payments"], enabled: ready });
 
-  const { data: payments = [], isLoading: paymentsLoading } = useQuery<Payment[]>({
-    queryKey: ["/api/customer/payments", address],
-    queryFn: async () => {
-      const response = await fetch(`/api/customer/payments?walletAddress=${address}`);
-      if (!response.ok) throw new Error("Failed to fetch payments");
-      return response.json();
-    },
-    enabled: isConnected && !!address,
-  });
+  async function signIn() {
+    if (!address || signing) return;
+    setSigning(true);
+    setError("");
+    try {
+      const { message } = await (await apiRequest("POST", "/api/customer/challenge", { address })).json();
+      const signature = await signMessageAsync({ message });
+      const signed = await (await apiRequest("POST", "/api/customer/session", { signature })).json();
+      // Another wallet's records must not stay on screen.
+      for (const list of ["subscriptions", "invoices", "payments"]) queryClient.removeQueries({ queryKey: ["/api/customer/" + list] });
+      queryClient.setQueryData(["/api/customer/session"], signed);
+    } catch (e) {
+      setError(/reject|denied/i.test(e instanceof Error ? e.message : "") ? "You declined the message. Sign it to see your payments." : "Could not sign you in. Try again.");
+    } finally { setSigning(false); }
+  }
 
   const cancelSubscriptionMutation = useMutation({
     mutationFn: async (subscriptionId: string) => {
-      return await apiRequest("POST", `/api/customer/subscriptions/${subscriptionId}/cancel?walletAddress=${address}`, {});
+      return await apiRequest("POST", `/api/customer/subscriptions/${subscriptionId}/cancel`, {});
     },
     onSuccess: () => {
       toast({
@@ -111,6 +107,13 @@ export default function CustomerPortal() {
     <ConnectWalletButtonCustom>
       {({ openConnectModal }: { openConnectModal: () => void }) => <button type="button" className="btn till-act" onClick={openConnectModal}>Connect wallet <ArrowRight size={18}/></button>}
     </ConnectWalletButtonCustom>
+  </div></CheckoutFrame>;
+
+  if (!ready) return <CheckoutFrame><div className="till-note">
+    <h1>Customer portal</h1>
+    <p>Sign a message with {shortAddress(address)} to show these payments are yours. It is free and moves no money.</p>
+    <button type="button" className="btn till-act" disabled={signing || session.isLoading} onClick={() => void signIn()}>{signing ? "Check your wallet…" : <>Sign in <ArrowRight size={18}/></>}</button>
+    {error && <p role="alert" className="till-alert">{error}</p>}
   </div></CheckoutFrame>;
 
   const isLoading = subscriptionsLoading || invoicesLoading || paymentsLoading;
@@ -141,7 +144,7 @@ export default function CustomerPortal() {
           {payments.map(payment => <li key={payment.id}>
             {sum(payment.amount, payment.currency)}<span>{payment.description || "Payment"}</span><span>{day(payment.createdAt)}</span>
             <span className="lamp" data-tone={payment.status === "confirmed" ? "ok" : payment.status === "failed" ? "bad" : "wait"}>{payment.status}</span>
-            <span className="portal-act">{payment.txHash ? <a href={`https://explorer.arc.network/tx/${payment.txHash}`} target="_blank" rel="noopener noreferrer"><span className="mono">{payment.txHash.slice(0, 8)}…</span><ArrowUpRight size={16}/></a> : payment.status === "pending" ? "Pending" : "None"}</span>
+            <span className="portal-act">{payment.txHash && payment.explorerLink ? <a href={payment.explorerLink} target="_blank" rel="noopener noreferrer"><span className="mono">{payment.txHash.slice(0, 8)}…</span><ArrowUpRight size={16}/></a> : payment.status === "pending" ? "Pending" : "None"}</span>
           </li>)}
         </Records>
       </>}

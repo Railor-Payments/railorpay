@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Check } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { destinations, type Destination } from "@shared/settlement";
 import { Input } from "@/components/ui/input";
 
@@ -12,14 +13,17 @@ const networks = {
 export function SettlementPicker({value,choose,wallet,setWallet,test,error}:{
   value?:Destination;choose:(d:Destination)=>void;wallet?:string;setWallet:(s:string)=>void;test:boolean;error?:string;
 }) {
+  const {data:solana}=useQuery<{test:boolean;live:boolean}>({queryKey:["/api/solana/status"],staleTime:300000});
+  const solanaOff=!!solana && !(test?solana.test:solana.live);
   return <fieldset className="grid min-w-0 gap-3">
     <legend className="mb-2.5 text-[.9375rem] font-medium">Where should this payment settle?</legend>
     <div className="tiles" style={{"--tile":"150px"} as CSSProperties}>{destinations.map(d=>{
       const selected=value===d;
       const [name,image]=networks[d];
-      return <button type="button" key={d} aria-pressed={selected} onClick={()=>choose(d)}>
+      const off=d==="USDC_SOLANA" && solanaOff;
+      return <button type="button" key={d} disabled={off} aria-pressed={selected} onClick={()=>choose(d)}>
         <img width="26" height="26" className="rounded-full" alt="" src={"/brand/"+image}/>
-        <span><b>{d==="EURC"?"EURC":"USDC"}</b><small>{name}</small></span>
+        <span><b>{d==="EURC"?"EURC":"USDC"}</b><small>{name}{off?" · not available yet":""}</small></span>
         {selected&&<Check size={18}/>}
       </button>
     })}</div>

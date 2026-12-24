@@ -378,7 +378,7 @@ Railor Pay never holds your funds, so refunds come from your own wallet.
 
 1. Open the paid payment and enter the refund amount and an optional reason.
 2. Choose **Create refund**, then send that amount to the customer's wallet.
-3. Paste the transfer's transaction hash and choose **Record transfer** so the refund shows as complete.
+3. Paste the transfer's transaction hash and choose **Record transfer** so the refund shows as complete. Railor Pay checks that the exact amount reached the customer. A part refund leaves the payment marked as paid.
 
 ![Payment details with amount, customer, your net after fees, wallets and transaction link](/images/docs/payment-detail.webp "Payment details")
 
@@ -591,13 +591,22 @@ Hosted checkout handles this request for you. Only use this route when implement
 
 #### Required fields
 
-Send the payment UUID in `paymentId`, the submitting address in `payerWallet` and the actual transaction hash or Solana signature in `txHash`. For an EVM payment with a separate platform fee transfer include `platformFeeTxHash` when required.
+Send the payment UUID in `paymentId`, the submitting address in `payerWallet` and the actual transaction hash or Solana signature in `txHash`. An Arc or Base payment also needs `payerSignature`, and `platformFeeTxHash` for the separate processing fee transfer. The payer signs this text once, before paying. A Solana payment needs neither: its transaction carries a memo with `railorpay:` and the payment ID.
 
 ```javascript
+const payerSignature = await wallet.signMessage({ message: [
+  "Start my Railor Pay payment",
+  `Payment: ${paymentId}`,
+  `Chain: ${chainId}`,
+  `Paying from: ${payerWallet.toLowerCase()}`,
+  "Signing is free and does not move any money."
+].join("\n") });
+
+// Send both transfers, then:
 const response = await fetch("/api/payments/submit-tx", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ paymentId, payerWallet, txHash })
+  body: JSON.stringify({ paymentId, payerWallet, payerSignature, txHash, platformFeeTxHash })
 });
 if (!response.ok) throw new Error("Check the original transfer before retrying");
 ```
@@ -746,14 +755,14 @@ A webhook lets your server learn about a payment even if the buyer closes the ch
 
 1. Open [Webhooks](https://pay.railor.xyz/developers/webhooks) in the merchant dashboard. A live key with `webhooks:manage` can do the same with `POST /api/webhooks/subscriptions`.
 2. Enter your HTTPS receiver URL and subscribe to the payment confirmation event. Store the subscription signing secret separately from your API key.
-3. Send a test delivery. Verify the signature before parsing JSON and confirm your endpoint returns a successful HTTP response. A failed delivery is tried up to three times within a few seconds.
+3. Send a test delivery. Verify the signature before parsing JSON and confirm your endpoint returns a successful HTTP response. A failed delivery is tried up to three times within a few seconds. If your server is still down, it is tried up to four more times over about 17 hours. Every try carries the same `idempotencyKey`, so handle a repeated key once.
 4. For a real confirmation, match the payment ID against your stored order and [verify the payment](#get-payment).
 
 #### Example event fields
 
 ```json
 {
-  "type": "payment.confirmed",
+  "type": "payment.succeeded",
   "data": {
     "id": "bfec790a-31c9-4d02-87ef-b4f91aaa1001",
     "amount": "100.00",
@@ -763,7 +772,7 @@ A webhook lets your server learn about a payment even if the buyer closes the ch
 }
 ```
 
-This is an abbreviated example, not a signed test fixture. A receiver may also encounter `payment.intent.completed` for the same transfer. Deduplicate by payment and business action, even when event names differ.
+This is an abbreviated example, not a signed test fixture. A receiver subscribed to them also gets `payment.confirmed` and `payment.intent.completed` for the same transfer. Deduplicate by payment and business action, even when event names differ.
 
 ### Verify a signature {#verify-webhook}
 
@@ -838,7 +847,8 @@ Inspect the HTTP status and the response body. A gateway or proxy can return pla
 - **403** — check permissions, live verification and whether the action is allowed in test mode.
 - **404** — check the object ID, merchant, mode and product availability.
 - **409** — inspect the order’s idempotency key and destination. Look up the previous payment before creating another.
-- **429** — slow down. Follow `Retry-After` if supplied and add jitter to retries.
+- **429** — slow down. The limit is 100 requests a minute. Wait the number of seconds in `Retry-After` and add jitter to retries.
+- **425** — the network has not confirmed the transaction yet. Send the same request again in a few seconds.
 - **5xx or timeout** — save the request reference, check the original order and retry only safe operations with bounded backoff.
 
 For support, include the time, mode, endpoint, status and payment ID. Redact credentials and personal information.

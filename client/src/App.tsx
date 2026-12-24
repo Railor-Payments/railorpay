@@ -104,6 +104,9 @@ function Workspace() {
   );
 }
 
+// Plain words people type or guess. They are pages, not invite codes.
+const notInvites = new Set("ABOUT ACCOUNT BLOG CAREERS CHECKOUT COMPARE CONTACT DASHBOARD DEMO DEVELOPERS FEATURES GUIDES HELP HOME INVOICE INVOICES LEGAL PRIVACY PRODUCTS REFUNDS REGISTER SECURITY SIGNIN SIGNUP STATUS SUPPORT TERMS TOOLS".split(" "));
+
 function Router() {
   return (
     <Suspense fallback={<PageLoad />}>
@@ -208,7 +211,7 @@ function Router() {
             }
             // Check if it's a valid 4-20 character invite code (A-Z, 0-9)
             const code = params.inviteCode.toUpperCase();
-            if (/^[A-Z0-9]{4,20}$/.test(code)) {
+            if (/^[A-Z0-9]{4,20}$/.test(code) && !notInvites.has(code)) {
               // Redirect to login with invite code
               if (typeof window !== "undefined") {
                 window.location.href = `/login?invite=${code}`;
